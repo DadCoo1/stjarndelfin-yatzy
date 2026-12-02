@@ -79,17 +79,18 @@ const RBFLY = (() => {
   const HILL = (x, z) => 23 * Math.exp(-(((x + 165) / 82) ** 2) - (((z - 205) / 165) ** 4));   // Kasåsen: en mjuk ås i nord–sydlig riktning
   function H(x, z) {
     let h = 2 + HILL(x, z);
-    const d = Math.abs(x - RIV(z)); h = h * sm(14, 30, d) + (-3.2) * (1 - sm(14, 30, d));      // åfåran
+    const d = Math.abs(x - RIV(z)); h = h * sm(14.5, 15.5, d) + (-3.2) * (1 - sm(14.5, 15.5, d));      // åfåran med raka kajer (kajpromenaden täcker kanten)
     const edge = Math.min(360 - Math.abs(x), 360 - Math.abs(z)); return 2 + (h - 2) * sm(4, 26, edge);
   }
   function paint(p, n) {
     const x = p[0], z = p[2], d = Math.abs(x - RIV(z)), hl = HILL(x, z);
     if (p[1] < .6) return [[.3, .29, .26], 0, 0];                                        // åbotten
     if (hl > 2.5) { const g = .86 + .14 * Math.sin(x * .07) * Math.cos(z * .05); return [[.33 * g, .5 * g, .25 * g], 4, 0]; }   // slottsbacken
-    if (d < 30) return [[.6, .57, .52], 0, 0];                                          // kajer
-    if (x > RIV(z) + 30) return [[.64, .62, .58], 0, 0];                                // gator och torg öster om ån
-    return [[.7, .66, .58], 0, 0];                                                      // grusade gångar och stenlagda platser väster om ån
+    return [[.66, .63, .58], 0, 0];                                                     // stenlagt och grusat (samma ton överallt: inga taggiga färggränser)
   }
+
+  // forsskum: [z där det börjar, antal flockar, bredd]
+  const FOAM = [[-262, 70, 26], [-72, 60, 26], [108, 60, 26], [248, 70, 26], [330, 90, 30]];
 
   /* ---------- byggnader ---------- */
   // färger efter foton: rött tegel med ljusa stenband, nästan svarta kopparspiror med guldstjärnor, mörkgrå tak, små ärggröna avtäckningar
@@ -353,12 +354,12 @@ const RBFLY = (() => {
       cl: [1, 1.2, .012, .34], clC: [.98, .72, .66], fogC: [.62, .46, .52], haze: [.95, .55, .3], fog: [.00055, .0018, 0, .9], em: 1.5, glowK: 1.1, bloom: 1, grade: [1.04, .96, 1.08, .55], skyRes: .45, skyEvery: 1,
       shadow: { c: [0, 0, 0], r: 560, res: 2048 } };
     return { cfg, tex: opt.tex || null, defs: ['MOON', 'SUNDISC', 'CLOUDS', 'SHADOW'].concat(opt.tex ? ['TEX0'] : []),
-      water: { y: 0, deep: [.05, .07, .1], wv: [.05, .12, .006, .05], ext: [-360, 360, -360, 360] },
+      water: { y: 0, deep: [.03, .08, .2], wv: [.035, .14, .003, 0], ext: [-360, 360, -360, 360] },
       statics(M, L) {
         OB.length = 0;
         // bordet, ramen och spelplanens rutor (bilden på ovansidan)
         M.box(0, -40, 0, 6000, .5, 6000, '#a77c58', 8, 1);
-        M.box(0, -14, 0, 1000, 14, 1000, '#efe6cf', 0, 2);
+        M.box(0, -14, 0, 1000, 7, 1000, '#efe6cf', 0, 2);                       // ovansidan på -7: under åbotten (-3,2) och vattnet (0)
         for (const [x, z, w, d] of [[0, -507, 1028, 14], [0, 507, 1028, 14], [-507, 0, 14, 1000], [507, 0, 14, 1000]]) M.box(x, -14, z, w, 20, d, '#7c4a1e', 8, 3);
         const top = (x0, x1, z0, z1) => { const uv = (x, z) => [(x + 500) / 1000, (z + 500) / 1000, 0], y = 2.02, m = opt.tex ? 10 : 0, cA = opt.tex ? null : '#f6f0df';
           const v = (x, z) => M.v([x, y, z], [0, 1, 0], cA ? C(cA) : uv(x, z), m, 0);
@@ -366,6 +367,11 @@ const RBFLY = (() => {
         top(-500, 500, -500, -360); top(-500, 500, 360, 500); top(-500, -360, -360, 360); top(360, 500, -360, 360);
         // staden i mitten
         WGL.terrain(M, -360, 360, -360, 360, 144, 144, H, paint);
+        // kajer i sten längs ån (raka kanter mot vattnet)
+        for (let z = -360; z < 360; z += 4) { const z1 = Math.min(360, z + 4), a0 = RIV(z), a1 = RIV(z1);
+          for (const sd of [-1, 1]) { const x0 = a0 + sd * 13, x1 = a1 + sd * 13, n = [-sd, 0, 0];
+            q(M, [x0, -3.5, z], [x1, -3.5, z1], [x1, 2.3, z1], [x0, 2.3, z], '#8d877d', 0, n, 80);
+            q(M, [x0, 2.3, z], [x1, 2.3, z1], [x1 + sd * 13, 2.3, z1], [x0 + sd * 13, 2.3, z], '#a39c90', 0, [0, 1, 0], 81); } }
         for (const z of [-250, -60, 120, 260]) bridge(M, z, 0);
         cathedral(M, CAT[0], CAT[1], 2);
         universitet(M, -238, -150, 2);
@@ -399,6 +405,8 @@ const RBFLY = (() => {
       },
       update(t, D, PB, L, cam, st) {
         tNow = t; const g = (typeof G !== 'undefined' && G && G.kind === 'rack') ? G : null;
+        for (const [z0, n, w] of FOAM) for (let i = 0; i < n; i++) { const ph = (i * .618 + t * .09) % 1, z = z0 - 10 + ph * 34, x = RIV(z) + Math.sin(i * 12.9898) * w * .5 + Math.sin(t * 1.3 + i) * .8, a = Math.sin(ph * PI);
+          PB.add([x, .25 + (i % 3) * .1, z], [.95, .97, 1, .85 * a], 2.6 + (i % 4) * 1.1); }
         // kameran
         const s = t - flyT0; let cap = '';
         if (s < DUR) { const f = flightAt(s); st.S.cfg.eye = safe(f.p, 2.5); st.S.cfg.look = f.l; for (let k = f.i; k >= 0; k--) if (KEYS[k].cap) { cap = KEYS[k].cap; break; } orbit.last = t; }
