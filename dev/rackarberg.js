@@ -527,8 +527,8 @@
   }
   // små ritade ikoner (koordinater runt 0,0, ungefär 50 enheter höga)
   const ICO={
-    dom:`<g><path d="M-26 22h52V2h-52z" fill="#a8432f"/><path d="M-22 2V-22h12V2M10 2V-22h12V2" fill="#b4503a"/><path d="M-22-22l6-30 6 30zM10-22l6-30 6 30z" fill="#4fae9a"/><circle cx="0" cy="8" r="6" fill="#fcd34d" opacity=".9"/><path d="M-26 22h52" stroke="#5b2117" stroke-width="2"/></g>`,
-    slott:`<g><path d="M-28 22V0h56v22z" fill="#e8a08a"/><path d="M-28 0h56l-4-6h-48z" fill="#7f1d1d"/><rect x="-30" y="-14" width="14" height="36" rx="3" fill="#eba892"/><rect x="16" y="-14" width="14" height="36" rx="3" fill="#eba892"/><path d="M-30-14q7-14 14 0zM16-14q7-14 14 0z" fill="#4fae9a"/>${[-8,0,8].map(x=>`<rect x="${x-2}" y="6" width="4" height="6" fill="#7c2d12" opacity=".6"/>`).join('')}</g>`,
+    dom:`<g><path d="M-26 22h52V4h-52z" fill="#b4502f"/><path d="M-22 4V-16h12V4M10 4V-16h12V4" fill="#c0582f"/><path d="M-22-6h12M10-6h12" stroke="#e3d3b3" stroke-width="1.4"/><path d="M-22-16l6-36 6 36zM10-16l6-36 6 36z" fill="#26312e"/><circle cx="0" cy="11" r="5.5" fill="#3a2a46" stroke="#efe4cc" stroke-width="1.6"/><path d="M-16-55v-5M16-55v-5" stroke="#333" stroke-width="1.5"/><path d="M-26 22h52" stroke="#5b2117" stroke-width="2"/></g>`,
+    slott:`<g><path d="M-26 22V0h52v22z" fill="#eca88c"/><path d="M-27 0h54l-4-6h-46z" fill="#8f949b"/>${[-12,-4,4,12].map(x=>`<rect x="${x-1}" y="-10" width="2.5" height="5" fill="#7a3b2e"/>`).join('')}<rect x="-32" y="-12" width="13" height="34" rx="3" fill="#f0b196"/><rect x="19" y="-12" width="13" height="34" rx="3" fill="#f0b196"/><path d="M-32-12q6.5-13 13 0zM19-12q6.5-13 13 0z" fill="#4e4446"/>${[-8,0,8].map(x=>`<rect x="${x-1.6}" y="6" width="3.2" height="5" fill="#ffd89a"/>`).join('')}</g>`,
     uni:`<g><path d="M-30 22h60v-4h-60z" fill="#e7dcc2"/><rect x="-26" y="-4" width="52" height="22" fill="#f4ead2"/><path d="M-30-4h60L0-20z" fill="#e7dcc2"/><path d="M-30-4h60" stroke="#a8977a" stroke-width="2"/>${[-18,-9,0,9,18].map(x=>`<rect x="${x-2.2}" y="0" width="4.4" height="17" fill="#d6c7a6"/>`).join('')}<circle cx="0" cy="-10" r="3" fill="#c9a227"/></g>`,
     fyris:`<g><path d="M-30 6q7-6 15 0t15 0 15 0 15 0V22h-60z" fill="#2b6cb0"/><path d="M-30 12q7-6 15 0t15 0 15 0 15 0" fill="none" stroke="#bfdbfe" stroke-width="2" opacity=".7"/><path d="M-14 4h28l-5 7h-18z" fill="#92400e"/><path d="M0 4v-24l14 18z" fill="#fff7ed"/><path d="M0 4v-24" stroke="#78350f" stroke-width="2"/></g>`,
     el:`<g><path d="M6-26L-14 4h12l-6 24 22-32H2z" fill="#facc15" stroke="#a16207" stroke-width="2" stroke-linejoin="round"/></g>`,
@@ -593,54 +593,74 @@
       <text x="${cx}" y="${cy-36}" class="rbcorner" font-size="15">GÅ TILL</text><text x="${cx}" y="${cy+46}" class="rbcorner" font-size="15">HÄKTET</text>`;
     return '';
   }
-  // bilden i mitten: Uppsala en sommarkväll vid Fyrisån
+  // bilden i mitten: Uppsala en vårkväll, som på fotona – slottet på Kasåsen, Domkyrkan med mörka spiror, Gustavianum, Fyrisån
   function midArt(g){
+    const star=(x,y,r)=>`<path d="M${x} ${y-r}l${r*.3} ${r*.7} ${r*.7} ${r*.3}-${r*.7} ${r*.3}-${r*.3} ${r*.7}-${r*.3}-${r*.7}-${r*.7}-${r*.3} ${r*.7}-${r*.3}z" fill="#f3d27a"/>`;
+    const spireD=(x,base,top,w)=>{   // mörk spira med gavlar vid foten, små tinnar, guldstjärnor och kors
+      let h=`<path d="M${x-w} ${base}L${x} ${top}L${x+w} ${base}z" fill="url(#rbspire)"/><path d="M${x} ${top}L${x+w} ${base}H${x+w*.15}z" fill="#000" opacity=".22"/>`;
+      h+=`<path d="M${x-w-3} ${base+2}l${w*.55} -${w*1.5} ${w*.55} ${w*1.5}zM${x-w*.35} ${base+2}l${w*.35} -${w*1.6} ${w*.35} ${w*1.6}zM${x+w*.25} ${base+2}l${w*.55} -${w*1.5} ${w*.55} ${w*1.5}z" fill="#2a3532"/>`;
+      h+=`<path d="M${x-w-4} ${base+3}v-${w*1.1}l2-6 2 6v${w*1.1}zM${x+w} ${base+3}v-${w*1.1}l2-6 2 6v${w*1.1}z" fill="#232d2a"/>`;
+      for(let k=0;k<6;k++){ const yy=base-(base-top)*(.12+k*.13), ww=w*(1-(.12+k*.13)); for(const f of [-.45,.1]) if(ww>3) h+=star(x+ww*f,yy,1.6); }
+      h+=`<path d="M${x} ${top}v-16M${x-5} ${top-11}h10" stroke="#3b3b3b" stroke-width="2"/><circle cx="${x}" cy="${top-11}" r="1.6" fill="#f3d27a"/>`;
+      return h; };
+    const brickTower=(x,w,top)=>{ let h=`<rect x="${x}" y="${top}" width="${w}" height="${560-top}" fill="url(#rbbrick)"/>`;
+      [top+40,top+92,top+130].forEach(y=>h+=`<rect x="${x-1}" y="${y}" width="${w+2}" height="3" fill="#e3d3b3"/>`);
+      h+=`<rect x="${x-2}" y="${top}" width="5" height="${560-top}" fill="#8f3a24" opacity=".55"/><rect x="${x+w-3}" y="${top}" width="5" height="${560-top}" fill="#8f3a24" opacity=".55"/>`;
+      h+=[w*.3,w*.62].map(dx=>`<path d="M${x+dx-3.5} ${top+34}v-20q3.5-7 7 0v20z" fill="#2a1712"/>`).join('');
+      h+=`<path d="M${x+w/2-4} ${top+84}v-24q4-8 8 0v24z" fill="#3a2a46"/>`;
+      return h; };
     const sky=`<g id="rbsky">
-      <path d="M140 560 Q 230 470 330 462 Q 420 470 480 560z" fill="#2d4a3a"/>
-      <g transform="translate(0,0)">
-        <rect x="205" y="432" width="190" height="52" fill="#e8a08a"/><path d="M200 432h200l-10-14H210z" fill="#8a2a1c"/>
-        ${[0,1,2,3,4,5,6,7].map(k=>`<rect x="${226+k*20}" y="444" width="8" height="11" rx="2" fill="#fde7c7" opacity="${k%3?'.9':'.45'}"/><rect x="${226+k*20}" y="462" width="8" height="11" rx="2" fill="#fde7c7" opacity="${k%2?'.85':'.4'}"/>`).join('')}
-        <rect x="186" y="404" width="34" height="80" rx="6" fill="#eda994"/><path d="M186 404 Q 203 372 220 404z" fill="#4fae9a"/><path d="M203 380v-14" stroke="#c9a227" stroke-width="3"/>
-        <rect x="380" y="404" width="34" height="80" rx="6" fill="#eda994"/><path d="M380 404 Q 397 372 414 404z" fill="#4fae9a"/><path d="M397 380v-14" stroke="#c9a227" stroke-width="3"/>
-        <rect x="452" y="492" width="14" height="30" fill="#f1e7d6"/><path d="M448 492h22l-11-12z" fill="#4fae9a"/>
+      <path d="M140 560 Q 200 488 300 470 Q 400 466 470 520 L 490 560z" fill="url(#rbhill)"/>
+      ${[[170,520,16],[205,505,14],[250,492,15],[305,486,13],[360,490,15],[410,500,14],[450,520,13],[465,540,12]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#5f6b3a"/><circle cx="${x-r*.3}" cy="${y-r*.35}" r="${r*.55}" fill="#7d8a49"/>`).join('')}
+      <g>
+        <rect x="215" y="420" width="170" height="48" fill="url(#rbpink)"/><path d="M211 420h178l-12-13H223z" fill="#8f949b"/><rect x="215" y="465" width="170" height="5" fill="#f3e8dc"/>
+        ${[0,1,2,3,4,5,6].map(k=>`<rect x="${232+k*23}" y="401" width="5" height="10" fill="#7a3b2e"/>`).join('')}
+        ${[0,1,2,3,4,5,6,7,8,9,10].map(k=>[0,1,2].map(r=>`<rect x="${223+k*15}" y="${427+r*12}" width="5" height="7" rx="1" fill="#ffd89a" opacity="${(k*7+r*3)%5?'.95':'.4'}"/>`).join('')).join('')}
+        ${[200,400].map((x,i)=>`<rect x="${x-17}" y="398" width="34" height="72" rx="3" fill="url(#rbpink)"/><path d="M${x-19} 400q19-26 38 0z" fill="#4e4446"/><circle cx="${x}" cy="377" r="3.4" fill="#3f3739"/><rect x="${x-18}" y="466" width="36" height="5" fill="#f3e8dc"/>${[0,1,2,3].map(r=>`<rect x="${x-3}" y="${408+r*14}" width="5" height="7" rx="1" fill="#ffd89a" opacity=".9"/>`).join('')}`).join('')}
+        <path d="M300 401v-18" stroke="#e5e7eb" stroke-width="1.5"/>
       </g>
       <g>
-        <path d="M545 560V448h170v112z" fill="#9c3b29"/><path d="M545 448h170l-14-22H559z" fill="#6f2417"/>
-        <path d="M690 426l8-34 8 34z" fill="#4fae9a"/>
-        ${[0,1,2,3,4].map(k=>`<path d="M${578+k*26} 520v-34q6-10 12 0v34z" fill="#3b0d07" opacity=".55"/>`).join('')}
-        <rect x="508" y="330" width="36" height="230" fill="#ad4631"/><rect x="566" y="330" width="36" height="230" fill="#ad4631"/>
-        <rect x="544" y="400" width="22" height="160" fill="#9c3b29"/>
-        <circle cx="555" cy="430" r="14" fill="#fcd34d" opacity=".85"/><circle cx="555" cy="430" r="14" fill="none" stroke="#6f2417" stroke-width="3"/>
-        <path d="M508 330l18-150 18 150z" fill="#58b09c"/><path d="M566 330l18-150 18 150z" fill="#58b09c"/>
-        <path d="M526 180v-14M584 180v-14" stroke="#e2c34a" stroke-width="3"/>
-        <circle cx="526" cy="360" r="7" fill="#fde68a"/><circle cx="584" cy="360" r="7" fill="#fde68a"/>
-        ${[0,1].map(k=>`<rect x="${518+k*58}" y="${400}" width="16" height="44" rx="8" fill="#3b0d07" opacity=".5"/><rect x="${518+k*58}" y="${470}" width="16" height="44" rx="8" fill="#3b0d07" opacity=".5"/>`).join('')}
+        <path d="M600 560V452h150v108z" fill="url(#rbbrick)"/><path d="M596 452h158l-16-26H612z" fill="#3a3e45"/>
+        ${[0,1,2,3,4,5].map(k=>`<path d="M${612+k*24} 560v-82l7-10 7 10v82z" fill="#9c4128"/><path d="M${612+k*24} 470l7-10 7 10z" fill="#5fa894"/><path d="M${626+k*24} 520v-26q4-8 8 0v26z" fill="#3a2a46" opacity=".9"/>`).join('')}
+        <path d="M715 426v-24h10v24z" fill="#26312e"/>${spireD(720,402,300,6)}
+        ${brickTower(486,46,330)}${brickTower(560,46,330)}
+        <rect x="532" y="372" width="28" height="188" fill="url(#rbbrick)"/>
+        <path d="M532 372l14-22 14 22z" fill="#ab4a2d"/><circle cx="546" cy="363" r="3.6" fill="none" stroke="#e3d3b3" stroke-width="1.6"/>
+        ${[0,1,2,3].map(k=>`<path d="M${535+k*6.3} 398v-12q2.6-5 5.2 0v12z" fill="#e8dcc0"/>`).join('')}
+        <circle cx="546" cy="430" r="13.5" fill="#3a2a46"/><circle cx="546" cy="430" r="13.5" fill="none" stroke="#efe4cc" stroke-width="2.4"/>
+        ${[0,1,2,3,4,5,6,7,8,9,10,11].map(k=>{ const a=k*Math.PI/6; return `<path d="M546 430L${(546+Math.cos(a)*13).toFixed(1)} ${(430+Math.sin(a)*13).toFixed(1)}" stroke="#efe4cc" stroke-width="1.1"/>`; }).join('')}<circle cx="546" cy="430" r="3.5" fill="#efe4cc"/>
+        <path d="M534 560v-34q12-22 24 0v34z" fill="#2a1712"/><path d="M530 528l16-24 16 24z" fill="none" stroke="#efe4cc" stroke-width="2.2"/>
+        <circle cx="509" cy="345" r="5.5" fill="#f3d27a"/><circle cx="509" cy="345" r="3.6" fill="#1b2a3a"/>
+        ${spireD(509,330,170,23)}${spireD(583,330,170,23)}
       </g>
       <g>
-        <rect x="730" y="484" width="112" height="76" fill="#f3e9d2"/><path d="M724 484h124l-62-30z" fill="#e3d6b8"/><path d="M724 484h124" stroke="#b9a684" stroke-width="3"/>
-        ${[0,1,2,3,4,5].map(k=>`<rect x="${740+k*18}" y="${494}" width="7" height="60" fill="#d8c7a3"/>`).join('')}
-        <circle cx="786" cy="472" r="5" fill="#c9a227"/>
+        <rect x="768" y="500" width="78" height="60" fill="#efe5cf"/><path d="M762 500h90l-10-14h-70z" fill="#2f3237"/>
+        ${[0,1,2,3,4].map(k=>`<rect x="${776+k*14}" y="510" width="6" height="9" fill="#ffd89a" opacity=".85"/><rect x="${776+k*14}" y="530" width="6" height="9" fill="#ffd89a" opacity=".6"/>`).join('')}
+        <rect x="796" y="476" width="22" height="12" fill="#2f3237"/><path d="M793 477q14-30 28 0z" fill="#5fa894"/><path d="M800 452h14v-3h-14z" fill="#549a86"/><path d="M803 449q4-12 8 0z" fill="#5fa894"/><circle cx="807" cy="438" r="2" fill="#f3d27a"/>
       </g>
-      ${[[160,548,26],[300,540,18],[470,546,22],[650,552,20],[720,548,16],[846,550,22],[430,552,14]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#1f3b2d"/><circle cx="${x-r*0.3}" cy="${y-r*0.3}" r="${r*0.55}" fill="#2f5a42"/>`).join('')}
+      ${[[470,548,16],[655,552,14],[748,548,15],[855,552,18]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#3d4a2c"/><circle cx="${x-r*.3}" cy="${y-r*.3}" r="${r*.55}" fill="#5a6b3a"/>`).join('')}
     </g>`;
-    const stars=[[180,190],[250,240],[330,180],[420,230],[650,210],[720,170],[800,230],[690,280],[760,320],[300,300],[200,320],[640,150]].map(([x,y],k)=>`<circle cx="${x}" cy="${y}" r="${k%3?1.6:2.4}" fill="#fff" opacity="${k%2?.55:.85}"/>`).join('');
+    const clouds=[[230,250,150],[560,292,210],[760,236,120],[360,322,170]].map(([x,y,w],k)=>`<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${7+k%2*3}" fill="#6e5c78" opacity=".55"/><ellipse cx="${x+w*.1}" cy="${y-3}" rx="${w*.7}" ry="4" fill="#f2b7a0" opacity=".45"/>`).join('');
     return `<defs>
-      <linearGradient id="rbskyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2550"/><stop offset=".45" stop-color="#6d4c9c"/><stop offset=".72" stop-color="#e98f7a"/><stop offset=".78" stop-color="#ffc98b"/><stop offset="1" stop-color="#ffd9a0"/></linearGradient>
-      <linearGradient id="rbriver" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5f8f"/><stop offset=".25" stop-color="#26385f"/><stop offset="1" stop-color="#0d1730"/></linearGradient>
-      <radialGradient id="rbsun" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff1c2" stop-opacity=".95"/><stop offset=".4" stop-color="#ffc987" stop-opacity=".5"/><stop offset="1" stop-color="#ff9f7a" stop-opacity="0"/></radialGradient>
+      <linearGradient id="rbskyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6f8fc4"/><stop offset=".42" stop-color="#b6b4cf"/><stop offset=".7" stop-color="#f3c39b"/><stop offset="1" stop-color="#ffd6a0"/></linearGradient>
+      <linearGradient id="rbriver" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7d86a6"/><stop offset=".25" stop-color="#3f4d70"/><stop offset="1" stop-color="#1a2440"/></linearGradient>
+      <linearGradient id="rbspire" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a4a45"/><stop offset=".5" stop-color="#1f2a27"/><stop offset="1" stop-color="#151c1a"/></linearGradient>
+      <linearGradient id="rbbrick" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d06a40"/><stop offset=".6" stop-color="#b4502f"/><stop offset="1" stop-color="#8f3d26"/></linearGradient>
+      <linearGradient id="rbpink" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f6b99d"/><stop offset="1" stop-color="#e39a7f"/></linearGradient>
+      <linearGradient id="rbhill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b7a3e"/><stop offset="1" stop-color="#3f4a28"/></linearGradient>
+      <radialGradient id="rbsun" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff3cf" stop-opacity=".95"/><stop offset=".4" stop-color="#ffd09a" stop-opacity=".45"/><stop offset="1" stop-color="#ffb38a" stop-opacity="0"/></radialGradient>
       <linearGradient id="rbgold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4c4"/><stop offset=".5" stop-color="#f5c451"/><stop offset="1" stop-color="#b7791f"/></linearGradient>
       <clipPath id="rbmidclip"><rect x="146" y="146" width="708" height="708" rx="18"/></clipPath>
       <clipPath id="rbwater"><rect x="140" y="560" width="720" height="300"/></clipPath>
     </defs>
     <g clip-path="url(#rbmidclip)">
       <rect x="140" y="140" width="720" height="420" fill="url(#rbskyg)"/>
-      ${stars}
-      <circle cx="660" cy="470" r="150" fill="url(#rbsun)"/>
+      <circle cx="210" cy="520" r="170" fill="url(#rbsun)"/>${clouds}
       ${sky}
       <rect x="140" y="560" width="720" height="300" fill="url(#rbriver)"/>
-      <g clip-path="url(#rbwater)" opacity=".32"><use href="#rbsky" transform="translate(0,1120) scale(1,-1)"/></g>
-      ${[0,1,2,3,4,5,6,7,8].map(k=>`<path d="M${170+(k*83)%640} ${580+k*30}h${40+(k*37)%70}" stroke="#ffd9a0" stroke-opacity="${.35-k*.03}" stroke-width="3" stroke-linecap="round"/>`).join('')}
-      <path d="M140 560h720" stroke="#ffd9a0" stroke-opacity=".5" stroke-width="2"/>
+      <g clip-path="url(#rbwater)" opacity=".38"><use href="#rbsky" transform="translate(0,1120) scale(1,-1)"/></g>
+      ${[0,1,2,3,4,5,6,7,8].map(k=>`<path d="M${170+(k*83)%640} ${580+k*30}h${40+(k*37)%70}" stroke="#ffe2b8" stroke-opacity="${.4-k*.035}" stroke-width="3" stroke-linecap="round"/>`).join('')}
+      <path d="M140 560h720" stroke="#ffe2b8" stroke-opacity=".55" stroke-width="2"/>
     </g>
     <text x="500" y="232" text-anchor="middle" class="rblogo">RACKARBERG</text>
     <text x="500" y="266" text-anchor="middle" class="rblogo2">${esc(TH(g).name.toUpperCase())}</text>`;

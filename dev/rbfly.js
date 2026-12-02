@@ -76,7 +76,7 @@ const RBFLY = (() => {
   /* ---------- landskapet i mitten ---------- */
   const RIV = z => 70 + 22 * Math.sin(z * .0065 + .6);                 // Fyrisåns mittlinje (x vid z)
   const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const HILL = (x, z) => 23 * Math.exp(-(((x + 165) / 78) ** 2)) * sm(30, 110, z) * (1 - sm(330, 370, z));   // Kasåsen
+  const HILL = (x, z) => 23 * Math.exp(-(((x + 165) / 82) ** 2) - (((z - 205) / 165) ** 4));   // Kasåsen: en mjuk ås i nord–sydlig riktning
   function H(x, z) {
     let h = 2 + HILL(x, z);
     const d = Math.abs(x - RIV(z)); h = h * sm(14, 30, d) + (-3.2) * (1 - sm(14, 30, d));      // åfåran
@@ -92,49 +92,69 @@ const RBFLY = (() => {
   }
 
   /* ---------- byggnader ---------- */
-  const BRICK = '#8a3828', BRICK2 = '#97412c', CU = '#5fa894', CU2 = '#549a86', GLASS = '#4a3352', GOLD = '#e7c35a';
+  // färger efter foton: rött tegel med ljusa stenband, nästan svarta kopparspiror med guldstjärnor, mörkgrå tak, små ärggröna avtäckningar
+  const BRICK = '#ab4a2d', BRICK2 = '#b9552f', STONE = '#dccfb0', DARK = '#26312e', ROOF = '#3a3e45', CU = '#5fa894', CU2 = '#549a86', GLASS = '#3d3050', GOLD = '#e7c35a';
   function cathedral(M, cx, cz, y0) {
     const X = x => cx + x, Z = z => cz + z;
     // långhus x -44,5…20 och kor 20…46: mittskepp 13 m brett (väggar 28 m), sidoskepp 16 m höga
     M.box(X(.75), y0, Z(0), 90.5, 28, 13, BRICK, 0, 1);
     for (const s of [-1, 1]) M.box(X(.75), y0, Z(s * 10.5), 90.5, 16, 8, BRICK2, 0, 2);
-    gable(M, X(-44.5), X(46), Z(-6.5), Z(6.5), y0 + 28, y0 + 45, CU, true, .6);
-    for (const s of [-1, 1]) q(M, [X(-44.5), y0 + 16, Z(s * 14.6)], [X(46), y0 + 16, Z(s * 14.6)], [X(46), y0 + 22, Z(s * 6.5)], [X(-44.5), y0 + 22, Z(s * 6.5)], CU2, 0, [0, 1, s]);
+    M.box(X(.75), y0 + 27.2, Z(0), 91, .9, 13.6, STONE, 0, 1);                          // takfoten
+    gable(M, X(-44.5), X(46), Z(-6.5), Z(6.5), y0 + 28, y0 + 45, ROOF, true, .6);
+    for (const s of [-1, 1]) q(M, [X(-44.5), y0 + 16, Z(s * 14.6)], [X(46), y0 + 16, Z(s * 14.6)], [X(46), y0 + 22, Z(s * 6.5)], [X(-44.5), y0 + 22, Z(s * 6.5)], ROOF, 0, [0, 1, s]);
     // tvärskepp med rosfönster i norr och "Stora glas" i söder
-    M.box(X(2), y0, Z(0), 14, 28, 45, BRICK, 0, 3); gable(M, X(-5), X(9), Z(-22.5), Z(22.5), y0 + 28, y0 + 45, CU, false, .6, BRICK);
-    disc(M, [X(2), y0 + 31, Z(-22.65)], [0, 0, -1], 3.7, GLASS, 2, 20); disc(M, [X(2), y0 + 31, Z(-22.6)], [0, 0, -1], 4.3, '#7d3324', 0, 20);
+    M.box(X(2), y0, Z(0), 14, 28, 45, BRICK, 0, 3); gable(M, X(-5), X(9), Z(-22.5), Z(22.5), y0 + 28, y0 + 45, ROOF, false, .6, BRICK);
+    rose(M, [X(2), y0 + 31, Z(-22.6)], [0, 0, -1], 3.7);
     gwin(M, [X(2), y0 + 9, Z(22.6)], [0, 0, 1], [1, 0, 0], 6, 14, GLASS, 2);
     // koret: halv åttkant med kapellkrans
     const apse = 8; for (let k = 0; k < apse; k++) { const a0 = -PI / 2 + k / apse * PI, a1 = -PI / 2 + (k + 1) / apse * PI, p0 = [X(46) + Math.cos(a0) * 6.5, y0, Z(0) + Math.sin(a0) * 6.5], p1 = [X(46) + Math.cos(a1) * 6.5, y0, Z(0) + Math.sin(a1) * 6.5], n = [Math.cos((a0 + a1) / 2), 0, Math.sin((a0 + a1) / 2)];
-      q(M, p0, p1, V.add(p1, [0, 28, 0]), V.add(p0, [0, 28, 0]), BRICK, 0, n); t3(M, V.add(p0, [0, 28, 0]), V.add(p1, [0, 28, 0]), [X(46), y0 + 45, Z(0)], CU, 0, [n[0], 1, n[2]]);
+      q(M, p0, p1, V.add(p1, [0, 28, 0]), V.add(p0, [0, 28, 0]), BRICK, 0, n); t3(M, V.add(p0, [0, 28, 0]), V.add(p1, [0, 28, 0]), [X(46), y0 + 45, Z(0)], ROOF, 0, [n[0], 1, n[2]]);
       gwin(M, [(p0[0] + p1[0]) / 2, y0 + 16, (p0[2] + p1[2]) / 2], n, V.norm(V.sub(p1, p0)), 1.6, 9, GLASS, 2);
       const r2 = 14.5, c0 = [X(46) + Math.cos(a0) * r2, y0, Z(0) + Math.sin(a0) * r2], c1 = [X(46) + Math.cos(a1) * r2, y0, Z(0) + Math.sin(a1) * r2];
-      q(M, c0, c1, V.add(c1, [0, 14, 0]), V.add(c0, [0, 14, 0]), BRICK2, 0, n); q(M, V.add(c0, [0, 14, 0]), V.add(c1, [0, 14, 0]), V.add(p1, [0, 19, 0]), V.add(p0, [0, 19, 0]), CU2, 0, [n[0], 1, n[2]]); }
-    // strävpelare med fialer och strävbågar längs sidorna
+      q(M, c0, c1, V.add(c1, [0, 14, 0]), V.add(c0, [0, 14, 0]), BRICK2, 0, n); q(M, V.add(c0, [0, 14, 0]), V.add(c1, [0, 14, 0]), V.add(p1, [0, 19, 0]), V.add(p0, [0, 19, 0]), ROOF, 0, [n[0], 1, n[2]]); }
+    // strävpelare med ärggröna avtäckningar och strävbågar längs sidorna (tätt, som på fotona)
     for (let x = -40; x <= 42; x += 8.2) { if (Math.abs(x - 2) < 9) continue; for (const s of [-1, 1]) {
-      M.box(X(x), y0, Z(s * 16.2), 2.2, 21, 2.6, BRICK2, 0, 4); M.cone([X(x), y0 + 21, Z(s * 16.2)], 6, 1.3, CU, 5, 4, 4);
-      M.tube([X(x), y0 + 19.5, Z(s * 15.4)], [X(x), y0 + 25.5, Z(s * 6.9)], .7, .6, BRICK2, 0, 0, 5);
+      M.box(X(x), y0, Z(s * 16.2), 2.2, 21, 2.6, BRICK2, 0, 4); M.box(X(x), y0 + 13, Z(s * 16.2), 2.5, .5, 2.9, STONE, 0, 4); M.cone([X(x), y0 + 21, Z(s * 16.2)], 4.5, 1.3, CU, 5, 4, 4);
+      M.tube([X(x), y0 + 19.5, Z(s * 15.4)], [X(x), y0 + 25.5, Z(s * 6.9)], .7, .6, BRICK2, 0, 0, 5); M.tube([X(x), y0 + 20.4, Z(s * 15.4)], [X(x), y0 + 26.4, Z(s * 6.9)], .35, .3, CU2, 0, 0, 4);
       gwin(M, [X(x + 4.1), y0 + 4, Z(s * 14.6)], [0, 0, s], [1, 0, 0], 2.6, 8.5, GLASS, 2); gwin(M, [X(x + 4.1), y0 + 18.5, Z(s * 6.5)], [0, 0, s], [1, 0, 0], 2.4, 6.5, GLASS, 2); } }
-    // takryttaren över korsmitten: 79 m
-    M.box(X(2), y0 + 41, Z(0), 4.4, 9, 4.4, CU2, 5, 5); spire(M, X(2), y0 + 50, Z(0), 2.6, 77 - 50, CU, false); M.sphere([X(2), y0 + 77.3, Z(0)], .6, GOLD, 5, 6, 6);
-    // västfasaden mellan tornen, med rosfönster (7,5 m) och portal
-    M.box(X(-55), y0, Z(0), 9, 40, 8.2, BRICK, 0, 7); t3(M, [X(-59.5), y0 + 40, Z(-4.1)], [X(-59.5), y0 + 40, Z(4.1)], [X(-59.5), y0 + 49, Z(0)], BRICK, 0, [-1, 0, 0]);
-    q(M, [X(-59.5), y0 + 40, Z(-4.1)], [X(-50.5), y0 + 40, Z(-4.1)], [X(-50.5), y0 + 49, Z(0)], [X(-59.5), y0 + 49, Z(0)], CU2, 0, [0, 1, -1]); q(M, [X(-59.5), y0 + 40, Z(4.1)], [X(-50.5), y0 + 40, Z(4.1)], [X(-50.5), y0 + 49, Z(0)], [X(-59.5), y0 + 49, Z(0)], CU2, 0, [0, 1, 1]);
-    disc(M, [X(-59.65), y0 + 30, Z(0)], [-1, 0, 0], 3.75, GLASS, 2, 20); disc(M, [X(-59.6), y0 + 30, Z(0)], [-1, 0, 0], 4.4, '#7d3324', 0, 20);
-    gwin(M, [X(-59.6), y0, Z(0)], [-1, 0, 0], [0, 0, 1], 4.2, 9, '#2a1a14', 0);
+    // takryttaren (79 m): mörk, med en öppen lanternin
+    M.box(X(2), y0 + 41, Z(0), 4.4, 6, 4.4, DARK, 5, 5); for (const [dx, dz] of [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]]) M.tube([X(2) + dx, y0 + 47, Z(0) + dz], [X(2) + dx, y0 + 53, Z(0) + dz], .35, .35, DARK, 5, 0, 5);
+    M.tube([X(2), y0 + 47, Z(0)], [X(2), y0 + 53, Z(0)], 1.2, 1.2, '#ffcf8a', 2, 0, 6); spire(M, X(2), y0 + 53, Z(0), 2.8, 77 - 53, DARK, true); cross(M, X(2), y0 + 77, Z(0), 2.2);
     obB(X(-44.5), X(61), y0, y0 + 47, Z(-16.6), Z(16.6), 'kyrkan'); obB(X(-5.8), X(9.8), y0, y0 + 47, Z(-23.2), Z(23.2), 'tvärskeppet');
-    obC(X(2), Z(0), y0 + 40, y0 + 78.5, 3.4, .5, 'takryttaren'); obB(X(-59.6), X(-50.4), y0, y0 + 50, Z(-4.2), Z(4.2), 'västfasaden');
-    // västtornen: 15 × 14 m murverk till 62 m, urtavlor (2,7 m), ljudöppningar, spiror till 118,7 m
+    obC(X(2), Z(0), y0 + 40, y0 + 80, 3.4, .5, 'takryttaren'); obB(X(-59.6), X(-50.4), y0, y0 + 50, Z(-4.2), Z(4.2), 'västfasaden');
+    // västfasaden mellan tornen: portal med vit gavel, rosfönster (7,5 m), arkadgalleri och liten gavel med treklöver
+    M.box(X(-55), y0, Z(0), 9, 44, 8.2, BRICK, 0, 7);
+    t3(M, [X(-59.5), y0 + 44, Z(-4.1)], [X(-59.5), y0 + 44, Z(4.1)], [X(-59.5), y0 + 50, Z(0)], BRICK, 0, [-1, 0, 0]); disc(M, [X(-59.65), y0 + 46.3, Z(0)], [-1, 0, 0], 1.2, STONE, 0, 12);
+    q(M, [X(-59.5), y0 + 44, Z(-4.1)], [X(-50.5), y0 + 44, Z(-4.1)], [X(-50.5), y0 + 50, Z(0)], [X(-59.5), y0 + 50, Z(0)], ROOF, 0, [0, 1, -1]); q(M, [X(-59.5), y0 + 44, Z(4.1)], [X(-50.5), y0 + 44, Z(4.1)], [X(-50.5), y0 + 50, Z(0)], [X(-59.5), y0 + 50, Z(0)], ROOF, 0, [0, 1, 1]);
+    rose(M, [X(-59.65), y0 + 26, Z(0)], [-1, 0, 0], 3.75);
+    for (let k = -2; k <= 2; k++) gwin(M, [X(-59.6), y0 + 35, Z(k * 1.5)], [-1, 0, 0], [0, 0, 1], 1.1, 4.2, STONE, 0);      // arkadgalleriet
+    M.box(X(-59.4), y0 + 34.6, Z(0), .5, .6, 8.2, STONE, 0, 7);
+    gwin(M, [X(-59.6), y0, Z(0)], [-1, 0, 0], [0, 0, 1], 4.2, 9, '#2a1a14', 0);
+    t3(M, [X(-59.8), y0 + 9, Z(-3.4)], [X(-59.8), y0 + 9, Z(3.4)], [X(-59.8), y0 + 17, Z(0)], STONE, 0, [-1, 0, 0]);        // portalens vita gavel
+    // västtornen: 15 × 14 m murverk till 62 m med stenband, ljudöppningar, urtavla, mörka spiror med guldstjärnor till 118,7 m
     for (const s of [-1, 1]) { const tz = Z(s * 11.1), tx = X(-52);
-      M.box(tx, y0, tz, 15, 62, 14, BRICK, 0, 8 + s); obB(tx - 8.9, tx + 8.9, y0, y0 + 69.5, tz - 8.4, tz + 8.4, 'tornet'); obC(tx, tz, y0 + 62, y0 + 121.5, 7.6, .4, 'spiran');
-      for (const [dx, dz] of [[-7.5, -7], [7.5, -7], [-7.5, 7], [7.5, 7]]) { M.box(tx + dx, y0, tz + dz, 2.6, 46, 2.6, BRICK2, 0, 9); M.box(tx + dx, y0 + 46, tz + dz, 1.8, 10, 1.8, BRICK2, 0, 9); M.cone([tx + dx, y0 + 62, tz + dz], 7, 1.2, CU, 5, 9, 4); }
-      for (const [n, tg, off] of [[[-1, 0, 0], [0, 0, 1], -7.5], [[0, 0, s], [1, 0, 0], 7]]) { const base = n[0] ? [tx + off, 0, tz] : [tx, 0, tz + s * off];
-        gwin(M, [base[0], y0 + 45, base[2]], n, tg, 2.2, 8, '#20140f', 0); if (n[0]) { gwin(M, [base[0], y0 + 45, base[2] - 3.4], n, tg, 1.6, 7, '#20140f', 0); gwin(M, [base[0], y0 + 45, base[2] + 3.4], n, tg, 1.6, 7, '#20140f', 0); }
-        disc(M, [base[0] + n[0] * .15, y0 + 57, base[2] + n[2] * .15], n, 1.35, '#1b2a3a', 0, 16); disc(M, [base[0] + n[0] * .2, y0 + 57, base[2] + n[2] * .2], n, .5, GOLD, 5, 8); }
-      M.box(tx, y0 + 62, tz, 15.6, 1.2, 14.6, BRICK2, 0, 10);
-      spire(M, tx, y0 + 62.5, tz, 6.6, 118.7 - 62.5, CU, true);
-      M.tube([tx, y0 + 118.5, tz], [tx, y0 + 121, tz], .18, .18, GOLD, 5, 0, 5); M.sphere([tx, y0 + 119, tz], .5, GOLD, 5, 11, 6); }
+      M.box(tx, y0, tz, 15, 62, 14, BRICK, 0, 8 + s); obB(tx - 8.9, tx + 8.9, y0, y0 + 69.5, tz - 8.4, tz + 8.4, 'tornet'); obC(tx, tz, y0 + 62, y0 + 123, 7.6, .4, 'spiran');
+      for (const yb of [14, 30, 41, 51]) M.box(tx, y0 + yb, tz, 15.5, .7, 14.5, STONE, 0, 12);
+      for (const [dx, dz] of [[-7.5, -7], [7.5, -7], [-7.5, 7], [7.5, 7]]) { M.box(tx + dx, y0, tz + dz, 2.6, 46, 2.6, BRICK2, 0, 9); for (const yb of [16, 31, 46]) M.cone([tx + dx, y0 + yb, tz + dz], 1.2, 1.7, CU, 5, 9, 4);
+        M.box(tx + dx, y0 + 46, tz + dz, 1.8, 12, 1.8, BRICK2, 0, 9); M.cone([tx + dx, y0 + 62.5, tz + dz], 7, 1.1, DARK, 5, 9, 4); }
+      for (const [n, tg, off] of [[[-1, 0, 0], [0, 0, 1], -7.5], [[0, 0, s], [1, 0, 0], 7], [[1, 0, 0], [0, 0, 1], 7.5]]) { const base = n[0] ? [tx + off, 0, tz] : [tx, 0, tz + s * off];
+        gwin(M, [base[0] - tg[0] * 2.2, y0 + 43, base[2] - tg[2] * 2.2], n, tg, 1.8, 7.5, '#1b120e', 0); gwin(M, [base[0] + tg[0] * 2.2, y0 + 43, base[2] + tg[2] * 2.2], n, tg, 1.8, 7.5, '#1b120e', 0);
+        gwin(M, [base[0], y0 + 32, base[2]], n, tg, 2, 6.5, GLASS, 2);
+        if (s < 0 && !n[2]) { disc(M, [base[0] + n[0] * .15, y0 + 56, base[2] + n[2] * .15], n, 1.35, GOLD, 5, 16); disc(M, [base[0] + n[0] * .2, y0 + 56, base[2] + n[2] * .2], n, .9, '#1b2a3a', 0, 12); } }
+      M.box(tx, y0 + 62, tz, 15.6, 1.2, 14.6, STONE, 0, 10);
+      spire(M, tx, y0 + 62.5, tz, 6.6, 118.7 - 62.5 - 2.5, DARK, true);
+      // guldstjärnorna i rader på spirans åtta sidor
+      for (let row = 0; row < 6; row++) { const yy = 72 + row * 7.5, rr = 6.6 * (1 - (yy - 62.5) / 53.7); if (rr < .8) continue;
+        for (let k = 0; k < 8; k++) { if ((k + row) % 2) continue; const a = (k + .5) / 8 * PI * 2, n = [Math.cos(a), .25, Math.sin(a)]; disc(M, [tx + Math.cos(a) * rr * .93, y0 + yy, tz + Math.sin(a) * rr * .93], V.norm(n), .45, GOLD, 2, 5); } }
+      cross(M, tx, y0 + 116, tz, 4.4); }
   }
+  // rosfönster: mörkt glas, vit spröjsning i ekrar och ring
+  function rose(M, c, n, r) { disc(M, V.add(c, V.mul(n, .1)), n, r, GLASS, 2, 24); disc(M, c, n, r * 1.18, STONE, 0, 24);
+    const up = [0, 1, 0], tg = V.norm(V.cross(n, up));
+    for (let k = 0; k < 12; k++) { const a = k / 12 * PI * 2, d = V.add(V.mul(tg, Math.cos(a)), V.mul(up, Math.sin(a))); M.tube(V.add(c, V.mul(n, .2)), V.add(V.add(c, V.mul(n, .2)), V.mul(d, r)), .12, .12, STONE, 0, 0, 3); }
+    disc(M, V.add(c, V.mul(n, .25)), n, r * .25, STONE, 0, 12); }
+  // smitt kors i toppen
+  function cross(M, x, y, z, h) { M.tube([x, y, z], [x, y + h, z], .18, .18, '#2b2b2b', 5, 0, 4); M.tube([x - h * .3, y + h * .68, z], [x + h * .3, y + h * .68, z], .14, .14, '#2b2b2b', 5, 0, 4); M.tube([x, y + h * .68, z - h * .3], [x, y + h * .68, z + h * .3], .14, .14, '#2b2b2b', 5, 0, 4); M.sphere([x, y + h * .68, z], .35, GOLD, 5, 0, 5); }
   function universitet(M, cx, cz, y0) {   // nyrenässans, 1887: ljus fasad, skifferblått tak, mittparti med kolonner mot öster
     const F = '#efe3c4', R = '#4b5563'; obB(cx - 15.8, cx + 24, y0, y0 + 33, cz - 44, cz + 44, 'universitetshuset');
     M.box(cx, y0, cz, 30, 20, 86, F, 3, 21); gable(M, cx - 15, cx + 15, cz - 43, cz + 43, y0 + 20, y0 + 29, R, false, .8, F);
@@ -143,22 +163,27 @@ const RBFLY = (() => {
     M.box(cx + 20.5, y0 + 16, cz, 2.4, 2.4, 21, F, 0, 23); t3(M, [cx + 21.7, y0 + 18.4, cz - 10.5], [cx + 21.7, y0 + 18.4, cz + 10.5], [cx + 21.7, y0 + 24, cz], '#e9dcbd', 0, [1, 0, 0]);
     M.box(cx + 21, y0, cz, 6, 2, 24, '#c8bfa8', 0, 24);   // trappan
   }
-  function gustavianum(M, cx, cz, y0) {   // 1600-tal, med den åttkantiga kupolen
-    obB(cx - 15.4, cx + 15.4, y0, y0 + 38, cz - 9.4, cz + 9.4, 'gustavianum'); M.box(cx, y0, cz, 30, 16, 18, '#c5703f', 3, 31); hip(M, cx, cz, 30.8, 18.8, y0 + 16, 6, '#6b2e22');
-    const r = 5.2; M.tube([cx, y0 + 19, cz], [cx, y0 + 25, cz], r, r, '#d9a07a', 0, 0, 8);
-    M.ellip([cx, y0 + 25, cz], [r * 1.05, 6.2, r * 1.05], CU, 5, 32, 8); M.tube([cx, y0 + 30.5, cz], [cx, y0 + 34, cz], 1.2, 1, CU2, 5, 0, 8); M.cone([cx, y0 + 34, cz], 3.2, 1.2, CU, 5, 33, 8); M.sphere([cx, y0 + 37.4, cz], .5, GOLD, 5, 34, 6);
+  function gustavianum(M, cx, cz, y0) {   // 1600-talshuset med den åttkantiga ärggröna kupolen och lanterninen (ljus fasad, svart tak)
+    obB(cx - 15.4, cx + 15.4, y0, y0 + 38, cz - 9.4, cz + 9.4, 'gustavianum'); M.box(cx, y0, cz, 30, 16, 18, '#efe5cf', 3, 31); hip(M, cx, cz, 30.8, 18.8, y0 + 16, 6, '#2f3237');
+    const r = 5.2; M.tube([cx, y0 + 19, cz], [cx, y0 + 24, cz], r, r, '#2f3237', 5, 0, 8); M.tube([cx, y0 + 23.6, cz], [cx, y0 + 24.4, cz], r + .5, r + .5, CU2, 5, 0, 8);
+    M.ellip([cx, y0 + 24.4, cz], [r * 1.12, 6.6, r * 1.12], CU, 5, 32, 8); M.tube([cx, y0 + 30.6, cz], [cx, y0 + 33.5, cz], 1.4, 1.2, CU2, 5, 0, 8); M.ellip([cx, y0 + 33.6, cz], [1.6, 2, 1.6], CU, 5, 33, 8); M.sphere([cx, y0 + 36, cz], .55, GOLD, 5, 34, 6);
   }
-  function castle(M, cx, z0, z1, y0) {   // Uppsala slott: lång rosa länga på Kasåsen, runda torn med kopparkupoler
-    const P = '#e8a58a', R = '#3b3f46', len = z1 - z0, mid = (z0 + z1) / 2;
+  // Uppsala slott efter fotona: lång laxrosa länga med ljust plåttak och mörka skorstenar, två höga runda torn med mörka kupoler och knopp
+  function castle(M, cx, z0, z1, y0) {
+    const P = '#eca88c', R = '#8f949b', mid = (z0 + z1) / 2, len = z1 - z0;
     obB(cx - 10.8, cx + 12.8, y0, y0 + 34, z0 - .8, z1 + .8, 'slottet'); obB(cx - 55.7, cx - 8.3, y0, y0 + 29, z1 - 15.7, z1 + 3.7, 'södra flygeln');
-    M.box(cx, y0, mid, 20, 23, len, P, 3, 41); gable(M, cx - 10, cx + 10, z0, z1, y0 + 23, y0 + 31, R, false, .7, P);
-    M.box(cx + 10.5, y0, mid, 4, 27, 34, P, 3, 42); t3(M, [cx + 12.5, y0 + 27, mid - 17], [cx + 12.5, y0 + 27, mid + 17], [cx + 12.5, y0 + 33, mid], P, 0, [1, 0, 0]); disc(M, [cx + 12.7, y0 + 29.5, mid], [1, 0, 0], 1.4, '#f4e6c8', 0, 12);
-    M.box(cx - 32, y0, z1 - 6, 46, 21, 18, P, 3, 43); gable(M, cx - 55, cx - 9, z1 - 15, z1 + 3, y0 + 21, y0 + 28, R, true, .6, P);
-    const tower = (tz, r, h, big) => { obC(cx, tz, y0 - 6, y0 + h + r * (big ? .56 : .71), r + .7, r * .6, 'kupolen'); obC(cx, tz, y0 + h, y0 + h + r * .5 + 9, 2.2, .6, 'lanterninen'); M.tube([cx, y0 - 6, tz], [cx, y0 + h, tz], r, r * .97, P, 0, 0, 28); M.tube([cx, y0 + h - 1.5, tz], [cx, y0 + h, tz], r + .6, r + .6, '#f2c3ab', 0, 0, 28);
-      M.ellip([cx, y0 + h, tz], [r * .98, r * (big ? .55 : .7), r * .98], CU, 5, 44, 12); M.tube([cx, y0 + h + r * .5, tz], [cx, y0 + h + r * .5 + 4, tz], 1.6, 1.4, CU2, 5, 0, 10);
-      M.cone([cx, y0 + h + r * .5 + 4, tz], 4, 1.8, CU, 5, 45, 10); M.sphere([cx, y0 + h + r * .5 + 8.3, tz], .5, GOLD, 5, 46, 6);
-      for (let k = 0; k < 10; k++) { const a = k / 10 * PI * 2, n = [Math.cos(a), 0, Math.sin(a)]; gwin(M, [cx + n[0] * r, y0 + h * .55, tz + n[2] * r], n, [-n[2], 0, n[0]], 1.4, 2.6, '#ffd59a', 2); } };
-    tower(z1 + 10, 17, 25, true); tower(z0 - 5, 11, 26, false);
+    M.box(cx, y0 - 3, mid, 20.6, 3.2, len, '#efe6da', 0, 40);                                       // ljus sockel
+    M.box(cx, y0, mid, 20, 23, len, P, 3, 41); hip(M, cx, mid, 21.2, len + 1.2, y0 + 23, 8, R);
+    for (let z = z0 + 8; z < z1 - 4; z += 13) for (const dx of [-4.5, 4.5]) { M.box(cx + dx, y0 + 26, z, 1.6, 6.5, 2.4, '#7a3b2e', 0, 47); M.box(cx + dx, y0 + 32.4, z, 2, .5, 2.8, '#5b5f66', 0, 47); }
+    M.box(cx - 32, y0, z1 - 6, 46, 21, 18, P, 3, 43); hip(M, cx - 32, z1 - 6, 47.2, 19.2, y0 + 21, 7, R);
+    M.tube([cx + 4, y0 + 30, mid], [cx + 4, y0 + 42, mid], .15, .12, '#e5e7eb', 5, 0, 4);              // flaggstången
+    const tower = (tz, r, h) => { const top = y0 + h + r * .62;
+      obC(cx, tz, y0 - 6, top, r + .7, r * .6, 'kupolen'); obC(cx, tz, y0 + h, top + 3, 1.5, .6, 'knoppen');
+      M.tube([cx, y0 - 6, tz], [cx, y0 - 1, tz], r + .4, r + .3, '#efe6da', 0, 0, 30); M.tube([cx, y0 - 1, tz], [cx, y0 + h, tz], r, r * .98, P, 0, 0, 30);
+      M.tube([cx, y0 + h - 1.2, tz], [cx, y0 + h + .2, tz], r + .5, r + .5, '#f1d7c8', 0, 0, 30);
+      M.ellip([cx, y0 + h + .2, tz], [r + .3, r * .62, r + .3], '#4e4446', 5, 44, 14); M.tube([cx, top - .4, tz], [cx, top + 1.2, tz], .9, .7, '#4e4446', 5, 0, 8); M.sphere([cx, top + 1.9, tz], 1, '#3f3739', 5, 46, 8);
+      for (let lv = 0; lv < 4; lv++) for (let k = 0; k < 9; k++) { const a = k / 9 * PI * 2 + lv * .2, n = [Math.cos(a), 0, Math.sin(a)]; gwin(M, [cx + n[0] * r, y0 + 2 + lv * 6, tz + n[2] * r], n, [-n[2], 0, n[0]], 1.2, 2.4, '#ffd59a', 2); } };
+    tower(z1 + 10, 15, 30); tower(z0 - 8, 14, 29);
   }
   function vasaborgen(M, cx, cz, y0) {   // ruinerna efter Gustav Vasas borg (1549): murar utan tak, valv och gluggar
     const S = '#8c8577', S2 = '#7a7365', r = rng(17); obB(cx - 31, cx + 31, y0 - 3, y0 + 14, cz - 20, cz + 25, 'vasaborgen');
@@ -171,36 +196,34 @@ const RBFLY = (() => {
       for (let j = 0; j < 6; j++) { const a0 = PI * j / 6, a1 = PI * (j + 1) / 6; M.tube([x - 3 * Math.cos(a0), y0 + 5 + 3 * Math.sin(a0), cz - 16.6], [x - 3 * Math.cos(a1), y0 + 5 + 3 * Math.sin(a1), cz - 16.6], .8, .8, S, 0, 0, 5); } }
     M.tube([cx + 24, y0 - 3, cz + 18], [cx + 24, y0 + 9, cz + 18], 6, 6, S, 0, 0, 16);   // tornstump
   }
-  // UKK: åtta våningar spegelblank metall (≈40 m), kluven lodrätt (passage rakt igenom) och vågrätt (glasband med utsikt)
+  // UKK efter fotona: rak låda i åtta våningar, fasad som en streckkod av vita och silverfärgade plåtar med svarta glasspringor,
+  // ett vågrätt glasband runt om och en djup lodrät klyfta (här rakt igenom huset – passagen)
   function ukk(M, cx, cz, y0) {
     obB(cx - 36.6, cx + 36.6, y0, y0 + 49, cz - 36.6, cz - 5.4, 'ukk'); obB(cx - 36.6, cx + 36.6, y0, y0 + 49, cz + 5.4, cz + 36.6, 'ukk');
-    const r = rng(77), MET = ['#8e949d', '#a3a9b1', '#7c838d', '#b3b8bf'], gap = 6, L = 72, D = 30, cut0 = 21, cut1 = 27;
-    const half = (s) => { const zi = cz + s * gap, zo = cz + s * (gap + D), x0 = cx - L / 2, x1 = cx + L / 2;
-      const top = { a: 38 + r() * 6, b: 42 + r() * 5, c: 36 + r() * 6, d: 44 + r() * 4 };
-      const pr = (ya, yb, inset, mat) => { const P = (x, z, y) => [x, y0 + y, z], yt = (x, z, def) => def === 'top' ? (x < cx ? (z === zi ? top.a : top.c) : (z === zi ? top.b : top.d)) : def;
-        const xs0 = x0 + inset, xs1 = x1 - inset, zin = zi, zout = zo - s * inset;
-        const corners = [[xs0, zin], [xs1, zin], [xs1, zout], [xs0, zout]];
-        for (let k = 0; k < 4; k++) { const [ax, az] = corners[k], [bx, bz] = corners[(k + 1) % 4], ha = yt(ax, az, yb), hb = yt(bx, bz, yb), n = V.norm([bz - az, 0, -(bx - ax)]);
-          const nn = V.dot(n, [ (ax + bx) / 2 - cx, 0, (az + bz) / 2 - (zi + zo) / 2]) < 0 ? V.mul(n, -1) : n;
-          const inner = Math.abs(az - zi) < .01 && Math.abs(bz - zi) < .01;
-          // fasaden i kristallpaneler med olika lutning
-          const nu = Math.max(2, Math.round(Math.hypot(bx - ax, bz - az) / 6)), nv = Math.max(1, Math.round((Math.min(ha, hb) - ya) / 5));
-          for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const u0 = i / nu, u1 = (i + 1) / nu, v0 = j / nv, v1 = (j + 1) / nv, hA = ha, hB = hb;
-            const pt = (u, v) => { const x = ax + (bx - ax) * u, z = az + (bz - az) * u, h = ya + ((hA + (hB - hA) * u) - ya) * v; return P(x, z, h); };
-            const tilt = V.mul(nn, (r() - .5) * .9), col = inner ? [.2, .15, .11] : C(MET[Math.floor(r() * 4)]);
-            q(M, pt(u0, v0), pt(u1, v0), V.add(pt(u1, v1), tilt), V.add(pt(u0, v1), tilt), col, inner ? 2 : 5, nn, 60 + i); }
-        }
-        const T = corners.map(([x, z]) => P(x, z, yt(x, z, yb)));
-        t3(M, T[0], T[1], T[2], '#aeb3bb', 5, [0, 1, 0]); t3(M, T[0], T[2], T[3], '#c2c6cd', 5, [0, 1, 0]); };
-      pr(0, cut0, 0); pr(cut0, cut1, 4, 'glass'); pr(cut1, 'top', 0);
-      // glasbandet (den vågräta klyftan) lyser
-      const gx0 = x0 + 4, gx1 = x1 - 4, gzo = zo - s * 4;
-      q(M, [gx0, y0 + cut0, gzo + s * .1], [gx1, y0 + cut0, gzo + s * .1], [gx1, y0 + cut1, gzo + s * .1], [gx0, y0 + cut1, gzo + s * .1], [.32, .24, .15], 2, [0, 0, s]);
-      q(M, [gx0 - .1, y0 + cut0, zi], [gx0 - .1, y0 + cut0, gzo], [gx0 - .1, y0 + cut1, gzo], [gx0 - .1, y0 + cut1, zi], [.32, .24, .15], 2, [-1, 0, 0]);
-      q(M, [gx1 + .1, y0 + cut0, zi], [gx1 + .1, y0 + cut0, gzo], [gx1 + .1, y0 + cut1, gzo], [gx1 + .1, y0 + cut1, zi], [.32, .24, .15], 2, [1, 0, 0]);
-    };
-    half(-1); half(1);
-    // golvet i passagen
+    const r = rng(77), gap = 6, L = 72, D = 30, b0 = 17, b1 = 21.5, COLS = ['#f2f4f6', '#e6e9ec', '#c4c9cf', '#d6dade', '#1d2530'];
+    const pick = () => { const v = r(); return v < .42 ? COLS[0] : v < .62 ? COLS[1] : v < .76 ? COLS[2] : v < .86 ? COLS[3] : COLS[4]; };
+    // en fasad: från a till b (hörn i xz), normal n, mellan höjderna ya och yb
+    const face = (a, b, n, ya, yb) => { const len = Math.hypot(b[0] - a[0], b[1] - a[1]), tg = [(b[0] - a[0]) / len, 0, (b[1] - a[1]) / len]; let u = 0;
+      while (u < len) { const w = Math.min(len - u, 1.2 + r() * 2.8); let y = ya;
+        while (y < yb - .01) { const hh = Math.min(yb - y, (yb - ya) * (.25 + r() * .75)), c = pick(), o = c === COLS[4] ? -.25 : (r() - .5) * .35;
+          const P = (uu, yy) => [a[0] + tg[0] * uu + n[0] * o, y0 + yy, a[1] + tg[2] * uu + n[2] * o];
+          q(M, P(u, y), P(u + w, y), P(u + w, y + hh), P(u, y + hh), c, c === COLS[4] ? 5 : 5, n, 60); y += hh; }
+        u += w; } };
+    const half = (s, top) => { const zi = cz + s * gap, zo = cz + s * (gap + D), x0 = cx - L / 2, x1 = cx + L / 2;
+      const zmin = Math.min(zi, zo), zmax = Math.max(zi, zo);
+      for (const [ya, yb, inset] of [[0, b0, 0], [b1, top, 0]]) {
+        face([x0, zo], [x1, zo], [0, 0, s], ya, yb); face([x1, zo], [x1, zi], [1, 0, 0], ya, yb); face([x0, zi], [x0, zo], [-1, 0, 0], ya, yb); }
+      // insidan av klyftan: mörkt glas med varmt ljus och plåtband
+      q(M, [x0, y0, zi], [x1, y0, zi], [x1, y0 + top, zi], [x0, y0 + top, zi], [.16, .13, .1], 2, [0, 0, -s]);
+      for (let y = 4; y < top; y += 4.6) M.box(cx, y0 + y, zi - s * .2, L, .35, .4, '#c4c9cf', 5, 61);
+      // glasbandet runt om (indraget), sockel och tak
+      const gb = (a, b, n) => q(M, [a[0] - n[0] * 1.2, y0 + b0, a[1] - n[2] * 1.2], [b[0] - n[0] * 1.2, y0 + b0, b[1] - n[2] * 1.2], [b[0] - n[0] * 1.2, y0 + b1, b[1] - n[2] * 1.2], [a[0] - n[0] * 1.2, y0 + b1, a[1] - n[2] * 1.2], [.2, .26, .32], 5, n);
+      gb([x0, zo], [x1, zo], [0, 0, s]); gb([x1, zo], [x1, zi], [1, 0, 0]); gb([x0, zi], [x0, zo], [-1, 0, 0]);
+      M.box(cx, y0 + b0 - .3, (zi + zo) / 2, L + .6, .5, D + .6, '#e6e9ec', 5, 62); M.box(cx, y0 + b1, (zi + zo) / 2, L + .6, .4, D + .6, '#e6e9ec', 5, 62);
+      q(M, [x0, y0 + top, zmin], [x1, y0 + top, zmin], [x1, y0 + top, zmax], [x0, y0 + top, zmax], '#4a4f57', 0, [0, 1, 0]);
+      M.box(cx + 10, y0 + top, (zi + zo) / 2, 24, 3.5, 14, '#6b7078', 5, 63);                          // takhuset
+      for (let x = x0 + 4; x < x1 - 2; x += 7) disc(M, [x, y0 + b0 + 2.4, zo + s * .05], [0, 0, s], .5, '#ffd9a0', 2, 6); };
+    half(-1, 42); half(1, 38.5);
     q(M, [cx - L / 2, y0 + .1, cz - gap], [cx + L / 2, y0 + .1, cz - gap], [cx + L / 2, y0 + .1, cz + gap], [cx - L / 2, y0 + .1, cz + gap], '#77736b', 0, [0, 1, 0]);
   }
   function bridge(M, z, y0) { const x0 = RIV(z) - 30, x1 = RIV(z) + 30, S = '#9b938a'; obB(x0, x1, -4, y0 + 5, z - 6.5, z + 6.5, 'bron');
