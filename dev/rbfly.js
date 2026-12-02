@@ -89,6 +89,21 @@ const RBFLY = (() => {
     return [[.66, .63, .58], 0, 0];                                                     // stenlagt och grusat (samma ton överallt: inga taggiga färggränser)
   }
 
+  // kaja: svart kropp, grå nacke, ljust öga; vingarna slår eller glider (f = vingvinkel). Lite större än i verkligheten så att de syns.
+  function jackdaw(D, p, yaw, f, s) {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), R = (x, y, z) => [p[0] + (x * cy - z * sy) * s, p[1] + y * s, p[2] + (x * sy + z * cy) * s];
+    D.ellip(R(0, 0, 0), [.34 * s, .12 * s, .13 * s], '#141518', 5, 0, 5, v => [v[0] * cy - v[2] * sy, v[1], v[0] * sy + v[2] * cy]);
+    D.sphere(R(.36, .05, 0), .11 * s, '#7b7f86', 0, 0, 5); D.sphere(R(.43, .08, 0), .08 * s, '#121316', 5, 0, 4);
+    D.tube(R(.48, .07, 0), R(.58, .05, 0), .03 * s, .005 * s, '#0a0a0a', 0, 0, 4);
+    for (const sd of [-1, 1]) { D.sphere(R(.47, .1, sd * .05), .022 * s, '#dfe6ec', 0, 0, 3);
+      const sh = R(.06, .03, sd * .1), ca = Math.cos(f), sa = Math.sin(f), mid = R(.02, .03 + sa * .38, sd * (.1 + ca * .38)), tip = R(-.12, .03 + Math.sin(f * 1.25) * .72, sd * (.1 + Math.cos(f * 1.25) * .72));
+      t3(D, sh, R(-.16, .03, sd * .1), mid, '#18191c', 0, [0, 1, 0]); t3(D, mid, R(-.16, .03, sd * .1), tip, '#101113', 0, [0, 1, 0]); t3(D, sh, mid, tip, '#18191c', 0, [0, 1, 0]); }
+    t3(D, R(-.3, 0, -.09), R(-.3, 0, .09), R(-.55, -.02, 0), '#121316', 0, [0, 1, 0]);
+  }
+  // kajornas läten: korta, höga "kja" (bara när ljudet är på och flygturen sveper förbi slottet)
+  let lastKja = 0;
+  function kja() { try { if (typeof tone !== 'function') return; const f = 980 + Math.random() * 260; tone(f, .07, 'square', .025); tone(f * .82, .09, 'square', .02, .07); } catch (e) {} }
+
   // forsskum: [z där det börjar, antal flockar, bredd]
   const FOAM = [[-262, 70, 26], [-72, 60, 26], [108, 60, 26], [248, 70, 26], [330, 90, 30]];
 
@@ -405,6 +420,13 @@ const RBFLY = (() => {
       },
       update(t, D, PB, L, cam, st) {
         tNow = t; const g = (typeof G !== 'undefined' && G && G.kind === 'rack') ? G : null;
+        // kajflocken över slottet: cirklar, svänger in och ut, slår med vingarna eller glider
+        for (let i = 0; i < 22; i++) { const sp = .32 + (i % 5) * .035, ph = i * 2.39, rad = 34 + (i % 6) * 9 + Math.sin(t * .23 + i) * 10, a = t * sp * (i % 7 === 3 ? -1 : 1) + ph;
+          const cxb = CAS[0] + Math.sin(t * .11 + i * .7) * 14, czb = (CAS[1] + CAS[2]) / 2 + 20 + Math.cos(t * .09 + i) * 30;
+          const pos = [cxb + Math.cos(a) * rad, 76 + (i % 4) * 6 + Math.sin(t * .8 + i * 1.3) * 6, czb + Math.sin(a) * rad * 1.35];
+          const dir = (i % 7 === 3 ? -1 : 1), yaw = Math.atan2(Math.cos(a) * rad * 1.35 * dir, -Math.sin(a) * rad * dir), glide = Math.sin(t * .9 + i * 1.7) > .35;
+          jackdaw(D, pos, yaw, glide ? .12 + Math.sin(t * 2 + i) * .05 : Math.sin(t * 11 + i * 1.9) * .75, 3.6); }
+        if (curCap === 'Uppsala slott på Kasåsen' && t - lastKja > .5 + Math.random() * 1.4) { lastKja = t; kja(); }
         for (const [z0, n, w] of FOAM) for (let i = 0; i < n; i++) { const ph = (i * .618 + t * .09) % 1, z = z0 - 10 + ph * 34, x = RIV(z) + Math.sin(i * 12.9898) * w * .5 + Math.sin(t * 1.3 + i) * .8, a = Math.sin(ph * PI);
           PB.add([x, .25 + (i % 3) * .1, z], [.95, .97, 1, .85 * a], 2.6 + (i % 4) * 1.1); }
         // kameran
