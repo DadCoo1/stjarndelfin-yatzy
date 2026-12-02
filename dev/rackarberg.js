@@ -482,7 +482,9 @@
         if(!prev.own||!prev.cash) return;
         const newOwn=d.own.some((o,i)=>o>=0&&prev.own[i]!==o);
         if(newOwn) setTimeout(()=>sfx.pick(),900);
-        if(d.built && (!prev.built||prev.built.t!==d.built.t)) [0,.09].forEach(t=>tone(180,.06,'square',.06,t));
+        if(d.built && (!prev.built||prev.built.t!==d.built.t)){ [0,.09,.18].forEach(t=>tone(180,.06,'square',.06,t)); setTimeout(()=>{ tone(660,.1,'triangle',.07); tone(880,.14,'triangle',.06,.1); },300); }
+        { const me2=meSeat(); const nb=d.hs.map((h,i)=>h>(prev.hs?prev.hs[i]:0)?i:-1).filter(i=>i>=0);
+          if(nb.length && d.own[nb[0]]!==me2) toast(`🔨 ${nm(d,d.own[nb[0]])} byggde ${d.hs[nb[0]]===5?'hotell':nb.length>1?nb.length+' hus':'hus'} på ${SP(d)[nb[0]].n}${nb.length>1&&d.hs[nb[0]]!==5?' m.fl.':''}`); }
         if(d.card && (!prev.card||prev.card.t!==d.card.t)) setTimeout(()=>{ tone(880,.08,'sine',.08); tone(1320,.12,'sine',.06,.08); },900);
         if(d.out.some((o,s)=>o&&!prev.out[s])) setTimeout(()=>{ tone(330,.3,'triangle',.1); tone(220,.5,'triangle',.1,.25); },300);
         const me=meSeat(), w=waitingFor(d), pw=waitingFor(prev);
@@ -495,6 +497,27 @@
     mounted(){ rbMounted(); }
   };
   const FLOATS=[];
+  /* ---------- byggen syns: nya hus/hotell studsar ner, rutan lyser och en etikett svävar upp ---------- */
+  const BUILT=[]; let lastHs=null, lastGid=null;
+  function detectBuilds(g){
+    if(!g||!Array.isArray(g.hs)) return;
+    if(!lastHs||lastGid!==g.id){ lastHs=g.hs.slice(); lastGid=g.id; return; }
+    for(let i=0;i<40;i++) if(g.hs[i]>lastHs[i]) BUILT.push({i, k:g.hs[i]===5?5:g.hs[i]-1, hotel:g.hs[i]===5, t:0, o:g.own[i]});
+    lastHs=g.hs.slice();
+    for(let k=BUILT.length-1;k>=0;k--) if(BUILT[k].t && Date.now()-BUILT[k].t>2200) BUILT.splice(k,1);
+    // animationen startar först när dialogen (t.ex. Förvalta) är stängd, så att man ser den
+    if(BUILT.some(b=>!b.t)){ if(M().classList.contains('show')) waitFx(); else { const now=Date.now(); BUILT.forEach((b,j)=>{ if(!b.t) b.t=now+j*160; }); } }
+  }
+  let fxT=0; function waitFx(){ clearTimeout(fxT); fxT=setTimeout(()=>{ if(!G||G.kind!==KEY||view!=='game') return; if(M().classList.contains('show')) waitFx(); else render(); },350); }
+  function buildFx(){
+    let h=''; const now=Date.now();
+    BUILT.forEach(b=>{ if(!b.t||now<b.t) return; const age=now-b.t; if(age>1900) return; const bx=cellBox(b.i), c=TOK[b.o]?TOK[b.o].c:'#facc15', d=`animation-delay:-${age}ms`;
+      h+=`<rect x="${bx.x+2}" y="${bx.y+2}" width="${bx.w-4}" height="${bx.h-4}" rx="8" class="rbbring" style="stroke:${c};${d}"/>`;
+      const cx=bx.x+bx.w/2, cy=bx.y+bx.h/2;
+      h+=`<g class="rbblab" style="${d}"><g transform="translate(${cx},${cy})"><rect x="-58" y="-20" width="116" height="38" rx="19" fill="${b.hotel?'#dc2626':'#16a34a'}" stroke="#fff" stroke-width="3"/><text y="7" text-anchor="middle" class="rbn" font-size="19" style="fill:#fff">${b.hotel?'🏨 Hotell!':'🏠 Hus!'}</text></g></g>`; });
+    if(BUILT.some(b=>b.t&&now-b.t<1900)){ clearTimeout(fxR); fxR=setTimeout(()=>{ if(G&&G.kind===KEY&&view==='game'&&!M().classList.contains('show')) render(); },1950); }
+    return h; }
+  let fxR=0;
 
   /* =====================================================================
      UTSEENDE
@@ -550,9 +573,10 @@
       // hus och hotell
       const hs=g.hs[i];
       if(hs){ const bc={x:band.x+band.w/2,y:band.y+band.h/2};
-        if(hs===5) h+=`<g transform="translate(${bc.x},${bc.y})${vert?'':' rotate(90)'} scale(.8)"><path d="M-15-8h30v15h-30z" fill="#dc2626" stroke="#450a0a" stroke-width="1.5"/><path d="M-17-8L0-15 17-8z" fill="#991b1b" stroke="#450a0a" stroke-width="1.5"/></g>`;
+        const pop=k=>{ const a=BUILT.find(b=>b.i===i&&b.t&&b.k===k&&Date.now()-b.t<1300); return a?` class="rbpop" style="animation-delay:-${Date.now()-a.t}ms"`:''; };
+        if(hs===5) h+=`<g transform="translate(${bc.x},${bc.y})${vert?'':' rotate(90)'} scale(.8)"><g${pop(5)}><path d="M-15-8h30v15h-30z" fill="#dc2626" stroke="#450a0a" stroke-width="1.5"/><path d="M-17-8L0-15 17-8z" fill="#991b1b" stroke="#450a0a" stroke-width="1.5"/></g></g>`;
         else for(let k=0;k<hs;k++){ const off=(k-(hs-1)/2)*17; const x=bc.x+(vert?off:0), y=bc.y+(vert?0:off);
-          h+=`<g transform="translate(${x},${y})"><path d="M-6-2h12v9h-12z" fill="#22c55e" stroke="#052e16" stroke-width="1.3"/><path d="M-8-2L0-9 8-2z" fill="#15803d" stroke="#052e16" stroke-width="1.3"/></g>`; } }
+          h+=`<g transform="translate(${x},${y})"><g${pop(k)}><path d="M-6-2h12v9h-12z" fill="#22c55e" stroke="#052e16" stroke-width="1.3"/><path d="M-8-2L0-9 8-2z" fill="#15803d" stroke="#052e16" stroke-width="1.3"/></g></g>`; } }
     }
     // innehållets yta (utan band)
     const area={x:b.x,y:b.y,w:b.w,h:b.h};
@@ -689,7 +713,7 @@
       ${cells}
       <rect x="0" y="0" width="1000" height="1000" fill="none" stroke="#3b2a17" stroke-width="3"/>
       <rect x="140" y="140" width="720" height="720" fill="none" stroke="#3b2a17" stroke-width="3"/>
-      ${hl}${toks}
+      ${hl}${buildFx()}${toks}
     </svg>`;
   }
 
@@ -766,6 +790,7 @@
       return `<button class="rbpl ${g.cur===s&&!g.over?'on':''} ${g.out[s]?'out':''} ${g.over&&g.winner===s?'win':''}" data-rb="who" data-s="${s}" style="--c:${t.c}"><span class="rbtk">${t.e}</span><span class="rbnm">${g.over&&g.winner===s?'👑 ':''}${esc(bare(n))}${isAI(s)?' 🤖':''}${mode==='online'&&s===mySeat?' <em>du</em>':''}${g.jail[s]>=0?' 🔒':''}</span><b>${g.out[s]?'konkurs':kr(g.cash[s])}</b><small>${nP} tomter</small>${fl}</button>`; }).join('')}</div>`;
   }
   function rbHTML(){
+    detectBuilds(G);
     const g=G, me=viewSeat(), myTurn=canActG(me)&&g.cur===me&&!g.trade&&(g.ph==='roll'||g.ph==='end');
     const info=`${g.opts.rounds?`Varv ${Math.min(g.round,g.opts.rounds)} av ${g.opts.rounds}`:`Varv ${g.round}`}${g.opts.pot?` · Pott ${kr(g.pot)}`:''}`;
     return headHTML(g)+`<div class="rbwrap"><div class="rbboard">${boardSVG(g)}<div class="rbmid">${midHTML(g)}</div></div></div>
@@ -973,6 +998,13 @@
 .rblogo2{font-family:Fredoka,system-ui,sans-serif;font-weight:600;font-size:20px;letter-spacing:12px;fill:#fde7c7;opacity:.9}
 .rbhl{fill:none;stroke-width:5;stroke-dasharray:10 7;animation:rbhl 1.2s linear infinite;pointer-events:none}
 @keyframes rbhl{to{stroke-dashoffset:-34}}
+.rbpop{transform-box:fill-box;transform-origin:50% 100%;animation:rbpop2 1.1s cubic-bezier(.2,.8,.3,1.25) both}
+@keyframes rbpop2{0%{transform:translateY(-60px) scale(2.2);opacity:0}35%{opacity:1}55%{transform:translateY(0) scale(1.35,.7)}75%{transform:translateY(-6px) scale(.92,1.12)}100%{transform:none}}
+.rbbring{fill:rgba(250,204,21,.18);stroke-width:6;pointer-events:none;animation:rbbring 1.9s ease-out both}
+@keyframes rbbring{0%{opacity:0;stroke-width:14}15%{opacity:1}70%{opacity:.9}100%{opacity:0;stroke-width:4}}
+.rbblab{pointer-events:none;transform-box:fill-box;transform-origin:50% 50%;animation:rbblab 1.9s ease-out both}
+@keyframes rbblab{0%{opacity:0;transform:translateY(10px) scale(.6)}15%{opacity:1;transform:translateY(-10px) scale(1.08)}30%{transform:translateY(-16px) scale(1)}80%{opacity:1;transform:translateY(-34px)}100%{opacity:0;transform:translateY(-46px)}}
+.rbblab > g{transform-box:fill-box}
 .rbtok{pointer-events:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.45))}
 .rbtok.cur circle:first-of-type{animation:rbpulse 1.4s ease-in-out infinite}
 @keyframes rbpulse{50%{stroke-width:6}}

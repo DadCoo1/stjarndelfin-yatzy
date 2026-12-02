@@ -360,7 +360,7 @@ const RBFLY = (() => {
     const u = s / KEYS[i].d, K = j => KEYS[Math.max(0, Math.min(KEYS.length - 1, j))];
     return { p: cr(K(i - 1).p, K(i).p, K(i + 1).p, K(i + 2).p, u), l: cr(K(i - 1).l, K(i).l, K(i + 1).l, K(i + 2).l, u), i };
   }
-  let flyT0 = 0, orbit = { a: .25, e: .62, r: 1050, auto: true, last: 0, tgt: [0, 10, 0], follow: false }, curCap = '', capEl = null, tokAnim = {}, tNow = 0;
+  let hs3 = null, hsGid = null, hsT = {}, flyT0 = 0, orbit = { a: .25, e: .62, r: 1050, auto: true, last: 0, tgt: [0, 10, 0], follow: false }, curCap = '', capEl = null, tokAnim = {}, tNow = 0;
 
   SC.rack3d = (opt) => {
     const sun = (() => { const az = -68 * PI / 180, el = 17 * PI / 180; return [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)]; })();
@@ -437,16 +437,20 @@ const RBFLY = (() => {
           const e = orbit.e, r = orbit.r, T = orbit.tgt; st.S.cfg.eye = safe([T[0] + Math.sin(orbit.a) * Math.cos(e) * r, T[1] + Math.sin(e) * r, T[2] + Math.cos(orbit.a) * Math.cos(e) * r], 1.5); st.S.cfg.look = T; }
         if (cap !== curCap) { curCap = cap; if (capEl) { capEl.textContent = cap; capEl.classList.toggle('on', !!cap); } }
         if (!g) return;
-        // hus, hotell och ägarnas brickor
+        // hus, hotell och ägarnas brickor (hsT: när en ruta fick fler hus)
+        if (!hs3 || hsGid !== g.id) { hs3 = g.hs.slice(); hsGid = g.id; hsT = {}; } else { for (let i = 0; i < 40; i++) if (g.hs[i] > hs3[i]) hsT[i] = t; hs3 = g.hs.slice(); }
         const sp = RACK.SP(g);
         for (let i = 0; i < 40; i++) { const o = g.own[i]; if (o < 0) continue; const b = RACK.cellBox(i), vert = b.side === 'b' || b.side === 't';
           const band = b.side === 'b' ? [b.x + b.w / 2, b.y + 13] : b.side === 't' ? [b.x + b.w / 2, b.y + b.h - 13] : b.side === 'l' ? [b.x + b.w - 13, b.y + b.h / 2] : [b.x + 13, b.y + b.h / 2];
           const outer = b.side === 'b' ? [b.x + b.w - 13, b.y + b.h - 13] : b.side === 't' ? [b.x + 13, b.y + 13] : b.side === 'l' ? [b.x + 13, b.y + b.h - 13] : [b.x + b.w - 13, b.y + 13];
           const ow = W2(outer[0], outer[1]); M_disc(D, [ow[0], 2.1, ow[1]], 8, g.mort[i] ? '#64748b' : TOKCOL[o]);
           const hs = g.hs[i]; if (!hs) continue; const bw = W2(band[0], band[1]);
-          if (hs === 5) { D.box(bw[0], 2, bw[1], vert ? 34 : 16, 12, vert ? 16 : 34, '#dc2626', 5, 0); gable(D, bw[0] - (vert ? 17 : 8), bw[0] + (vert ? 17 : 8), bw[1] - (vert ? 8 : 17), bw[1] + (vert ? 8 : 17), 14, 20, '#991b1b', vert, .6, '#dc2626'); }
+          // nybyggt: det senaste huset/hotellet faller ner från himlen och landar i ett dammoln
+          const age = hsT[i] != null ? t - hsT[i] : 9, drop = age < .9 ? (1 - age / .9) ** 2 * 90 : 0;
+          if (age > .8 && age < 1.8) for (let k = 0; k < 18; k++) { const a = k / 18 * PI * 2 + i, rr = 8 + (age - .8) * 26; PB.add([bw[0] + Math.cos(a) * rr, 3 + (age - .8) * 4, bw[1] + Math.sin(a) * rr], [.85, .8, .72, .7 * (1.8 - age)], 5 + (age - .8) * 8); }
+          if (hs === 5) { const y5 = drop; D.box(bw[0], 2 + y5, bw[1], vert ? 34 : 16, 12, vert ? 16 : 34, '#dc2626', 5, 0); gable(D, bw[0] - (vert ? 17 : 8), bw[0] + (vert ? 17 : 8), bw[1] - (vert ? 8 : 17), bw[1] + (vert ? 8 : 17), 14 + y5, 20 + y5, '#991b1b', vert, .6, '#dc2626'); }
           else for (let k = 0; k < hs; k++) { const off = (k - (hs - 1) / 2) * 18, x = bw[0] + (vert ? off : 0), z = bw[1] + (vert ? 0 : off);
-            D.box(x, 2, z, 12, 8, 12, '#22c55e', 5, 0); gable(D, x - 6, x + 6, z - 6, z + 6, 10, 15, '#15803d', vert, .5, '#22c55e'); } }
+            const yk = k === hs - 1 ? drop : 0; D.box(x, 2 + yk, z, 12, 8, 12, '#22c55e', 5, 0); gable(D, x - 6, x + 6, z - 6, z + 6, 10 + yk, 15 + yk, '#15803d', vert, .5, '#22c55e'); } }
         // tärningarna
         if (g.roll) { die(D, 20, 310, 2, g.roll.d[0], 22, .3); die(D, 58, 300, 2, g.roll.d[1], 22, -.25); }
         // pjäserna: går ruta för ruta när de flyttar
