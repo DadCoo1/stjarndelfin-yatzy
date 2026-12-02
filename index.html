@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://sdk.scdn.co https://open.spotify.com https://*.spotifycdn.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://*.scdn.co https://*.spotifycdn.com https://*.spotify.com; media-src 'self' blob: mediastream:; connect-src 'self' https://kleinboard.duckdns.org wss://kleinboard.duckdns.org https://accounts.spotify.com https://api.spotify.com https://*.spotify.com wss://*.spotify.com https://*.scdn.co https://*.spotifycdn.com http://127.0.0.1:9000 ws://127.0.0.1:9000 http://127.0.0.1:9001 ws://127.0.0.1:9001 https://sv.wiktionary.org https://no.wiktionary.org https://nn.wiktionary.org; frame-src 'self' https://open.spotify.com https://sdk.scdn.co https://*.spotify.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <title>FrauLeins game board</title>
 <meta name="theme-color" content="#071a45">
 <meta name="description" content="Svensk Yatzy i rymden och havet">
-<script src="boot.js?v=2026.11.24.1"></script>
+<script src="boot.js?v=2026.12.02.1"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -26,7 +26,7 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%;color:var(--txt);font-family:'Fredoka',system-ui,sans-serif}
-html{background:var(--deep)}
+html{background:var(--deep);touch-action:manipulation}   /* nypa för att zooma går, men inte dubbeltryck (snabba tryck i spelen) */
 body{
   background:
     radial-gradient(110% 70% at 85% -10%,var(--glow1,rgba(124,92,230,.55)) 0%,transparent 55%),
@@ -876,37 +876,37 @@ body.mo-av svg.dolph .dtl{animation:none}
 <div id="party"></div>
 <div id="modal"></div>
 
-<script src="dolphin.js?v=2026.11.24.1"></script>
-<script src="app.js?v=2026.11.24.1"></script>
-<script src="games.js?v=2026.11.24.1"></script>
-<script src="kina.js?v=2026.11.24.1"></script>
-<script src="ordfajt.js?v=2026.11.24.1"></script>
-<script src="pong.js?v=2026.11.24.1"></script>
-<script src="duel.js?v=2026.11.24.1"></script>
-<script src="kit.js?v=2026.11.24.1"></script>
-<script src="strat.js?v=2026.11.24.1"></script>
-<script src="family.js?v=2026.11.24.1"></script>
-<script src="cards.js?v=2026.11.24.1"></script>
-<script src="puzzle.js?v=2026.11.24.1"></script>
-<script src="mahjong.js?v=2026.11.24.1"></script>
-<script src="drone.js?v=2026.11.24.1"></script>
-<script src="replay.js?v=2026.11.24.1"></script>
-<script src="weather.js?v=2026.11.24.1"></script>
-<script src="mountain.js?v=2026.11.24.1"></script>
-<script src="slalomgl.js?v=2026.11.24.1"></script>
-<script src="slalom.js?v=2026.11.24.1"></script>
-<script src="biathlon.js?v=2026.11.24.1"></script>
-<script src="invaders.js?v=2026.11.24.1"></script>
-<script src="cars3d.js?v=2026.11.24.1"></script>
-<script src="race.js?v=2026.11.24.1"></script>
-<script src="chat.js?v=2026.11.24.1"></script>
-<script src="call.js?v=2026.11.24.1"></script>
-<script src="gcall.js?v=2026.11.24.1"></script>
-<script src="backup.js?v=2026.11.24.1"></script>
-<script src="today.js?v=2026.11.24.1"></script>
-<script src="style.js?v=2026.11.24.1"></script>
-<script src="welcome.js?v=2026.11.24.1"></script>
-<script src="pins.js?v=2026.11.24.1"></script>
-<script src="fr.js?v=2026.11.24.1"></script>
+<script src="dolphin.js?v=2026.12.02.1"></script>
+<script src="app.js?v=2026.12.02.1"></script>
+<script src="games.js?v=2026.12.02.1"></script>
+<script src="kina.js?v=2026.12.02.1"></script>
+<script src="ordfajt.js?v=2026.12.02.1"></script>
+<script src="pong.js?v=2026.12.02.1"></script>
+<script src="duel.js?v=2026.12.02.1"></script>
+<script src="kit.js?v=2026.12.02.1"></script>
+<script src="strat.js?v=2026.12.02.1"></script>
+<script src="family.js?v=2026.12.02.1"></script>
+<script src="cards.js?v=2026.12.02.1"></script>
+<script src="puzzle.js?v=2026.12.02.1"></script>
+<script src="mahjong.js?v=2026.12.02.1"></script>
+<script src="drone.js?v=2026.12.02.1"></script>
+<script src="replay.js?v=2026.12.02.1"></script>
+<script src="weather.js?v=2026.12.02.1"></script>
+<script src="mountain.js?v=2026.12.02.1"></script>
+<script src="slalomgl.js?v=2026.12.02.1"></script>
+<script src="slalom.js?v=2026.12.02.1"></script>
+<script src="biathlon.js?v=2026.12.02.1"></script>
+<script src="invaders.js?v=2026.12.02.1"></script>
+<script src="cars3d.js?v=2026.12.02.1"></script>
+<script src="race.js?v=2026.12.02.1"></script>
+<script src="chat.js?v=2026.12.02.1"></script>
+<script src="call.js?v=2026.12.02.1"></script>
+<script src="gcall.js?v=2026.12.02.1"></script>
+<script src="backup.js?v=2026.12.02.1"></script>
+<script src="today.js?v=2026.12.02.1"></script>
+<script src="style.js?v=2026.12.02.1"></script>
+<script src="welcome.js?v=2026.12.02.1"></script>
+<script src="pins.js?v=2026.12.02.1"></script>
+<script src="fr.js?v=2026.12.02.1"></script>
 </body>
 </html>
