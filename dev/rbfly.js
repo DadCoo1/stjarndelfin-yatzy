@@ -196,40 +196,50 @@ const RBFLY = (() => {
       for (let j = 0; j < 6; j++) { const a0 = PI * j / 6, a1 = PI * (j + 1) / 6; M.tube([x - 3 * Math.cos(a0), y0 + 5 + 3 * Math.sin(a0), cz - 16.6], [x - 3 * Math.cos(a1), y0 + 5 + 3 * Math.sin(a1), cz - 16.6], .8, .8, S, 0, 0, 5); } }
     M.tube([cx + 24, y0 - 3, cz + 18], [cx + 24, y0 + 9, cz + 18], 6, 6, S, 0, 0, 16);   // tornstump
   }
-  // UKK efter fotona: rak låda i åtta våningar, fasaden är en pianoklaviatur (vita snedställda plåtar och svarta tangenter),
-  // ett vågrätt glasband runt om och en djup lodrät klyfta (här rakt igenom huset – passagen)
+  // UKK efter närbilderna: en låda i våningsband – glasad bottenvåning, ett lågt plåtband, ett varmt glasband, mellanvolymen,
+  // ett glasband runt om och toppvolymen. Plåtarna är vridna (vikta i diagonalen) som snedställda pianotangenter, och de mörka
+  // "svarta tangenterna" är smala höga fönster. Ovanpå finns hacket mellan den stora och den lilla toppvolymen med ett snett tak –
+  // där går flygturen igenom och upp i skyn.
+  const UKK_NOTCH = [11, 21, 25];   // hacket: z från cz+11 till cz+21, snett tak upp till cz+25
   function ukk(M, cx, cz, y0) {
-    obB(cx - 36.6, cx + 36.6, y0, y0 + 49, cz - 36.6, cz - 5.4, 'ukk'); obB(cx - 36.6, cx + 36.6, y0, y0 + 49, cz + 5.4, cz + 36.6, 'ukk');
-    const r = rng(77), gap = 6, L = 72, D = 30, b0 = 17, b1 = 21.5;
-    // en fasad som en pianoklaviatur: vita tangenter (lätt snedställda plåtar) och svarta tangenter i grupper om två och tre
-    let keyN = 0;
-    const face = (a, b, n, ya, yb) => { const len = Math.hypot(b[0] - a[0], b[1] - a[1]), tg = [(b[0] - a[0]) / len, 0, (b[1] - a[1]) / len], W = 2.6, nk = Math.max(1, Math.round(len / W)), w = len / nk;
-      const P = (u, y, o) => [a[0] + tg[0] * u + n[0] * o, y0 + y, a[1] + tg[2] * u + n[2] * o];
-      for (let k = 0; k < nk; k++) { const u0 = k * w, u1 = (k + 1) * w, tilt = ((keyN + k) % 2 ? 1 : -1) * (.35 + r() * .35), shade = ['#f4f6f8', '#e9ecef', '#dde1e5'][(keyN + k) % 3];
-        // vit tangent: ena kanten står ut, den andra ligger in
-        q(M, P(u0 + .08, ya, Math.max(0, tilt)), P(u1 - .08, ya, Math.max(0, -tilt)), P(u1 - .08, yb, Math.max(0, -tilt)), P(u0 + .08, yb, Math.max(0, tilt)), shade, 5, n, 60);
-        q(M, P(u0, ya, -.2), P(u1, ya, -.2), P(u1, yb, -.2), P(u0, yb, -.2), '#20262e', 5, n, 60);   // skuggfogen bakom
-        // svart tangent i mönstret 2 + 3 (efter C, D, F, G, A), som en smal mörk glasspringa över en del av höjden
-        const pos = (keyN + k) % 7;
-        if (pos === 0 || pos === 1 || pos === 3 || pos === 4 || pos === 5) { const bw = w * .42, bu = u1 - bw / 2, top = yb - (yb - ya) * (.02 + r() * .1), bot = ya + (yb - ya) * (.28 + r() * .25);
-          q(M, P(bu - bw / 2, bot, .55), P(bu + bw / 2, bot, .55), P(bu + bw / 2, top, .55), P(bu - bw / 2, top, .55), '#141a22', 5, n, 61); } }
-      keyN += nk; };
-    const half = (s, top) => { const zi = cz + s * gap, zo = cz + s * (gap + D), x0 = cx - L / 2, x1 = cx + L / 2;
-      const zmin = Math.min(zi, zo), zmax = Math.max(zi, zo);
-      for (const [ya, yb, inset] of [[0, b0, 0], [b1, top, 0]]) {
-        face([x0, zo], [x1, zo], [0, 0, s], ya, yb); face([x1, zo], [x1, zi], [1, 0, 0], ya, yb); face([x0, zi], [x0, zo], [-1, 0, 0], ya, yb); }
-      // insidan av klyftan: mörkt glas med varmt ljus och plåtband
-      q(M, [x0, y0, zi], [x1, y0, zi], [x1, y0 + top, zi], [x0, y0 + top, zi], [.16, .13, .1], 2, [0, 0, -s]);
-      for (let y = 4; y < top; y += 4.6) M.box(cx, y0 + y, zi - s * .2, L, .35, .4, '#c4c9cf', 5, 61);
-      // glasbandet runt om (indraget), sockel och tak
-      const gb = (a, b, n) => q(M, [a[0] - n[0] * 1.2, y0 + b0, a[1] - n[2] * 1.2], [b[0] - n[0] * 1.2, y0 + b0, b[1] - n[2] * 1.2], [b[0] - n[0] * 1.2, y0 + b1, b[1] - n[2] * 1.2], [a[0] - n[0] * 1.2, y0 + b1, a[1] - n[2] * 1.2], [.2, .26, .32], 5, n);
-      gb([x0, zo], [x1, zo], [0, 0, s]); gb([x1, zo], [x1, zi], [1, 0, 0]); gb([x0, zi], [x0, zo], [-1, 0, 0]);
-      M.box(cx, y0 + b0 - .3, (zi + zo) / 2, L + .6, .5, D + .6, '#e6e9ec', 5, 62); M.box(cx, y0 + b1, (zi + zo) / 2, L + .6, .4, D + .6, '#e6e9ec', 5, 62);
-      q(M, [x0, y0 + top, zmin], [x1, y0 + top, zmin], [x1, y0 + top, zmax], [x0, y0 + top, zmax], '#4a4f57', 0, [0, 1, 0]);
-      M.box(cx + 10, y0 + top, (zi + zo) / 2, 24, 3.5, 14, '#6b7078', 5, 63);                          // takhuset
-      for (let x = x0 + 4; x < x1 - 2; x += 7) disc(M, [x, y0 + b0 + 2.4, zo + s * .05], [0, 0, s], .5, '#ffd9a0', 2, 6); };
-    half(-1, 42); half(1, 38.5);
-    q(M, [cx - L / 2, y0 + .1, cz - gap], [cx + L / 2, y0 + .1, cz - gap], [cx + L / 2, y0 + .1, cz + gap], [cx - L / 2, y0 + .1, cz + gap], '#77736b', 0, [0, 1, 0]);
+    const H0 = 4.7, H1 = 7, H2 = 9.8, H3 = 21, H4 = 23.5, H5 = 35.5, X0 = cx - 36, X1 = cx + 36, Z0 = cz - 36, Z1 = cz + 36, [n0, n1, n2] = UKK_NOTCH;
+    obB(X0 - .8, X1 + .8, y0, y0 + H4 + .5, Z0 - .8, Z1 + .8, 'ukk'); obB(X0 - .8, X1 + .8, y0 + H4 - .5, y0 + H5 + .8, Z0 - .8, cz + n0 + .6, 'ukk'); obB(X0 - .8, X1 + .8, y0 + H4 - .5, y0 + H5 + .8, cz + n1 - .4, Z1 + .8, 'ukk');
+    const r = rng(77), WH = ['#f1f3f5', '#e4e7ea', '#d7dbdf'], WIN = '#1c2632';
+    // vikta plåtar längs en vägg från a till b (xz), normal n, mellan höjderna ya och yb; win = andel smala fönster
+    const wall = (a, b, n, ya, yb, rows, win) => { const len = Math.hypot(b[0] - a[0], b[1] - a[1]), tg = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], nk = Math.max(1, Math.round(len / 1.9)), w = len / nk;
+      const P = (u, y, o) => [a[0] + tg[0] * u + n[0] * o, y0 + y, a[1] + tg[1] * u + n[2] * o];
+      q(M, P(0, ya, -.35), P(len, ya, -.35), P(len, yb, -.35), P(0, yb, -.35), WIN, 5, n, 60);           // mörkt glas bakom allt
+      for (let k = 0; k < nk; k++) { const u0 = k * w, u1 = (k + 1) * w, isWin = r() < win;
+        for (let j = 0; j < rows; j++) { const v0 = ya + (yb - ya) * j / rows, v1 = ya + (yb - ya) * (j + 1) / rows;
+          if (isWin && (j === rows - 1 || r() < .6)) continue;                                              // här syns fönstret (svart tangent)
+          const f = (k + j) % 2 ? 1 : -1, d = .55 + r() * .25, c = WH[Math.floor(r() * 3)];
+          // vridningen: två motsatta hörn står ut, de andra ligger in – plattan viks i diagonalen
+          q(M, P(u0 + .06, v0 + .05, f > 0 ? d : 0), P(u1 - .06, v0 + .05, f > 0 ? 0 : d), P(u1 - .06, v1 - .05, f > 0 ? d : 0), P(u0 + .06, v1 - .05, f > 0 ? 0 : d), c, 5, n, 61); } } };
+    const band = (a, b, n, ya, yb, col, m) => { const len = Math.hypot(b[0] - a[0], b[1] - a[1]), tg = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], P = (u, y) => [a[0] + tg[0] * u - n[0] * .8, y0 + y, a[1] + tg[1] * u - n[2] * .8];
+      q(M, P(0, ya), P(len, ya), P(len, yb), P(0, yb), col, m, n); for (let u = 2.4; u < len; u += 2.4) M.tube(P(u, ya), P(u, yb), .06, .06, '#3b4048', 5, 0, 3); };
+    const sides = [[[X0, Z1], [X0, Z0], [-1, 0, 0]], [[X0, Z0], [X1, Z0], [0, 0, -1]], [[X1, Z0], [X1, Z1], [1, 0, 0]], [[X1, Z1], [X0, Z1], [0, 0, 1]]];
+    for (const [a, b, n] of sides) {
+      band(a, b, n, 0, H0, '#3a3226', 2);                                  // bottenvåningen: glas med varmt ljus inifrån
+      wall(a, b, n, H0, H1, 1, .15);
+      band(a, b, n, H1, H2, '#6a5236', 2);                                 // det låga glasbandet (foajén)
+      wall(a, b, n, H2, H3, 3, .3);
+      band(a, b, n, H3, H4, '#2c3a48', 5);                                 // glasbandet runt om
+      M.box((a[0] + b[0]) / 2 + n[0] * .1, y0 + H3 - .25, (a[1] + b[1]) / 2 + n[2] * .1, Math.abs(b[0] - a[0]) + 1.2, .5, Math.abs(b[1] - a[1]) + 1.2, '#d7dbdf', 5, 62);
+    }
+    // toppvolymerna: den stora och den lilla, med hacket emellan
+    const top = (za, zb) => { const S = [[[X0, zb], [X0, za], [-1, 0, 0]], [[X0, za], [X1, za], [0, 0, -1]], [[X1, za], [X1, zb], [1, 0, 0]], [[X1, zb], [X0, zb], [0, 0, 1]]];
+      for (const [a, b, n] of S) wall(a, b, n, H4, H5, 3, .25);
+      q(M, [X0, y0 + H5, za], [X1, y0 + H5, za], [X1, y0 + H5, zb], [X0, y0 + H5, zb], '#55595f', 0, [0, 1, 0]); };
+    top(Z0, cz + n0); top(cz + n2, Z1);
+    // hackets golv (terrass) och det sneda taket upp mot den lilla volymen
+    q(M, [X0, y0 + H4, cz + n0], [X1, y0 + H4, cz + n0], [X1, y0 + H4, cz + n1], [X0, y0 + H4, cz + n1], '#6b6f75', 0, [0, 1, 0]);
+    q(M, [X0, y0 + H4, cz + n1], [X1, y0 + H4, cz + n1], [X1, y0 + H5, cz + n2], [X0, y0 + H5, cz + n2], '#e9ecef', 5, [0, 1, -1]);
+    for (const x of [X0, X1]) t3(M, [x, y0 + H4, cz + n1], [x, y0 + H4, cz + n2], [x, y0 + H5, cz + n2], '#e4e7ea', 5, [x < cx ? -1 : 1, 0, 0]);
+    // taket på den låga delen, takhus, entré med gul skylt och flaggor
+    q(M, [X0, y0 + H4, Z0], [X1, y0 + H4, Z0], [X1, y0 + H4, Z1], [X0, y0 + H4, Z1], '#55595f', 0, [0, 1, 0]);
+    M.box(cx + 8, y0 + H5, cz - 14, 22, 3, 16, '#6b7078', 5, 63);
+    M.box(X0 - .9, y0 + H0 + .2, cz + 14, .3, .7, 16, '#ffd400', 2, 64);
+    for (const dz of [8, 13, 18]) { M.tube([X0 - 8, y0, cz + dz], [X0 - 8, y0 + 12, cz + dz], .12, .1, '#d1d5db', 5, 0, 4); q(M, [X0 - 8, y0 + 11.8, cz + dz], [X0 - 8, y0 + 11.8, cz + dz + 2.6], [X0 - 8.6, y0 + 9.6, cz + dz + 2.4], [X0 - 8, y0 + 9.6, cz + dz], '#dc2626', 0, [-1, 0, 0]); }
   }
   function bridge(M, z, y0) { const x0 = RIV(z) - 30, x1 = RIV(z) + 30, S = '#9b938a'; obB(x0, x1, -4, y0 + 5, z - 6.5, z + 6.5, 'bron');
     M.box((x0 + x1) / 2, y0 + 2.2, z, x1 - x0, 1.4, 12, S, 0, 70); M.box((x0 + x1) / 2, y0 + 3.6, z - 5.6, x1 - x0, 1, .8, '#6f6860', 0, 71); M.box((x0 + x1) / 2, y0 + 3.6, z + 5.6, x1 - x0, 1, .8, '#6f6860', 0, 71);
@@ -317,12 +327,13 @@ const RBFLY = (() => {
     { p: [-118, 104, 238], l: [-215, 20, 330], d: 2.9 },
     { p: [-238, 82, 368], l: [-218, 12, 322], d: 3.3, cap: 'Vasaborgen' },
     { p: [-80, 76, 372], l: [80, 40, 150], d: 3.2 },
-    { p: [70, 46, 120], l: [110, 24, -40], d: 3.2 },
-    { p: [100, 20, -40], l: [252, 17, -40], d: 2.1, cap: 'Uppsala Konsert & Kongress' },
-    { p: [170, 17, -40], l: [252, 17, -40], d: 1.6 },
-    { p: [252, 16, -40], l: [340, 24, -40], d: 1.6, cap: 'Genom passagen' },
-    { p: [332, 30, -40], l: [420, 120, -40], d: 1.7 },
-    { p: [400, 180, -30], l: [380, 620, 60], d: 3.6, cap: 'Upp i skyn' },
+    { p: [70, 50, 120], l: [110, 32, -24], d: 3.2 },
+    { p: [110, 34, -24], l: [252, 31, -24], d: 2.2, cap: 'Uppsala Konsert & Kongress' },
+    { p: [180, 31, -24], l: [252, 31, -24], d: 1.6 },
+    { p: [252, 31, -24], l: [340, 41, -24], d: 1.6, cap: 'Genom passagen' },
+    { p: [296, 33, -24], l: [400, 60, -24], d: 1.1 },
+    { p: [338, 58, -24], l: [420, 160, -24], d: 1.6 },
+    { p: [400, 180, -20], l: [380, 620, 60], d: 3.6, cap: 'Upp i skyn' },
     { p: [300, 520, 220], l: [80, 260, 120], d: 4 },
     { p: [180, 760, 660], l: [0, 0, 0], d: 5 }
   ];

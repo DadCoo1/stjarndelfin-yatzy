@@ -192,7 +192,7 @@ float unpack(vec4 c){ return dot(c,vec4(1.,1./255.,1./65025.,1./16581375.)); }
 float shadow(float ndl){
 #ifdef SHADOW
   vec3 s=vLP.xyz/vLP.w*.5+.5; if(s.x<0.||s.x>1.||s.y<0.||s.y>1.) return 1.;
-  float b=.0012+.003*(1.-ndl), z=s.z-b, r=0.;
+  float b=.0015+.0075*(1.-ndl), z=s.z-b, r=0.;
   r+=step(z,unpack(texture2D(uShadow,s.xy)));
   r+=step(z,unpack(texture2D(uShadow,s.xy+vec2(uShPx.x,0.))));
   r+=step(z,unpack(texture2D(uShadow,s.xy-vec2(uShPx.x,0.))));
