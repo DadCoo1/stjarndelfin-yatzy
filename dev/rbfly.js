@@ -196,19 +196,24 @@ const RBFLY = (() => {
       for (let j = 0; j < 6; j++) { const a0 = PI * j / 6, a1 = PI * (j + 1) / 6; M.tube([x - 3 * Math.cos(a0), y0 + 5 + 3 * Math.sin(a0), cz - 16.6], [x - 3 * Math.cos(a1), y0 + 5 + 3 * Math.sin(a1), cz - 16.6], .8, .8, S, 0, 0, 5); } }
     M.tube([cx + 24, y0 - 3, cz + 18], [cx + 24, y0 + 9, cz + 18], 6, 6, S, 0, 0, 16);   // tornstump
   }
-  // UKK efter fotona: rak låda i åtta våningar, fasad som en streckkod av vita och silverfärgade plåtar med svarta glasspringor,
+  // UKK efter fotona: rak låda i åtta våningar, fasaden är en pianoklaviatur (vita snedställda plåtar och svarta tangenter),
   // ett vågrätt glasband runt om och en djup lodrät klyfta (här rakt igenom huset – passagen)
   function ukk(M, cx, cz, y0) {
     obB(cx - 36.6, cx + 36.6, y0, y0 + 49, cz - 36.6, cz - 5.4, 'ukk'); obB(cx - 36.6, cx + 36.6, y0, y0 + 49, cz + 5.4, cz + 36.6, 'ukk');
-    const r = rng(77), gap = 6, L = 72, D = 30, b0 = 17, b1 = 21.5, COLS = ['#f2f4f6', '#e6e9ec', '#c4c9cf', '#d6dade', '#1d2530'];
-    const pick = () => { const v = r(); return v < .42 ? COLS[0] : v < .62 ? COLS[1] : v < .76 ? COLS[2] : v < .86 ? COLS[3] : COLS[4]; };
-    // en fasad: från a till b (hörn i xz), normal n, mellan höjderna ya och yb
-    const face = (a, b, n, ya, yb) => { const len = Math.hypot(b[0] - a[0], b[1] - a[1]), tg = [(b[0] - a[0]) / len, 0, (b[1] - a[1]) / len]; let u = 0;
-      while (u < len) { const w = Math.min(len - u, 1.2 + r() * 2.8); let y = ya;
-        while (y < yb - .01) { const hh = Math.min(yb - y, (yb - ya) * (.25 + r() * .75)), c = pick(), o = c === COLS[4] ? -.25 : (r() - .5) * .35;
-          const P = (uu, yy) => [a[0] + tg[0] * uu + n[0] * o, y0 + yy, a[1] + tg[2] * uu + n[2] * o];
-          q(M, P(u, y), P(u + w, y), P(u + w, y + hh), P(u, y + hh), c, c === COLS[4] ? 5 : 5, n, 60); y += hh; }
-        u += w; } };
+    const r = rng(77), gap = 6, L = 72, D = 30, b0 = 17, b1 = 21.5;
+    // en fasad som en pianoklaviatur: vita tangenter (lätt snedställda plåtar) och svarta tangenter i grupper om två och tre
+    let keyN = 0;
+    const face = (a, b, n, ya, yb) => { const len = Math.hypot(b[0] - a[0], b[1] - a[1]), tg = [(b[0] - a[0]) / len, 0, (b[1] - a[1]) / len], W = 2.6, nk = Math.max(1, Math.round(len / W)), w = len / nk;
+      const P = (u, y, o) => [a[0] + tg[0] * u + n[0] * o, y0 + y, a[1] + tg[2] * u + n[2] * o];
+      for (let k = 0; k < nk; k++) { const u0 = k * w, u1 = (k + 1) * w, tilt = ((keyN + k) % 2 ? 1 : -1) * (.35 + r() * .35), shade = ['#f4f6f8', '#e9ecef', '#dde1e5'][(keyN + k) % 3];
+        // vit tangent: ena kanten står ut, den andra ligger in
+        q(M, P(u0 + .08, ya, Math.max(0, tilt)), P(u1 - .08, ya, Math.max(0, -tilt)), P(u1 - .08, yb, Math.max(0, -tilt)), P(u0 + .08, yb, Math.max(0, tilt)), shade, 5, n, 60);
+        q(M, P(u0, ya, -.2), P(u1, ya, -.2), P(u1, yb, -.2), P(u0, yb, -.2), '#20262e', 5, n, 60);   // skuggfogen bakom
+        // svart tangent i mönstret 2 + 3 (efter C, D, F, G, A), som en smal mörk glasspringa över en del av höjden
+        const pos = (keyN + k) % 7;
+        if (pos === 0 || pos === 1 || pos === 3 || pos === 4 || pos === 5) { const bw = w * .42, bu = u1 - bw / 2, top = yb - (yb - ya) * (.02 + r() * .1), bot = ya + (yb - ya) * (.28 + r() * .25);
+          q(M, P(bu - bw / 2, bot, .55), P(bu + bw / 2, bot, .55), P(bu + bw / 2, top, .55), P(bu - bw / 2, top, .55), '#141a22', 5, n, 61); } }
+      keyN += nk; };
     const half = (s, top) => { const zi = cz + s * gap, zo = cz + s * (gap + D), x0 = cx - L / 2, x1 = cx + L / 2;
       const zmin = Math.min(zi, zo), zmax = Math.max(zi, zo);
       for (const [ya, yb, inset] of [[0, b0, 0], [b1, top, 0]]) {
