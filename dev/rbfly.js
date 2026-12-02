@@ -51,6 +51,28 @@ const RBFLY = (() => {
       q(M, V.add(b, V.mul(tg, gw)), V.add(b, [0, gh, 0]), [x + dx * r * .4, y + gh * 1.25, z + dz * r * .4], [x + dx * r * .3, y, z + dz * r * .3], col, 5, [dx + dz, 1, dz - dx]); }
   }
 
+  /* ---------- hinder: lådor och (avsmalnande) cylindrar runt varje byggnadsdel ---------- */
+  const OB = [];
+  const obB = (x0, x1, y0, y1, z0, z1, n) => OB.push({ t: 'b', x0, x1, y0, y1, z0, z1, n });
+  const obC = (x, z, y0, y1, r0, r1, n) => OB.push({ t: 'c', x, z, y0, y1, r0, r1, n });
+  function inside(o, p, m) {
+    if (o.t === 'b') return p[0] > o.x0 - m && p[0] < o.x1 + m && p[1] > o.y0 - m && p[1] < o.y1 + m && p[2] > o.z0 - m && p[2] < o.z1 + m;
+    if (p[1] < o.y0 - m || p[1] > o.y1 + m) return false; const f = Math.max(0, Math.min(1, (p[1] - o.y0) / (o.y1 - o.y0))), r = o.r0 + (o.r1 - o.r0) * f;
+    return Math.hypot(p[0] - o.x, p[2] - o.z) < r + m;
+  }
+  // knuffa ut en punkt ur alla hinder (kortaste vägen; aldrig neråt) och över marken
+  function safe(p, m) {
+    p = p.slice();
+    for (let it = 0; it < 3; it++) { let moved = false;
+      for (const o of OB) { if (!inside(o, p, m)) continue; moved = true;
+        if (o.t === 'b') { const c = [[o.x0 - m - p[0], 0], [o.x1 + m - p[0], 0], [o.z0 - m - p[2], 2], [o.z1 + m - p[2], 2], [o.y1 + m - p[1], 1]]; c.sort((a, b) => Math.abs(a[0]) - Math.abs(b[0])); p[c[0][1]] += c[0][0]; }
+        else { const d = Math.hypot(p[0] - o.x, p[2] - o.z) || .01, f = Math.max(0, Math.min(1, (p[1] - o.y0) / (o.y1 - o.y0))), r = o.r0 + (o.r1 - o.r0) * f + m, up = o.y1 + m - p[1];
+          if (up < r - d) p[1] += up; else { p[0] = o.x + (p[0] - o.x) / d * r; p[2] = o.z + (p[2] - o.z) / d * r; } } }
+      if (!moved) break; }
+    const g = (Math.abs(p[0]) < 360 && Math.abs(p[2]) < 360 ? H(p[0], p[2]) : 2) + m + 2; if (p[1] < g) p[1] = g;
+    return p;
+  }
+
   /* ---------- landskapet i mitten ---------- */
   const RIV = z => 70 + 22 * Math.sin(z * .0065 + .6);                 // Fyrisåns mittlinje (x vid z)
   const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -61,11 +83,12 @@ const RBFLY = (() => {
     const edge = Math.min(360 - Math.abs(x), 360 - Math.abs(z)); return 2 + (h - 2) * sm(4, 26, edge);
   }
   function paint(p, n) {
-    const x = p[0], z = p[2], d = Math.abs(x - RIV(z));
-    if (p[1] < .6) return [[.32, .3, .26], 0, 0];                                       // åbotten
-    if (d < 30) return [[.52, .5, .46], 0, 0];                                          // kajer
-    if (x > RIV(z) + 30) return [[.58, .56, .52], 0, 0];                                // stenlagda gator öster om ån
-    const g = .82 + .18 * Math.sin(x * .05) * Math.cos(z * .04); return [[.36 * g, .55 * g, .27 * g], 4, 0];   // gräs och park
+    const x = p[0], z = p[2], d = Math.abs(x - RIV(z)), hl = HILL(x, z);
+    if (p[1] < .6) return [[.3, .29, .26], 0, 0];                                        // åbotten
+    if (hl > 2.5) { const g = .86 + .14 * Math.sin(x * .07) * Math.cos(z * .05); return [[.33 * g, .5 * g, .25 * g], 4, 0]; }   // slottsbacken
+    if (d < 30) return [[.6, .57, .52], 0, 0];                                          // kajer
+    if (x > RIV(z) + 30) return [[.64, .62, .58], 0, 0];                                // gator och torg öster om ån
+    return [[.7, .66, .58], 0, 0];                                                      // grusade gångar och stenlagda platser väster om ån
   }
 
   /* ---------- byggnader ---------- */
@@ -99,9 +122,11 @@ const RBFLY = (() => {
     q(M, [X(-59.5), y0 + 40, Z(-4.1)], [X(-50.5), y0 + 40, Z(-4.1)], [X(-50.5), y0 + 49, Z(0)], [X(-59.5), y0 + 49, Z(0)], CU2, 0, [0, 1, -1]); q(M, [X(-59.5), y0 + 40, Z(4.1)], [X(-50.5), y0 + 40, Z(4.1)], [X(-50.5), y0 + 49, Z(0)], [X(-59.5), y0 + 49, Z(0)], CU2, 0, [0, 1, 1]);
     disc(M, [X(-59.65), y0 + 30, Z(0)], [-1, 0, 0], 3.75, GLASS, 2, 20); disc(M, [X(-59.6), y0 + 30, Z(0)], [-1, 0, 0], 4.4, '#7d3324', 0, 20);
     gwin(M, [X(-59.6), y0, Z(0)], [-1, 0, 0], [0, 0, 1], 4.2, 9, '#2a1a14', 0);
+    obB(X(-44.5), X(61), y0, y0 + 47, Z(-16.6), Z(16.6), 'kyrkan'); obB(X(-5.8), X(9.8), y0, y0 + 47, Z(-23.2), Z(23.2), 'tvärskeppet');
+    obC(X(2), Z(0), y0 + 40, y0 + 78.5, 3.4, .5, 'takryttaren'); obB(X(-59.6), X(-50.4), y0, y0 + 50, Z(-4.2), Z(4.2), 'västfasaden');
     // västtornen: 15 × 14 m murverk till 62 m, urtavlor (2,7 m), ljudöppningar, spiror till 118,7 m
     for (const s of [-1, 1]) { const tz = Z(s * 11.1), tx = X(-52);
-      M.box(tx, y0, tz, 15, 62, 14, BRICK, 0, 8 + s);
+      M.box(tx, y0, tz, 15, 62, 14, BRICK, 0, 8 + s); obB(tx - 8.9, tx + 8.9, y0, y0 + 69.5, tz - 8.4, tz + 8.4, 'tornet'); obC(tx, tz, y0 + 62, y0 + 121.5, 7.6, .4, 'spiran');
       for (const [dx, dz] of [[-7.5, -7], [7.5, -7], [-7.5, 7], [7.5, 7]]) { M.box(tx + dx, y0, tz + dz, 2.6, 46, 2.6, BRICK2, 0, 9); M.box(tx + dx, y0 + 46, tz + dz, 1.8, 10, 1.8, BRICK2, 0, 9); M.cone([tx + dx, y0 + 62, tz + dz], 7, 1.2, CU, 5, 9, 4); }
       for (const [n, tg, off] of [[[-1, 0, 0], [0, 0, 1], -7.5], [[0, 0, s], [1, 0, 0], 7]]) { const base = n[0] ? [tx + off, 0, tz] : [tx, 0, tz + s * off];
         gwin(M, [base[0], y0 + 45, base[2]], n, tg, 2.2, 8, '#20140f', 0); if (n[0]) { gwin(M, [base[0], y0 + 45, base[2] - 3.4], n, tg, 1.6, 7, '#20140f', 0); gwin(M, [base[0], y0 + 45, base[2] + 3.4], n, tg, 1.6, 7, '#20140f', 0); }
@@ -111,7 +136,7 @@ const RBFLY = (() => {
       M.tube([tx, y0 + 118.5, tz], [tx, y0 + 121, tz], .18, .18, GOLD, 5, 0, 5); M.sphere([tx, y0 + 119, tz], .5, GOLD, 5, 11, 6); }
   }
   function universitet(M, cx, cz, y0) {   // nyrenässans, 1887: ljus fasad, skifferblått tak, mittparti med kolonner mot öster
-    const F = '#efe3c4', R = '#4b5563';
+    const F = '#efe3c4', R = '#4b5563'; obB(cx - 15.8, cx + 24, y0, y0 + 33, cz - 44, cz + 44, 'universitetshuset');
     M.box(cx, y0, cz, 30, 20, 86, F, 3, 21); gable(M, cx - 15, cx + 15, cz - 43, cz + 43, y0 + 20, y0 + 29, R, false, .8, F);
     M.box(cx + 4, y0, cz, 30, 25, 26, F, 3, 22); gable(M, cx - 11, cx + 19, cz - 13, cz + 13, y0 + 25, y0 + 32, R, true, .6, F);
     for (let k = -2; k <= 2; k++) M.tube([cx + 20.5, y0 + 2, cz + k * 4.2], [cx + 20.5, y0 + 16, cz + k * 4.2], .75, .65, '#e2d4b0', 0, 0, 8);
@@ -119,23 +144,24 @@ const RBFLY = (() => {
     M.box(cx + 21, y0, cz, 6, 2, 24, '#c8bfa8', 0, 24);   // trappan
   }
   function gustavianum(M, cx, cz, y0) {   // 1600-tal, med den åttkantiga kupolen
-    M.box(cx, y0, cz, 30, 16, 18, '#c5703f', 3, 31); hip(M, cx, cz, 30.8, 18.8, y0 + 16, 6, '#6b2e22');
+    obB(cx - 15.4, cx + 15.4, y0, y0 + 38, cz - 9.4, cz + 9.4, 'gustavianum'); M.box(cx, y0, cz, 30, 16, 18, '#c5703f', 3, 31); hip(M, cx, cz, 30.8, 18.8, y0 + 16, 6, '#6b2e22');
     const r = 5.2; M.tube([cx, y0 + 19, cz], [cx, y0 + 25, cz], r, r, '#d9a07a', 0, 0, 8);
     M.ellip([cx, y0 + 25, cz], [r * 1.05, 6.2, r * 1.05], CU, 5, 32, 8); M.tube([cx, y0 + 30.5, cz], [cx, y0 + 34, cz], 1.2, 1, CU2, 5, 0, 8); M.cone([cx, y0 + 34, cz], 3.2, 1.2, CU, 5, 33, 8); M.sphere([cx, y0 + 37.4, cz], .5, GOLD, 5, 34, 6);
   }
   function castle(M, cx, z0, z1, y0) {   // Uppsala slott: lång rosa länga på Kasåsen, runda torn med kopparkupoler
     const P = '#e8a58a', R = '#3b3f46', len = z1 - z0, mid = (z0 + z1) / 2;
+    obB(cx - 10.8, cx + 12.8, y0, y0 + 34, z0 - .8, z1 + .8, 'slottet'); obB(cx - 55.7, cx - 8.3, y0, y0 + 29, z1 - 15.7, z1 + 3.7, 'södra flygeln');
     M.box(cx, y0, mid, 20, 23, len, P, 3, 41); gable(M, cx - 10, cx + 10, z0, z1, y0 + 23, y0 + 31, R, false, .7, P);
     M.box(cx + 10.5, y0, mid, 4, 27, 34, P, 3, 42); t3(M, [cx + 12.5, y0 + 27, mid - 17], [cx + 12.5, y0 + 27, mid + 17], [cx + 12.5, y0 + 33, mid], P, 0, [1, 0, 0]); disc(M, [cx + 12.7, y0 + 29.5, mid], [1, 0, 0], 1.4, '#f4e6c8', 0, 12);
     M.box(cx - 32, y0, z1 - 6, 46, 21, 18, P, 3, 43); gable(M, cx - 55, cx - 9, z1 - 15, z1 + 3, y0 + 21, y0 + 28, R, true, .6, P);
-    const tower = (tz, r, h, big) => { M.tube([cx, y0 - 6, tz], [cx, y0 + h, tz], r, r * .97, P, 0, 0, 28); M.tube([cx, y0 + h - 1.5, tz], [cx, y0 + h, tz], r + .6, r + .6, '#f2c3ab', 0, 0, 28);
+    const tower = (tz, r, h, big) => { obC(cx, tz, y0 - 6, y0 + h + r * (big ? .56 : .71), r + .7, r * .6, 'kupolen'); obC(cx, tz, y0 + h, y0 + h + r * .5 + 9, 2.2, .6, 'lanterninen'); M.tube([cx, y0 - 6, tz], [cx, y0 + h, tz], r, r * .97, P, 0, 0, 28); M.tube([cx, y0 + h - 1.5, tz], [cx, y0 + h, tz], r + .6, r + .6, '#f2c3ab', 0, 0, 28);
       M.ellip([cx, y0 + h, tz], [r * .98, r * (big ? .55 : .7), r * .98], CU, 5, 44, 12); M.tube([cx, y0 + h + r * .5, tz], [cx, y0 + h + r * .5 + 4, tz], 1.6, 1.4, CU2, 5, 0, 10);
       M.cone([cx, y0 + h + r * .5 + 4, tz], 4, 1.8, CU, 5, 45, 10); M.sphere([cx, y0 + h + r * .5 + 8.3, tz], .5, GOLD, 5, 46, 6);
       for (let k = 0; k < 10; k++) { const a = k / 10 * PI * 2, n = [Math.cos(a), 0, Math.sin(a)]; gwin(M, [cx + n[0] * r, y0 + h * .55, tz + n[2] * r], n, [-n[2], 0, n[0]], 1.4, 2.6, '#ffd59a', 2); } };
     tower(z1 + 10, 17, 25, true); tower(z0 - 5, 11, 26, false);
   }
   function vasaborgen(M, cx, cz, y0) {   // ruinerna efter Gustav Vasas borg (1549): murar utan tak, valv och gluggar
-    const S = '#8c8577', S2 = '#7a7365', r = rng(17);
+    const S = '#8c8577', S2 = '#7a7365', r = rng(17); obB(cx - 31, cx + 31, y0 - 3, y0 + 14, cz - 20, cz + 25, 'vasaborgen');
     const wall = (x0, z0, x1, z1, h) => { const n = Math.max(2, Math.round(Math.hypot(x1 - x0, z1 - z0) / 6));
       for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, hh = h * (.55 + r() * .45), xa = x0 + (x1 - x0) * a, za = z0 + (z1 - z0) * a, xb = x0 + (x1 - x0) * b, zb = z0 + (z1 - z0) * b;
         const ry = Math.atan2(zb - za, xb - xa); M.box((xa + xb) / 2, y0, (za + zb) / 2, Math.hypot(xb - xa, zb - za) + .2, hh, 2.4, i % 2 ? S : S2, 0, 51, -ry); } };
@@ -147,6 +173,7 @@ const RBFLY = (() => {
   }
   // UKK: åtta våningar spegelblank metall (≈40 m), kluven lodrätt (passage rakt igenom) och vågrätt (glasband med utsikt)
   function ukk(M, cx, cz, y0) {
+    obB(cx - 36.6, cx + 36.6, y0, y0 + 49, cz - 36.6, cz - 5.4, 'ukk'); obB(cx - 36.6, cx + 36.6, y0, y0 + 49, cz + 5.4, cz + 36.6, 'ukk');
     const r = rng(77), MET = ['#8e949d', '#a3a9b1', '#7c838d', '#b3b8bf'], gap = 6, L = 72, D = 30, cut0 = 21, cut1 = 27;
     const half = (s) => { const zi = cz + s * gap, zo = cz + s * (gap + D), x0 = cx - L / 2, x1 = cx + L / 2;
       const top = { a: 38 + r() * 6, b: 42 + r() * 5, c: 36 + r() * 6, d: 44 + r() * 4 };
@@ -176,7 +203,7 @@ const RBFLY = (() => {
     // golvet i passagen
     q(M, [cx - L / 2, y0 + .1, cz - gap], [cx + L / 2, y0 + .1, cz - gap], [cx + L / 2, y0 + .1, cz + gap], [cx - L / 2, y0 + .1, cz + gap], '#77736b', 0, [0, 1, 0]);
   }
-  function bridge(M, z, y0) { const x0 = RIV(z) - 30, x1 = RIV(z) + 30, S = '#9b938a';
+  function bridge(M, z, y0) { const x0 = RIV(z) - 30, x1 = RIV(z) + 30, S = '#9b938a'; obB(x0, x1, -4, y0 + 5, z - 6.5, z + 6.5, 'bron');
     M.box((x0 + x1) / 2, y0 + 2.2, z, x1 - x0, 1.4, 12, S, 0, 70); M.box((x0 + x1) / 2, y0 + 3.6, z - 5.6, x1 - x0, 1, .8, '#6f6860', 0, 71); M.box((x0 + x1) / 2, y0 + 3.6, z + 5.6, x1 - x0, 1, .8, '#6f6860', 0, 71);
     for (const s of [-1, 1]) for (let j = 0; j < 8; j++) { const a0 = PI * j / 8, a1 = PI * (j + 1) / 8, xc = RIV(z) + s * 7; M.tube([xc - 7 * Math.cos(a0), y0 - 3 + 5 * Math.sin(a0), z], [xc - 7 * Math.cos(a1), y0 - 3 + 5 * Math.sin(a1), z], 1.2, 1.2, S, 0, 0, 5); } }
 
@@ -249,19 +276,26 @@ const RBFLY = (() => {
   }
   // flygturen: kamerans väg och blickpunkt (Catmull–Rom), längd i sekunder per sträcka
   const CAT = [-40, -150], CAS = [-165, 120, 285], UK = [252, -40];
+  // raka sträckor har extra punkter så att kurvan inte svänger ut mot tornen eller väggarna
   const KEYS = [
     { p: [0, 640, 760], l: [0, 0, 0], d: 5, cap: 'Rackarberg · Uppsala' },
-    { p: [-430, 190, -120], l: [-92, 95, -150], d: 5, cap: 'Domkyrkan · 118,7 m höga tornspiror' },
-    { p: [-160, 88, -150], l: [-92, 92, -150], d: 2.4 },
-    { p: [-62, 86, -150], l: [60, 84, -150], d: 3.2, cap: 'Mellan tornen' },
-    { p: [40, 112, -40], l: [-160, 40, 200], d: 4.2 },
-    { p: [-112, 92, 190], l: [-170, 30, 270], d: 3.4, cap: 'Uppsala slott på Kasåsen' },
-    { p: [-210, 66, 318], l: [-215, 18, 330], d: 3.6, cap: 'Vasaborgen' },
-    { p: [-30, 44, 170], l: [252, 18, -40], d: 4.6 },
-    { p: [150, 17, -40], l: [252, 17, -40], d: 2.3, cap: 'Uppsala Konsert & Kongress' },
-    { p: [254, 16, -40], l: [340, 26, -40], d: 1.9 },
-    { p: [335, 58, -40], l: [420, 220, -36], d: 3.2 },
-    { p: [430, 380, -10], l: [330, 640, 40], d: 4.4, cap: 'Upp i skyn' },
+    { p: [-430, 175, -150], l: [-92, 100, -150], d: 4.5, cap: 'Domkyrkan · 118,7 m höga tornspiror' },
+    { p: [-260, 104, -150], l: [-92, 92, -150], d: 2.6 },
+    { p: [-160, 90, -150], l: [-92, 89, -150], d: 1.7 },
+    { p: [-92, 88, -150], l: [0, 88, -150], d: 1.5, cap: 'Mellan tornen' },
+    { p: [-28, 104, -150], l: [60, 104, -150], d: 1.9 },
+    { p: [40, 122, -96], l: [-160, 60, 200], d: 3.6 },
+    { p: [-60, 104, 150], l: [-165, 50, 270], d: 3.2, cap: 'Uppsala slott på Kasåsen' },
+    { p: [-118, 104, 238], l: [-215, 20, 330], d: 2.9 },
+    { p: [-238, 82, 368], l: [-218, 12, 322], d: 3.3, cap: 'Vasaborgen' },
+    { p: [-80, 76, 372], l: [80, 40, 150], d: 3.2 },
+    { p: [70, 46, 120], l: [110, 24, -40], d: 3.2 },
+    { p: [100, 20, -40], l: [252, 17, -40], d: 2.1, cap: 'Uppsala Konsert & Kongress' },
+    { p: [170, 17, -40], l: [252, 17, -40], d: 1.6 },
+    { p: [252, 16, -40], l: [340, 24, -40], d: 1.6, cap: 'Genom passagen' },
+    { p: [332, 30, -40], l: [420, 120, -40], d: 1.7 },
+    { p: [400, 180, -30], l: [380, 620, 60], d: 3.6, cap: 'Upp i skyn' },
+    { p: [300, 520, 220], l: [80, 260, 120], d: 4 },
     { p: [180, 760, 660], l: [0, 0, 0], d: 5 }
   ];
   const DUR = KEYS.slice(0, -1).reduce((a, k) => a + k.d, 0);
@@ -271,7 +305,7 @@ const RBFLY = (() => {
     const u = s / KEYS[i].d, K = j => KEYS[Math.max(0, Math.min(KEYS.length - 1, j))];
     return { p: cr(K(i - 1).p, K(i).p, K(i + 1).p, K(i + 2).p, u), l: cr(K(i - 1).l, K(i).l, K(i + 1).l, K(i + 2).l, u), i };
   }
-  let flyT0 = 0, orbit = { a: .25, e: .62, r: 1050, auto: true, last: 0 }, curCap = '', capEl = null, tokAnim = {}, tNow = 0;
+  let flyT0 = 0, orbit = { a: .25, e: .62, r: 1050, auto: true, last: 0, tgt: [0, 10, 0], follow: false }, curCap = '', capEl = null, tokAnim = {}, tNow = 0;
 
   SC.rack3d = (opt) => {
     const sun = (() => { const az = -68 * PI / 180, el = 17 * PI / 180; return [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)]; })();
@@ -282,9 +316,10 @@ const RBFLY = (() => {
     return { cfg, tex: opt.tex || null, defs: ['MOON', 'SUNDISC', 'CLOUDS', 'SHADOW'].concat(opt.tex ? ['TEX0'] : []),
       water: { y: 0, deep: [.05, .07, .1], wv: [.05, .12, .006, .05], ext: [-360, 360, -360, 360] },
       statics(M, L) {
+        OB.length = 0;
         // bordet, ramen och spelplanens rutor (bilden på ovansidan)
         M.box(0, -40, 0, 6000, .5, 6000, '#a77c58', 8, 1);
-        M.box(0, -14, 0, 1000, 16, 1000, '#efe6cf', 0, 2);
+        M.box(0, -14, 0, 1000, 14, 1000, '#efe6cf', 0, 2);
         for (const [x, z, w, d] of [[0, -507, 1028, 14], [0, 507, 1028, 14], [-507, 0, 14, 1000], [507, 0, 14, 1000]]) M.box(x, -14, z, w, 20, d, '#7c4a1e', 8, 3);
         const top = (x0, x1, z0, z1) => { const uv = (x, z) => [(x + 500) / 1000, (z + 500) / 1000, 0], y = 2.02, m = opt.tex ? 10 : 0, cA = opt.tex ? null : '#f6f0df';
           const v = (x, z) => M.v([x, y, z], [0, 1, 0], cA ? C(cA) : uv(x, z), m, 0);
@@ -308,28 +343,29 @@ const RBFLY = (() => {
           if (Math.hypot(bx - 300, bz - 300) < 70) continue;
           if (Math.abs(bx - 150) < 34 && Math.abs(bz - 40) < 32) continue;
           if (Math.abs(bz - UK[1]) < 28) continue;                       // gatan där flygturen går fram till UKK
-          const h = 12 + Math.floor(r() * 4) * 3.2; M.box(bx, 2, bz, w, h, d, FAS[Math.floor(r() * FAS.length)], 3, 100 + Math.floor(r() * 99));
+          const h = 12 + Math.floor(r() * 4) * 3.2; M.box(bx, 2, bz, w, h, d, FAS[Math.floor(r() * FAS.length)], 3, 100 + Math.floor(r() * 99)); obB(bx - w / 2 - 1, bx + w / 2 + 1, 0, 2 + h + 9, bz - d / 2 - 1, bz + d / 2 + 1, 'hus');
           if (r() < .55) hip(M, bx, bz, w + .8, d + .8, 2 + h, 5 + r() * 3, TAK[Math.floor(r() * TAK.length)]); else gable(M, bx - w / 2, bx + w / 2, bz - d / 2, bz + d / 2, 2 + h, 2 + h + 7, TAK[Math.floor(r() * TAK.length)], true, .6, FAS[0]);
         }
         // några hus väster om ån, söder om Domkyrkan
         for (const [x, z, w, d, h] of [[-30, -40, 36, 22, 14], [-110, -40, 30, 20, 13], [-200, -40, 36, 22, 15], [-250, -280, 40, 24, 14], [-150, -300, 34, 22, 12], [10, -300, 30, 22, 13]]) {
-          M.box(x, 2, z, w, h, d, FAS[Math.floor(r() * FAS.length)], 3, 300 + x); hip(M, x, z, w + .8, d + .8, 2 + h, 6, TAK[1]); }
+          M.box(x, 2, z, w, h, d, FAS[Math.floor(r() * FAS.length)], 3, 300 + x); hip(M, x, z, w + .8, d + .8, 2 + h, 6, TAK[1]); obB(x - w / 2 - 1, x + w / 2 + 1, 0, 2 + h + 7, z - d / 2 - 1, z + d / 2 + 1, 'hus'); }
         // träd: Odinslund, längs ån och på Kasåsen
         const busy = (x, z) => (Math.abs(x - CAT[0]) < 72 && Math.abs(z - CAT[1]) < 32) || (Math.abs(x + 238) < 22 && Math.abs(z + 150) < 48) || (Math.abs(x - CAS[0]) < 26 && z > CAS[1] - 20 && z < CAS[2] + 30) || (Math.abs(x + 218) < 30 && Math.abs(z - 322) < 24) || (Math.hypot(x + 300, z + 300) < 70) || (Math.abs(x - 6) < 20 && Math.abs(z + 92) < 14);
         const TC = [['#3f6b2e', '#4f7f36', '#355d29'], ['#5a7d2e', '#6b8f3a'], ['#2f5a33', '#3d6b3b']];
-        for (let i = 0; i < 110; i++) { let x, z; if (i < 40) { x = -170 + r() * 150; z = -250 + r() * 70; } else if (i < 80) { z = -340 + r() * 680; x = RIV(z) + (r() < .5 ? -1 : 1) * (30 + r() * 10); } else { x = -260 + r() * 190; z = 60 + r() * 280; }
+        for (let i = 0; i < 90; i++) { const x = -300 + r() * 230, z = 50 + r() * 300; if (HILL(x, z) < 4) continue;
           if (busy(x, z) || Math.abs(x) > 345 || Math.abs(z) > 345 || x > RIV(z) + 40) continue; WGL.blobTree(M, x, H(x, z) - .5, z, 10 + r() * 6, TC[i % 3], i); }
         // korthögarna och gatlyktor vid ån
-        cardPile(M, -300, -300, 2, '#f59e0b', 'ch'); cardPile(M, 300, 300, 2, '#2563eb', 'cm');
+        cardPile(M, -300, -300, 2, '#f59e0b', 'ch'); cardPile(M, 300, 300, 2, '#2563eb', 'cm'); obB(-334, -266, 0, 21, -322, -278, 'korten'); obB(266, 334, 0, 21, 278, 322, 'korten');
         for (let z = -320; z <= 320; z += 64) { const x = RIV(z) - 26; M.tube([x, 2, z], [x, 9, z], .3, .25, '#1f2937', 0, 0, 5); M.sphere([x, 9.4, z], .7, '#ffd9a0', 2, 0, 6); if (L.length < 9) L.push([[x, 9.4, z], [1, .75, .45], 2.2, .02]); }
       },
       update(t, D, PB, L, cam, st) {
         tNow = t; const g = (typeof G !== 'undefined' && G && G.kind === 'rack') ? G : null;
         // kameran
         const s = t - flyT0; let cap = '';
-        if (s < DUR) { const f = flightAt(s); st.S.cfg.eye = f.p; st.S.cfg.look = f.l; for (let k = f.i; k >= 0; k--) if (KEYS[k].cap) { cap = KEYS[k].cap; break; } orbit.auto = true; }
-        else { if (orbit.auto) orbit.a += .035 * Math.min(.1, t - (orbit.last || t)); orbit.last = t;
-          const e = orbit.e, r = orbit.r; st.S.cfg.eye = [Math.sin(orbit.a) * Math.cos(e) * r, Math.sin(e) * r + 10, Math.cos(orbit.a) * Math.cos(e) * r]; st.S.cfg.look = [0, 20, 0]; }
+        if (s < DUR) { const f = flightAt(s); st.S.cfg.eye = safe(f.p, 2.5); st.S.cfg.look = f.l; for (let k = f.i; k >= 0; k--) if (KEYS[k].cap) { cap = KEYS[k].cap; break; } orbit.last = t; }
+        else { const dt = Math.min(.1, t - (orbit.last || t)); orbit.last = t; if (orbit.auto) orbit.a += .03 * dt;
+          if (orbit.follow && g && tokAnim[g.cur] && tokAnim[g.cur].p) { const tp = tokAnim[g.cur].p, k = Math.min(1, dt * 2.5); orbit.tgt = [orbit.tgt[0] + (tp[0] - orbit.tgt[0]) * k, 10, orbit.tgt[2] + (tp[2] - orbit.tgt[2]) * k]; }
+          const e = orbit.e, r = orbit.r, T = orbit.tgt; st.S.cfg.eye = safe([T[0] + Math.sin(orbit.a) * Math.cos(e) * r, T[1] + Math.sin(e) * r, T[2] + Math.cos(orbit.a) * Math.cos(e) * r], 1.5); st.S.cfg.look = T; }
         if (cap !== curCap) { curCap = cap; if (capEl) { capEl.textContent = cap; capEl.classList.toggle('on', !!cap); } }
         if (!g) return;
         // hus, hotell och ägarnas brickor
@@ -380,24 +416,39 @@ const RBFLY = (() => {
   async function open() {
     if (ov || !ok()) return; unlockAudioSafe();
     ov = document.createElement('div'); ov.id = 'rbfly';
-    ov.innerHTML = `<div class="rbf3"></div><div class="rbfcap"></div><button class="rbfx" aria-label="Stäng">✕</button>
-      <div class="rbfbar"><button data-rbf="again">🎬 Flyg igen</button><button data-rbf="top">⬆️ Ovanifrån</button></div><div class="rbfload">Bygger Uppsala i 3D …</div>`;
+    ov.innerHTML = `<div class="rbf3"></div><div class="rbfui"></div><div class="rbfcap"></div><button class="rbfx" aria-label="Stäng">✕</button>
+      <div class="rbftools"><button data-rbf="again" aria-label="Flyg igen">🎬</button><button data-rbf="top" aria-label="Ovanifrån">⬆️</button><button data-rbf="follow" aria-label="Följ den som har turen">📍</button><button data-rbf="in" aria-label="Zooma in">＋</button><button data-rbf="out" aria-label="Zooma ut">－</button></div>
+      <div class="rbfhint">Dra för att flytta · nyp för att zooma · två fingrar vrider</div><div class="rbfload">Bygger Uppsala i 3D …</div>`;
     document.body.appendChild(ov); document.body.classList.add('rbfly-on'); capEl = ov.querySelector('.rbfcap');
     const tex = await makeTex(); if (!ov) return;
     let okm = false; try { okm = WGL.mount(ov.querySelector('.rbf3'), 'rack3d', { tex, paused: () => false, onLost: () => close() }); } catch (e) { console.warn('rbfly', e); }
     ov.querySelector('.rbfload').remove();
     if (!okm) { toast('3D-vyn gick inte att starta på den här enheten'); close(); return; }
-    flyT0 = .6; tokAnim = {}; orbit = { a: .25, e: .62, r: 1050, auto: true, last: 0 };
-    // snurra runt med fingret efter flygturen; nyp eller hjul för att zooma
-    const el = ov.querySelector('.rbf3'), ptr = new Map(); let pd = 0;
-    el.addEventListener('pointerdown', e => { ptr.set(e.pointerId, [e.clientX, e.clientY]); el.setPointerCapture(e.pointerId); if (tNow - flyT0 < DUR) flyT0 = tNow - DUR; orbit.auto = false; });
-    el.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; ptr.set(e.pointerId, [e.clientX, e.clientY]);
-      if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd) orbit.r = Math.max(180, Math.min(1700, orbit.r * pd / d)); pd = d; return; }
-      orbit.a -= dx * .006; orbit.e = Math.max(.08, Math.min(1.45, orbit.e + dy * .004)); });
-    const up = e => { ptr.delete(e.pointerId); pd = 0; if (!ptr.size) setTimeout(() => orbit.auto = true, 2500); };
-    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', e => { e.preventDefault(); orbit.r = Math.max(180, Math.min(1700, orbit.r * (1 + e.deltaY * .001))); }, { passive: false });
+    flyT0 = .6; tokAnim = {}; orbit = { a: .25, e: .62, r: 1050, auto: true, last: 0, tgt: [0, 10, 0], follow: false };
+    bindControls(ov.querySelector('.rbf3'));
+    sync();
   }
+  function endFlight() { if (tNow - flyT0 < DUR) flyT0 = tNow - DUR; orbit.auto = false; }
+  function bindControls(el) {
+    const ptr = new Map(); let g0 = null;
+    const two = () => { const [a, b] = [...ptr.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), ang: Math.atan2(b[1] - a[1], b[0] - a[0]), mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2 }; };
+    const pan = (dx, dy) => { const k = orbit.r * .0016 * (900 / Math.max(500, el.clientHeight)), ca = Math.cos(orbit.a), sa = Math.sin(orbit.a);
+      // skärmens höger = (cos a, 0, -sin a), framåt in i bilden = (-sin a, 0, -cos a)
+      orbit.tgt = [Math.max(-560, Math.min(560, orbit.tgt[0] - dx * k * ca - dy * k * sa)), 10, Math.max(-560, Math.min(560, orbit.tgt[2] + dx * k * sa - dy * k * ca))];
+      orbit.follow = false; mark(); };
+    el.addEventListener('pointerdown', e => { ptr.set(e.pointerId, [e.clientX, e.clientY, e.button, e.shiftKey]); try { el.setPointerCapture(e.pointerId); } catch (x) {} endFlight(); if (ptr.size === 2) g0 = two(); });
+    el.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; ptr.set(e.pointerId, [e.clientX, e.clientY, p[2], p[3]]);
+      if (ptr.size >= 2) { const g1 = two(); if (g0) { orbit.r = Math.max(45, Math.min(1700, orbit.r * g0.d / Math.max(1, g1.d))); orbit.a -= (g1.ang - g0.ang); orbit.e = Math.max(.12, Math.min(1.45, orbit.e + (g1.my - g0.my) * .004)); } g0 = g1; return; }
+      if (p[2] === 2 || p[3]) { orbit.a -= dx * .006; orbit.e = Math.max(.12, Math.min(1.45, orbit.e + dy * .004)); return; }
+      pan(dx, dy); });
+    const up = e => { ptr.delete(e.pointerId); g0 = ptr.size === 2 ? two() : null; };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('contextmenu', e => e.preventDefault());
+    el.addEventListener('wheel', e => { e.preventDefault(); endFlight(); orbit.r = Math.max(45, Math.min(1700, orbit.r * (1 + e.deltaY * .0012))); }, { passive: false });
+  }
+  function mark() { if (!ov) return; const f = ov.querySelector('[data-rbf=follow]'); if (f) f.classList.toggle('on', orbit.follow); }
+  // spelet i 3D-vyn: samma spelare, panel och knappar som på den vanliga spelplanen
+  function sync() { if (!ov || typeof RACK === 'undefined' || !RACK.ui) return; if (typeof view !== 'undefined' && (view !== 'game' || !G || G.kind !== 'rack')) { close(); return; } const u = ov.querySelector('.rbfui'); if (!u) return;
+    try { u.innerHTML = RACK.ui(); } catch (e) {} }
   function close() {
     if (!ov) return; try { WGL.unmount(); } catch (e) {} ov.remove(); ov = null; capEl = null; document.body.classList.remove('rbfly-on');
     try { if (typeof STYLE !== 'undefined' && STYLE.resky) STYLE.resky(); } catch (e) {}
@@ -406,8 +457,13 @@ const RBFLY = (() => {
   document.addEventListener('click', e => {
     if (!ov) return; if (e.target.closest('.rbfx')) { close(); return; }
     const b = e.target.closest('[data-rbf]'); if (!b) return;
-    if (b.dataset.rbf === 'again') { flyT0 = tNow; }
-    if (b.dataset.rbf === 'top') { flyT0 = tNow - DUR; orbit.e = 1.42; orbit.r = 1150; orbit.auto = false; setTimeout(() => orbit.auto = true, 4000); }
+    const v = b.dataset.rbf;
+    if (v === 'again') { flyT0 = tNow; return; }
+    endFlight();
+    if (v === 'top') { orbit.e = 1.42; orbit.r = 1150; orbit.tgt = [0, 10, 0]; orbit.a = 0; orbit.follow = false; }
+    if (v === 'follow') { orbit.follow = !orbit.follow; if (orbit.follow) { orbit.r = Math.min(orbit.r, 320); orbit.e = Math.min(orbit.e, .75); } }
+    if (v === 'in') orbit.r = Math.max(45, orbit.r * .7); if (v === 'out') orbit.r = Math.min(1700, orbit.r / .7);
+    mark();
   });
   document.addEventListener('keydown', e => { if (ov && e.key === 'Escape') close(); });
   window.addEventListener('popstate', () => { if (ov) close(); });
@@ -417,12 +473,27 @@ const RBFLY = (() => {
 #rbfly .rbf3{position:absolute;inset:0;touch-action:none}
 #rbfly .rbf3 canvas{width:100%;height:100%;display:block}
 #rbfly .rbfx{position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(8,12,28,.55);color:#fff;font-size:20px;cursor:pointer}
-#rbfly .rbfbar{position:absolute;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}
-#rbfly .rbfbar button{padding:10px 16px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(8,12,28,.6);color:#fff;font:inherit;font-size:15px;cursor:pointer}
+#rbfly .rbftools{position:absolute;right:10px;top:calc(max(12px,env(safe-area-inset-top)) + 110px);display:flex;flex-direction:column;gap:7px}
+#rbfly .rbftools button{width:42px;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(8,12,28,.6);color:#fff;font:inherit;font-size:18px;cursor:pointer}
+#rbfly .rbftools button.on{background:rgba(245,158,11,.75);border-color:#fbbf24}
+#rbfly .rbfhint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 2px);font-size:11px;color:rgba(255,255,255,.55);white-space:nowrap;pointer-events:none;display:none}
+#rbfly .rbfui{position:absolute;left:8px;right:8px;top:max(8px,env(safe-area-inset-top));bottom:max(8px,env(safe-area-inset-bottom));pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
+#rbfly .rbfui > *{pointer-events:auto}
+#rbfly .rbfui .rbhead{margin:0 52px 0 0}
+#rbfly .rbfbot{display:flex;flex-direction:column;gap:6px;max-width:520px;width:100%;margin:0 auto}
+#rbfly .rbfbot .rbpanel{max-height:34vh;background:rgba(10,16,36,.8)}
+#rbfly .rbfbot .rbbar{margin:0}
+#rbfly .rbfd{font-family:Fredoka,system-ui;font-weight:600;color:#fde7c7;font-size:14px;margin-right:4px}
+#rbfly .rbfcap.rbfcap{top:calc(max(12px,env(safe-area-inset-top)) + 64px)}
+body.rbfly-on #modal{z-index:9600}
+body.rbfly-on #toasts,body.rbfly-on .toasts{z-index:9700}
 #rbfly .rbfcap{position:absolute;left:50%;top:max(18px,env(safe-area-inset-top));transform:translate(-50%,-8px);padding:8px 16px;border-radius:999px;background:rgba(8,12,28,.5);color:#fde7c7;font-family:Fredoka,system-ui;font-weight:600;letter-spacing:.5px;font-size:15px;opacity:0;transition:opacity .6s,transform .6s;white-space:nowrap;pointer-events:none}
 #rbfly .rbfcap.on{opacity:1;transform:translate(-50%,0)}
 #rbfly .rbfload{position:absolute;inset:0;display:grid;place-items:center;color:#fde7c7;font-family:Fredoka,system-ui;font-size:18px}
 `; document.head.appendChild(st);
 
-  return { ok, open, close, _keys: KEYS, _seek: s => { flyT0 = tNow - s; }, _dur: DUR };
+  // kontroll: går flygturen någonstans in i en byggnad (utan knuffen)? [{ s, n }]
+  function check(m) { const out = []; for (let s = 0; s < DUR; s += .01) { const p = flightAt(s).p; for (const o of OB) if (inside(o, p, m)) { out.push({ s: +s.toFixed(2), n: o.n, p: p.map(v => Math.round(v)) }); break; }
+      const gy = Math.abs(p[0]) < 360 && Math.abs(p[2]) < 360 ? H(p[0], p[2]) : 2; if (p[1] < gy + m) out.push({ s: +s.toFixed(2), n: 'marken', p: p.map(v => Math.round(v)) }); } return out; }
+  return { ok, open, close, sync, _keys: KEYS, _seek: s => { flyT0 = tNow - s; }, _dur: DUR, _check: check, _orbit: () => orbit };
 })();

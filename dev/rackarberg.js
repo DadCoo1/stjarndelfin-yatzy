@@ -362,7 +362,8 @@
     return v;
   }
   function blocks(g,s,i){ const sp=SP(g)[i]; if(sp.t!=='prop') return false; const G2=grpIdx(g,sp.g); return active(g).some(o=>o!==s && G2.filter(k=>k!==i).every(k=>g.own[k]===o)); }
-  function aiReserve(g,s){ const hard=g.ai[s]==='hard'; const danger=SP(g).reduce((m,sp,i)=>g.own[i]>=0&&g.own[i]!==s?Math.max(m,rentOf(g,i,7)):m,0); return Math.max(hard?600:900, Math.min(danger*0.8, 6000)) + (g.round<4?0:400); }
+  const lateOf=g=>Math.min(1,Math.max(0,(g.round-15)/25));
+  function aiReserve(g,s){ const hard=g.ai[s]==='hard', late=lateOf(g); const danger=SP(g).reduce((m,sp,i)=>g.own[i]>=0&&g.own[i]!==s?Math.max(m,rentOf(g,i,7)):m,0); return (Math.max(hard?600:900, Math.min(danger*0.8, 6000)) + (g.round<4?0:400))*(1-.5*late); }
   function aiManage(g,s,stage){
     const hard=g.ai[s]==='hard', res=aiReserve(g,s);
     // lös lån när det finns gott om pengar
@@ -385,14 +386,14 @@
   // föreslå ett byte som gör en färg komplett: köp det som fattas, gärna mot en tomt som hjälper den andra
   function aiPropose(g,s){
     const hard=g.ai[s]==='hard', sp=SP(g); g.tried=g.tried||{};
-    if(!hard && rint(3)) return null;
+    const late=lateOf(g); if(!hard && !late && rint(3)) return null;
     const groups=[...new Set(sp.filter(x=>x.t==='prop').map(x=>x.g))];
     let best=null;
     for(const grp of groups){
       const ids=grpIdx(g,grp), miss=ids.filter(i=>g.own[i]!==s);
       if(!miss.length||miss.length>=ids.length||miss.length>2) continue;
       const o=g.own[miss[0]]; if(o<0||o===s||g.out[o]||!miss.every(i=>g.own[i]===o&&tradeable(g,o,i))) continue;
-      const key=s+':'+grp+':'+o; if(g.tried[key] && g.round-g.tried[key]<(hard?4:6)) continue;
+      const key=s+':'+grp+':'+o; if(g.tried[key] && g.round-g.tried[key]<(hard?4:6)*(1-.6*late)) continue;
       // en egen tomt som gör en färg hel för den andra (men inte en dyrare färg än den vi vill ha)
       const sweet=sp.map((x,i)=>i).find(i=>tradeable(g,s,i)&&sp[i].t==='prop'&&sp[i].g!==grp&&HC[sp[i].g]<=HC[grp]&&grpIdx(g,sp[i].g).every(k=>k===i||g.own[k]===o));
       const val=miss.reduce((a,i)=>a+sp[i].price,0);
@@ -412,7 +413,7 @@
       t.give.p.forEach(i=>gain+=aiVal(g,s,i,true));
       t.get.p.forEach(i=>{ loss+=aiVal(g,s,i); const o=t.from; const G2=sp[i].t==='prop'?grpIdx(g,sp[i].g):[];
         if(G2.length && G2.every(k=>t.get.p.includes(k)||(g.own[k]===o&&!t.give.p.includes(k)))) loss+=sp[i].price*(hard?2.2:1.4); });
-      return {type: gain>=loss*(hard?1.15:1)+(hard?200:0) ? 'accept':'reject'};
+      const late=lateOf(g); return {type: gain>=loss*((hard?1.15:1)-.35*late)+(hard?200:0)*(1-late) ? 'accept':'reject'};
     }
     if(g.ph==='auction'){
       const A=g.auc, i=A.sp; let v=aiVal(g,s,i,true)*(hard?1.05:0.75+Math.random()*0.4); if(hard&&blocks(g,s,i)) v*=1.25;
@@ -694,7 +695,7 @@
     const c=g.card; if(!c) return ''; const T=TH(g), card=T[c.deck][c.k]; if(!card) return '';
     return `<div class="rbcard ${c.deck} ${c.t!==cardSeenT?'flip':''}"><div class="rbch">${c.deck==='ch'?'❓ '+esc(T.chName):'🛡️ '+esc(T.cmName)}</div><p>${esc(card.t)}</p></div>`;
   }
-  function midHTML(g){
+  function midHTML(g,o){
     const T=TH(g), me=viewSeat(), w=waitingFor(g), my=canDo(g,me), cur=g.cur, sp=SP(g);
     let main='', btns='';
     const who=s=>`<span class="rbwho"><i style="background:${TOK[s].c}"></i>${esc(nm(g,s))}</span>`;
@@ -734,8 +735,8 @@
         } else if(g.ph==='end') btns=`<button class="pri" data-rb="end">Klar ✔</button>`;
       } else if(!g.over) main+=`<div class="rbwait">${isAI(cur)?'🤖 ':''}${esc(nm(g,cur))}${jailed?' sitter i häktet och':''} ${g.ph==='end'?'avslutar turen…':'ska kasta…'}</div>`;
     }
-    const hold = anim || (g.mv && g.mv.t!==mvSeenT);
-    return `${diceHTML(g)}<div class="rbpanel ${hold?'rbhold':''}">${main}${btns?`<div class="rbbtns">${btns}</div>`:''}</div>`;
+    const hold = !(o&&o.noHold) && (anim || (g.mv && g.mv.t!==mvSeenT));
+    return `${o&&o.noDice?'':diceHTML(g)}<div class="rbpanel ${hold?'rbhold':''}">${main}${btns?`<div class="rbbtns">${btns}</div>`:''}</div>`;
   }
   function headHTML(g){
     const me=viewSeat();
@@ -773,6 +774,7 @@
         if(!animRun){ animRun=true; requestAnimationFrame(animStep); }
       }
     }
+    if(typeof RBFLY!=='undefined' && RBFLY.sync) RBFLY.sync();
     if(mgOpen && M().classList.contains('show')){ const sh=M().querySelector('.sheet'); if(sh&&sh.dataset.kind==='rbmanage') openModal(manageHTML(),'rbmanage'); }
   }
   let anim=null, animRun=false;
@@ -1041,5 +1043,9 @@ body.desk .rbwrap{max-width:min(860px,100%,calc(100vh - 330px))}
       <rect width="1000" height="1000" fill="#f6f0df"/>${cells}<rect x="0" y="0" width="1000" height="1000" fill="none" stroke="#3b2a17" stroke-width="4"/><rect x="140" y="140" width="720" height="720" fill="none" stroke="#3b2a17" stroke-width="3"/></svg>`;
   }
   // för tester och 3D-vyn
-  window.RACK={THEMES, apply, waitingFor, aiAct, worth, rentOf, liquid, boardTexSVG, cellBox, TOK, GROUPS, SP, TH};
+  // spelets panel i 3D-vyn: spelarna, det som händer och knapparna (utan 2D-tärningar)
+  function uiHTML(){ const g=G; if(!g||g.kind!==KEY) return ''; const me=viewSeat(), myTurn=canActG(me)&&g.cur===me&&!g.trade&&(g.ph==='roll'||g.ph==='end');
+    const tagD = g.roll ? `<span class="rbfd">🎲 ${g.roll.d[0]} + ${g.roll.d[1]}</span>` : '';
+    return headHTML(g)+`<div class="rbfbot">${midHTML(g,{noDice:1,noHold:1})}<div class="rbbar">${tagD}<button data-rb="manage" ${myTurn||(g.ph==='debt'&&g.debt&&g.debt.s===me&&canActG(me))?'':'disabled'}>🏘️ Förvalta</button><button data-rb="trade" ${myTurn&&active(g).length>1?'':'disabled'}>🤝 Byt</button><button data-rb="log">📜</button></div>${g.over?gOverHTML(g.winner>=0?`${esc(nm(g,g.winner))} vann`:'Oavgjort'):''}</div>`; }
+  window.RACK={ui:uiHTML, THEMES, apply, waitingFor, aiAct, worth, rentOf, liquid, boardTexSVG, cellBox, TOK, GROUPS, SP, TH};
 })();
