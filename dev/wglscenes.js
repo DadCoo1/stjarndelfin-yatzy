@@ -373,4 +373,5 @@
       update() {} };
   };
   SC.stilla.alwaysStill = true;
+  WGL.parts = { put, dolphin };
 })();

@@ -185,5 +185,6 @@ const STYLE = (() => {
   apply();
   // säsong: jul och nyår byts in automatiskt en gång per säsong och försvinner efteråt
   if (typeof SCENES !== 'undefined') { setTimeout(() => { try { SCENES.seasonCheck(); } catch (e) {} }, 0); setInterval(() => { try { SCENES.seasonCheck(); } catch (e) {} }, 3600e3); }
-  return { world: () => curWorld, apply, get, set, show, act, icon, motif, decorateTile, gameCtx, gradOf, ICONS, WORLDS };
+  const resky = () => { skyKey = ''; apply(); };
+  return { resky, world: () => curWorld, apply, get, set, show, act, icon, motif, decorateTile, gameCtx, gradOf, ICONS, WORLDS };
 })();

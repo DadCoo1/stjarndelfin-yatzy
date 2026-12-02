@@ -185,6 +185,9 @@ void main(){ vec3 p=aP; vP=p; vN=aN; vC=aC; vM=aM; vLP=uLVP*vec4(p,1.); vec4 q=u
 varying vec3 vP,vN,vC; varying vec2 vM; varying vec4 vLP;
 uniform vec3 uCam,uL,uLc,uSkyA,uGndA,uFogC,uHaze; uniform vec4 uFog; uniform float uT,uClipY,uEm;
 uniform vec4 uPL[NL]; uniform vec4 uPC[NL]; uniform sampler2D uShadow; uniform vec2 uShPx;
+#ifdef TEX0
+uniform sampler2D uTex0;
+#endif
 float unpack(vec4 c){ return dot(c,vec4(1.,1./255.,1./65025.,1./16581375.)); }
 float shadow(float ndl){
 #ifdef SHADOW
@@ -204,6 +207,9 @@ void main(){
   if(vP.y<uClipY) discard;
   float m=vM.x, seed=vM.y; vec3 N=normalize(vN); vec3 Vd=uCam-vP; float dist=length(Vd); vec3 Vn=Vd/dist;
   vec3 a=vC, col; float glow=0.;
+#ifdef TEX0
+  if(m>9.5&&m<10.5){ a=texture2D(uTex0,vC.xy).rgb; m=0.; }                        // bild (färgen bär bildens uv)
+#endif
   if(m>1.5&&m<2.5){ col=a*uEm; glow=.9; }                                            // självlysande
   else if(m>5.5&&m<6.5){ float on=step(.35,fract(uT*(.35+seed*.5)+seed*7.)); col=a*uEm*(.25+.75*on); glow=.95*(.3+.7*on); }   // blinkande ljus
   else {
@@ -438,7 +444,7 @@ void main(){
   /* ================= kamera ================= */
   function camera(cfg, w, h) {
     const asp = w / h, fy = (cfg.fov || 50) * Math.PI / 180, ty = Math.tan(fy / 2), tx = ty * asp, pitch = (cfg.pitch || 0) * Math.PI / 180, yaw = (cfg.yaw || 0) * Math.PI / 180;
-    const F = V.norm([Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)]), Rr = V.norm(V.cross(F, [0, 1, 0])), U = V.cross(Rr, F), E = cfg.eye || [0, 5, 0];
+    const E = cfg.eye || [0, 5, 0], F = cfg.look ? V.norm(V.sub(cfg.look, E)) : V.norm([Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)]), Rr = V.norm(V.cross(F, [0, 1, 0])), U = V.cross(Rr, F);
     const n = 1, f = 6000, view = [Rr[0], U[0], -F[0], 0, Rr[1], U[1], -F[1], 0, Rr[2], U[2], -F[2], 0, -V.dot(Rr, E), -V.dot(U, E), V.dot(F, E), 1];
     const proj = [1 / tx, 0, 0, 0, 0, 1 / ty, 0, 0, 0, 0, -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0];
     const vp = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += proj[k * 4 + j] * view[i * 4 + k]; vp[i * 4 + j] = s; }
@@ -481,6 +487,9 @@ void main(){
     state.sVbo = vbo(M.f.subarray(0, M.n * FL)); state.sN = M.n;
     if (S.water) { const W = new Mesh(64); const y = S.water.y || 0, e = S.water.ext || [-1500, 1500, -1500, 40]; W.quad([e[0], y, e[3]], [e[1], y, e[3]], [e[1], y, e[2]], [e[0], y, e[2]], [0, 0, 0], 0); state.wVbo = vbo(W.f.subarray(0, W.n * FL)); state.wN = W.n; }
     if (cfg.shadow) shadowMap(cfg.shadow);
+    if (S.tex) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, S.tex); gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); state.tex0 = t; }
     state.dyn = new Mesh(8192); state.dVbo = gl.createBuffer(); state.dCap = 0;
     state.parts = new Float32Array(8 * 6000); state.pVbo = gl.createBuffer(); state.addParts = new Float32Array(8 * 6000); state.aVbo = gl.createBuffer();
   }
@@ -529,6 +538,7 @@ void main(){
     if (U.uPL) { const L = state.lightsNow, pl = new Float32Array(state.NL * 4), pc = new Float32Array(state.NL * 4);
       for (let i = 0; i < state.NL; i++) { const l = L[i]; if (!l) { pl[i * 4 + 3] = 1; continue; } pl.set([l[0][0], l[0][1], l[0][2], l[3] || .6], i * 4); pc.set([l[1][0], l[1][1], l[1][2], l[2]], i * 4); }
       gl.uniform4fv(U.uPL, pl); gl.uniform4fv(U.uPC, pc); }
+    if (U.uTex0 && state.tex0) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, state.tex0); gl.uniform1i(U.uTex0, 4); }
     if (U.uClipY) gl.uniform1f(U.uClipY, -1e5); if (U.uFlip) gl.uniform1f(U.uFlip, 1);
   }
   function drawSky(target, skyRT, cam, t, render) {

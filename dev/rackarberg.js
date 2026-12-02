@@ -748,7 +748,7 @@
     const g=G, me=viewSeat(), myTurn=canActG(me)&&g.cur===me&&!g.trade&&(g.ph==='roll'||g.ph==='end');
     const info=`${g.opts.rounds?`Varv ${Math.min(g.round,g.opts.rounds)} av ${g.opts.rounds}`:`Varv ${g.round}`}${g.opts.pot?` · Pott ${kr(g.pot)}`:''}`;
     return headHTML(g)+`<div class="rbwrap"><div class="rbboard">${boardSVG(g)}<div class="rbmid">${midHTML(g)}</div></div></div>
-      <div class="rbbar"><button data-rb="manage" ${myTurn||(g.ph==='debt'&&g.debt&&g.debt.s===me&&canActG(me))?'':'disabled'}>🏘️ Förvalta</button><button data-rb="trade" ${myTurn&&active(g).length>1?'':'disabled'}>🤝 Byt</button><button data-rb="log">📜 Händelser</button><span class="rbinfo">${info}</span></div>
+      <div class="rbbar"><button data-rb="manage" ${myTurn||(g.ph==='debt'&&g.debt&&g.debt.s===me&&canActG(me))?'':'disabled'}>🏘️ Förvalta</button><button data-rb="trade" ${myTurn&&active(g).length>1?'':'disabled'}>🤝 Byt</button><button data-rb="log">📜 Händelser</button>${typeof RBFLY!=='undefined'&&RBFLY.ok()?'<button data-rb="fly">🎬 3D</button>':''}<span class="rbinfo">${info}</span></div>
       ${g.over?gOverHTML(g.winner>=0?`${esc(nm(g,g.winner))} äger ${esc(TH(g).name)} – förmögenhet ${kr(worth(g,g.winner))} 🏘️`:'Lika rika – oavgjort!'):''}
       <div class="ghint">Tryck på en ruta för att se lagfarten. Bygg hus när du äger en hel färg – jämnt över färgen.</div>`;
   }
@@ -861,6 +861,7 @@
     const a=b.dataset.rb; if(b.disabled) return;
     if(a==='manage'){ mgOpen=true; openModal(manageHTML(),'rbmanage'); return; }
     if(a==='trade'){ TD=null; openModal(tradeHTML(),'rbtrade'); return; }
+    if(a==='fly'){ RBFLY.open(); return; }
     if(a==='log'){ openModal(`<h3>📜 Händelser</h3><div class="rblog">${G.log.map(m=>`<p>${esc(m)}</p>`).join('')}</div><div class="btns"><button data-act="close">Stäng</button></div>`,'rblog'); return; }
     if(a==='who'){ openModal(whoHTML(+b.dataset.s),'rbwho'); return; }
     if(a==='quit'){ if(!confirmQuit) { confirmQuit=true; b.textContent='Säker? Tryck igen'; setTimeout(()=>confirmQuit=false,3000); return; } confirmQuit=false; closeModal(); doAct({type:'quit', seat:me}); return; }
@@ -1028,6 +1029,17 @@ body.desk .rbwrap{max-width:min(860px,100%,calc(100vh - 330px))}
 @media (max-width:420px){ .rbpanel{font-size:12px;padding:6px 7px} .rbbtns button{padding:7px 8px;font-size:13px} .rbdice{height:32px;gap:10px} .rbdie{width:30px;height:30px} .f1{transform:translateZ(15px)}.f6{transform:rotateY(180deg) translateZ(15px)}.f2{transform:rotateY(90deg) translateZ(15px)}.f5{transform:rotateY(-90deg) translateZ(15px)}.f3{transform:rotateX(90deg) translateZ(15px)}.f4{transform:rotateX(-90deg) translateZ(15px)} .rbdeed .rbdb{font-size:10.5px} .rbcard p{font-size:12px} }
 `; document.head.appendChild(st);
 
-  // för tester
-  window.RACK={THEMES, apply, waitingFor, aiAct, worth, rentOf, liquid};
+  // spelplanens rutor som en fristående bild (texturen i 3D-vyn): utan ägare, hus och pjäser, med egen stil och typsnitt
+  function boardTexSVG(g, font){
+    const c=Object.assign({},g,{own:new Array(40).fill(-1),hs:new Array(40).fill(0),mort:new Array(40).fill(0)});
+    let cells=''; for(let i=0;i<40;i++) cells+=cellSVG(c,i);
+    const css=`${font?`@font-face{font-family:'Fredoka';font-weight:600;src:url(${font}) format('woff2')}`:''}
+      .rbcell{fill:#f6f0df;stroke:#3b2a17;stroke-width:1.6}.rbn{font-family:Fredoka,system-ui,sans-serif;font-weight:600;fill:#2b1d0e;text-anchor:middle}
+      .rbp{font-family:Fredoka,system-ui,sans-serif;font-weight:600;font-size:13px;fill:#5b4630;text-anchor:middle}.rbcorner{font-family:Fredoka,system-ui,sans-serif;font-weight:700;fill:#2b1d0e;text-anchor:middle}`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="2048" viewBox="0 0 1000 1000"><style>${css}</style>
+      <defs><linearGradient id="rbgl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+      <rect width="1000" height="1000" fill="#f6f0df"/>${cells}<rect x="0" y="0" width="1000" height="1000" fill="none" stroke="#3b2a17" stroke-width="4"/><rect x="140" y="140" width="720" height="720" fill="none" stroke="#3b2a17" stroke-width="3"/></svg>`;
+  }
+  // för tester och 3D-vyn
+  window.RACK={THEMES, apply, waitingFor, aiAct, worth, rentOf, liquid, boardTexSVG, cellBox, TOK, GROUPS, SP, TH};
 })();
