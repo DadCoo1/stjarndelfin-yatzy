@@ -21,7 +21,7 @@
   if(!same || !/[?&]bot=1/.test(location.search)){ document.documentElement.innerHTML=''; throw new Error('Inramning blockerad'); }
 })();
 /* ================= Version & utvecklingsläge ================= */
-const APP_VERSION='2026.12.02.1';
+const APP_VERSION='2026.12.04.1';
 const DEV = /\/dev(\/|$)/.test(location.pathname);      // testversionen ligger i mappen /dev/
 const BOT = /[?&]bot=1/.test(location.search) && window.parent!==window;   // osynlig ekokompis i en ram
 const LSP = DEV ? (BOT ? 'dev:bot:' : 'dev:') : (BOT ? 'bot:' : '');    // egen sparad data i testversionen
@@ -2550,7 +2550,7 @@ function topbar(){
 const LOBBY_CATS=[
   ['🎲','Tärningsspel',['yatzy','fia']],
   ['🃏','Kortspel',['sol','vandtia','fisk','hjarter']],
-  ['♟️','Strategi & brädspel',['kina','othello','c4','gomoku','ships','mm']],
+  ['♟️','Strategi & brädspel',['rack','kina','othello','c4','gomoku','ships','mm']],
   ['🔤','Ordspel',['ordfajt','wordle','hang']],
   ['🧩','Pussel & minne',['sudoku','memory','mahjong']],
   ['⛷️','Sport & arkad',['race','slalom','skidskytte','pong','inv']]
