@@ -64,13 +64,13 @@
         P('Akademigatan',['Akademi-','gatan'],'gron',3200,[280,1500,4500,10000,12000,14000]),
         STN('Fyrisån',['Fyris-','ån'],'fyris'),
         {t:'ch',n:'Chans',s:['Chans']},
-        P('Sankt Eriks torg',['Gamla','vägen'],'mbl',3500,[350,1750,5000,11000,13000,15000]),
+        P('Sankt Eriks torg',['S:t Eriks','torg'],'mbl',3500,[350,1750,5000,11000,13000,15000]),
         {t:'tax',n:'Lyxskatt',s:['Lyx-','skatt'],amt:1000},
-        P('Gamla torget',['Gamla','hof'],'mbl',4000,[500,2000,6000,14000,17000,20000])
+        P('Gamla torget',['Gamla','torget'],'mbl',4000,[500,2000,6000,14000,17000,20000])
       ],
       ch:[
         {t:'Gå till Start. Lyft 2 000 kr.', a:'to', v:0},
-        {t:'Du har ärvt en flygel och flyttar till Gamla torget.', a:'to', v:39},
+        {t:'Du har ärvt en flygel och flyttar till {39}.', a:'to', v:39},
         {t:'Fika på Fyristorg. Passerar du Start får du lönen.', a:'to', v:24},
         {t:'Gå till Svartbäcksgatan. Passerar du Start får du lönen.', a:'to', v:11},
         {t:'Gå till närmaste landmärke. Är det ägt betalar du dubbel entré.', a:'near', k:'stn'},
@@ -112,7 +112,13 @@
   const HOUSES=32, HOTELS=12;
 
   const TH=g=>THEMES[g.theme]||THEMES.uppsala;
-  const SP=g=>TH(g).sp;
+  const CUSTOM=[39,37];                 // rutorna som spelstartaren kan döpa: dyraste och näst dyraste gatan
+  const cleanName=v=>String(v==null?'':v).replace(/[\u0000-\u001f\u007f<>]/g,'').replace(/\s+/g,' ').trim().slice(0,22);
+  function splitName(n){ if(n.length<=9) return [n]; const sp=[...n.matchAll(/ /g)].map(m=>m.index); if(sp.length){ const mid=n.length/2, k=sp.reduce((a,b)=>Math.abs(b-mid)<Math.abs(a-mid)?b:a); return [n.slice(0,k),n.slice(k+1)]; } const k=Math.ceil(n.length/2); return [n.slice(0,k)+'-',n.slice(k)]; }
+  let spCache={key:null,arr:null};
+  function SP(g){ const base=TH(g).sp; if(!g||!g.cn) return base; const key=(g.theme||'')+'|'+(g.cn[39]||'')+'|'+(g.cn[37]||''); if(spCache.key===key) return spCache.arr;
+    const arr=base.map((s,i)=>{ const n=CUSTOM.includes(i)&&g.cn[i]?cleanName(g.cn[i]):''; return n?Object.assign({},s,{n,s:splitName(n)}):s; }); spCache={key,arr}; return arr; }
+  const cardText=(g,c)=>c.t.replace(/\{(\d+)\}/g,(m,i)=>SP(g)[+i]?SP(g)[+i].n:'');
   const OWNABLE=t=>t==='prop'||t==='stn'||t==='util';
   const grpIdx=(g,grp)=>SP(g).map((s,i)=>s.g===grp?i:-1).filter(i=>i>=0);
   const ofType=(g,t)=>SP(g).map((s,i)=>s.t===t?i:-1).filter(i=>i>=0);
@@ -128,6 +134,7 @@
   const DEF_OPTS={theme:'uppsala', rounds:0, pot:false, dbl:false, noauc:false};
   function readOpts(){ try{ return Object.assign({},DEF_OPTS,JSON.parse(lsGet('rb_opts'))||{}); }catch(e){ return Object.assign({},DEF_OPTS); } }
   function saveOpts(o){ lsSet('rb_opts',JSON.stringify(o)); }
+  function readNames(){ try{ const o=JSON.parse(lsGet('rb_names'))||{}; return {39:cleanName(o[39]),37:cleanName(o[37])}; }catch(e){ return {39:'',37:''}; } }
   const houseRules=o=>!!(o&&(o.pot||o.dbl||o.noauc));
 
   /* ---------- logg ---------- */
@@ -205,7 +212,7 @@
     const k=D.shift(), c=TH(g)[deck][k];
     if(c.a==='free'){ g.jfree[deck]=s; g.jc[s].push(deck); } else D.push(k);
     g.card={deck,k,s,t:Date.now()+Math.random()};
-    log(g,`${deck==='ch'?'❓':'🛡️'} ${nm(g,s)}: ${c.t}`);
+    log(g,`${deck==='ch'?'❓':'🛡️'} ${nm(g,s)}: ${cardText(g,c)}`);
     switch(c.a){
       case 'money': if(c.v>0) g.cash[s]+=c.v; else pay(g,s,[[-2,-c.v]]); break;
       case 'to': moveTo(g,s,c.v); land(g,s); break;
@@ -439,6 +446,7 @@
       ph:'roll', again:false, dbl:0, roll:null, mv:null, auc:null, debt:null, trade:null, card:null, built:null, log:[], pot:0, round:1, decks:{ch:[],cm:[]}, jfree:{ch:-1,cm:-1}}; },
     start(g){
       const o=readOpts(); g.opts={rounds:isInt(o.rounds,0,99)?o.rounds:0, pot:!!o.pot, dbl:!!o.dbl, noauc:!!o.noauc}; g.theme=THEMES[o.theme]?o.theme:'uppsala';
+      const nmz=readNames(); g.cn=(nmz[39]||nmz[37])?{39:nmz[39]||'',37:nmz[37]||''}:null;
       const n=g.names.length, T=TH(g);
       g.cash=new Array(n).fill(T.start); g.pos=new Array(n).fill(0); g.jail=new Array(n).fill(-1); g.jc=g.names.map(()=>[]); g.out=new Array(n).fill(false);
       g.own=new Array(40).fill(-1); g.hs=new Array(40).fill(0); g.mort=new Array(40).fill(0);
@@ -451,6 +459,7 @@
       const n=g.names.length; if(n<1||n>6||!THEMES[g.theme]) return false;
       const okA=(a,len,f)=>Array.isArray(a)&&a.length===len&&a.every(f);
       if(!okA(g.own,40,v=>isInt(v,-1,5))||!okA(g.hs,40,v=>isInt(v,0,5))||!okA(g.mort,40,v=>v===0||v===1)) return false;
+      if(g.cn!=null && (typeof g.cn!=='object'||Array.isArray(g.cn)||Object.keys(g.cn).some(k=>k!=='37'&&k!=='39')||Object.values(g.cn).some(v=>typeof v!=='string'||v.length>22||/[<>\u0000-\u001f]/.test(v)))) return false;
       if(!g.opts||typeof g.opts!=='object'||!Array.isArray(g.log)||g.log.length>20||!g.log.every(m=>typeof m==='string'&&m.length<300)) return false;
       if(g.started===false) return true;
       if(n<2) return false;
@@ -737,7 +746,7 @@
   }
   function cardHTML(g){
     const c=g.card; if(!c) return ''; const T=TH(g), card=T[c.deck][c.k]; if(!card) return '';
-    return `<div class="rbcard ${c.deck} ${c.t!==cardSeenT?'flip':''}"><div class="rbch">${c.deck==='ch'?'❓ '+esc(T.chName):'🛡️ '+esc(T.cmName)}</div><p>${esc(card.t)}</p></div>`;
+    return `<div class="rbcard ${c.deck} ${c.t!==cardSeenT?'flip':''}"><div class="rbch">${c.deck==='ch'?'❓ '+esc(T.chName):'🛡️ '+esc(T.cmName)}</div><p>${esc(cardText(g,card))}</p></div>`;
   }
   function midHTML(g,o){
     const T=TH(g), me=viewSeat(), w=waitingFor(g), my=canDo(g,me), cur=g.cur, sp=SP(g);
@@ -946,11 +955,13 @@
   function showMenu(){
     const o=readOpts();
     const len=[[0,'Hela vägen'],[15,'15 varv'],[25,'25 varv']];
-    openModal(`<div class="rbmenu"><div class="rbmlogo">RACKARBERG</div><p>Köp gator i ${esc(THEMES[o.theme].name)}, bygg hus och hotell och ta ut hyra. Byt tomter med varandra och se till att inte gå i konkurs. Dyrast av allt: Gamla torget.</p>
+    openModal(`<div class="rbmenu"><div class="rbmlogo">RACKARBERG</div><p>Köp gator i ${esc(THEMES[o.theme].name)}, bygg hus och hotell och ta ut hyra. Byt tomter med varandra och se till att inte gå i konkurs. Dyrast av allt: ${esc(readNames()[39]||THEMES[o.theme].sp[39].n)}.</p>
       <label>Ditt namn</label><input id="nm" maxlength="14" value="${esc(lsGet('ry_name')||'')}" placeholder="Ditt namn">
       <label>Stad</label><div class="seg">${THEME_ORDER.map(k=>`<button data-rbo="theme" data-v="${k}" class="${o.theme===k?'sel':''}">${esc(THEMES[k].name)}</button>`).join('')}<button disabled>Fler kommer</button></div>
       <label>Hur långt?</label><div class="seg">${len.map(([v,t])=>`<button data-rbo="rounds" data-v="${v}" class="${o.rounds===v?'sel':''}">${t}</button>`).join('')}</div>
       <p class="rbsmall">${o.rounds?`Efter ${o.rounds} varv vinner den som har störst förmögenhet (pengar + tomter + hus).`:'Spelet pågår tills alla utom en har gått i konkurs.'}</p>
+      <label>Egna namn på de två dyraste gatorna <small>(valfritt – sparas bara här och följer med partiet)</small></label>
+      <div class="rbnames"><input id="rbn39" maxlength="22" placeholder="${esc(THEMES[o.theme].sp[39].n)} (dyrast)" value="${esc(readNames()[39])}"><input id="rbn37" maxlength="22" placeholder="${esc(THEMES[o.theme].sp[37].n)}" value="${esc(readNames()[37])}"></div>
       <label>Husregler</label>
       <label class="rbchk"><input type="checkbox" data-rbo="pot" ${o.pot?'checked':''}> 🅿️ Skatter och böter i en pott på Fri parkering</label>
       <label class="rbchk"><input type="checkbox" data-rbo="dbl" ${o.dbl?'checked':''}> 💰 Dubbel lön när man landar precis på Start</label>
@@ -963,13 +974,15 @@
   }
   document.addEventListener('click',e=>{
     const ob=e.target.closest('button[data-rbo]'); if(ob){ const k=ob.dataset.rbo, v=ob.dataset.v; if(k==='bots') botN=+v; else { const o=readOpts(); o[k]= k==='rounds'?+v:v; saveOpts(o); } sfx.bubble(); keepName(); showMenu(); return; }
-    const b=e.target.closest('[data-rbmenu]'); if(!b) return;
+    const b=e.target.closest('[data-rbmenu]'); if(!b) return; keepStreets();
     const n=(document.getElementById('nm')?.value||'').trim();
     if(b.dataset.rbmenu==='hot'){ HOT.names(KEY, n); return; }
     if(b.dataset.rbmenu==='ai'){ const nmv=n||'Du'; lsSet('ry_name',nmv); unlockAudio(); startGameLocal(KEY, nmv, gLevel, botN); }
     if(b.dataset.rbmenu==='host'){ if(!n){ toast('Skriv ditt namn 🐬'); return; } lsSet('ry_name',n); unlockAudio(); closeModal(); hostGame(n,'free',KEY); }
   });
   document.addEventListener('change',e=>{ const c=e.target.closest('input[data-rbo]'); if(!c) return; const o=readOpts(); o[c.dataset.rbo]=c.checked; saveOpts(o); sfx.bubble(); });
+  function keepStreets(){ const a=document.getElementById('rbn39'), b=document.getElementById('rbn37'); if(!a||!b) return; lsSet('rb_names',JSON.stringify({39:cleanName(a.value),37:cleanName(b.value)})); }
+  document.addEventListener('input',e=>{ if(e.target&&(e.target.id==='rbn39'||e.target.id==='rbn37')) keepStreets(); });
   function keepName(){ const v=document.getElementById('nm'); if(v&&v.value.trim()) lsSet('ry_name',v.value.trim()); }
 
   /* ---------- stil ---------- */
@@ -1075,6 +1088,7 @@ body.w-gl .rbpanel{backdrop-filter:none;background:rgba(10,16,36,.86)}
 .rbtcols h4{margin:8px 0 4px}
 .rbpick{display:block;width:100%;text-align:left;margin:3px 0;padding:6px 8px;border-radius:9px;border:1px solid var(--line);border-left:5px solid var(--c);background:rgba(255,255,255,.05);color:inherit;font:inherit;font-size:13px;cursor:pointer}
 .rbpick.sel{background:rgba(250,204,21,.22);border-color:#facc15}
+.rbnames{display:grid;grid-template-columns:1fr 1fr;gap:6px}.rbnames input{min-width:0}
 .rbchk{display:flex!important;gap:10px;align-items:center;font-size:14px;margin:8px 0;line-height:1.3}
 .rbchk input{width:22px!important;height:22px;flex:none;margin:0;padding:0;accent-color:#f59e0b}
 .rblog p{margin:5px 0;font-size:14px;border-bottom:1px solid var(--line);padding-bottom:5px}

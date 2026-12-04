@@ -476,7 +476,7 @@ const RBFLY = (() => {
   let texCache = null, texKey = '';
   async function makeTex() {
     if (typeof G === 'undefined' || !G || G.kind !== 'rack') return null;
-    const key = G.theme || 'uppsala'; if (texCache && texKey === key) return texCache;
+    const key = (G.theme || 'uppsala') + '|' + JSON.stringify(G.cn || {}); if (texCache && texKey === key) return texCache;
     let font = null; try { const b = await (await fetch('fonts/fredoka-600.woff2')).blob(); font = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => res(null); fr.readAsDataURL(b); }); } catch (e) {}
     const svg = RACK.boardTexSVG(G, font), url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
     try { const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
