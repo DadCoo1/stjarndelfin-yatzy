@@ -21,7 +21,7 @@
   if(!same || !/[?&]bot=1/.test(location.search)){ document.documentElement.innerHTML=''; throw new Error('Inramning blockerad'); }
 })();
 /* ================= Version & utvecklingsläge ================= */
-const APP_VERSION='2026.12.04.1';
+const APP_VERSION='2026.12.04.2';
 const DEV = /\/dev(\/|$)/.test(location.pathname);      // testversionen ligger i mappen /dev/
 const BOT = /[?&]bot=1/.test(location.search) && window.parent!==window;   // osynlig ekokompis i en ram
 const LSP = DEV ? (BOT ? 'dev:bot:' : 'dev:') : (BOT ? 'bot:' : '');    // egen sparad data i testversionen
@@ -172,12 +172,17 @@ const MOTIFS=[
 const BEAT=.72;
 function impulse(sec){ const n=Math.floor(AC.sampleRate*sec), b=AC.createBuffer(2,n,AC.sampleRate);
   for(let c=0;c<2;c++){ const d=b.getChannelData(c); let lp=0; for(let i=0;i<n;i++){ const t=i/n; lp+=((Math.random()*2-1)-lp)*(.6-.45*t); d[i]=lp*Math.pow(1-t,2.4); } } return b; }
+// varje värld har sitt eget temaljud (amb.js); grundvärlden Rymd & hav har den här musiken
+const musVol = () => { const v=parseFloat(lsGet('ry_music_vol')); return isNaN(v)?.7:v; };
+function themeWorld(){ try{ return STYLE.world(); }catch(e){ return 'rymd'; } }
+function musicWorld(){ if(MUS && (MUS.amb?MUS.amb.world:'rymd')!==themeWorld()){ stopMusic(); setTimeout(()=>{ if(musicOn) startMusic(); },700); } }
 function startMusic(){
   if(!AC || MUS || !musicOn) return;
   if(typeof spPlaying!=='undefined' && spPlaying && spDuck) return;
+  const tw=themeWorld(); if(typeof AMB!=='undefined' && AMB.has(tw)){ const a=AMB.start(tw); if(a) MUS={amb:a}; return; }
   try{
     const t0=AC.currentTime, G=v=>{ const g=AC.createGain(); g.gain.value=v; return g; }, F=(type,f,q)=>{ const x=AC.createBiquadFilter(); x.type=type; x.frequency.value=f; if(q) x.Q.value=q; return x; };
-    const out=G(0); out.gain.setValueAtTime(0,t0); out.gain.linearRampToValueAtTime(.85,t0+5);
+    const out=G(0); out.gain.setValueAtTime(0,t0); out.gain.linearRampToValueAtTime(.85*musVol(),t0+5);
     const comp=AC.createDynamicsCompressor(); comp.threshold.value=-18; comp.ratio.value=3; out.connect(comp); comp.connect(AC.destination);
     const rev=AC.createConvolver(); rev.buffer=impulse(4.5); const wet=G(.55); rev.connect(wet); wet.connect(out);
     // eko som studsar mellan vänster och höger
@@ -231,7 +236,7 @@ function schedMusic(){
   }
 }
 function stopMusic(){
-  if(!MUS) return; const m=MUS; MUS=null; clearInterval(m.timer);
+  if(!MUS) return; const m=MUS; MUS=null; if(m.amb){ m.amb.stop(); return; } clearInterval(m.timer);
   try{ m.out.gain.cancelScheduledValues(AC.currentTime); m.out.gain.setValueAtTime(m.out.gain.value,AC.currentTime); m.out.gain.linearRampToValueAtTime(0,AC.currentTime+1.2); }catch(e){}
   setTimeout(()=>{ try{ m.src.forEach(n=>n.stop()); m.out.disconnect(); }catch(e){} },1400);
 }
@@ -1397,7 +1402,9 @@ function spawnBubble(){
   b.style.left=(Math.random()*92)+'%';
   const dur=7+Math.random()*7; b.style.animationDuration=dur+'s';
   b.style.setProperty('--sway',(Math.random()*70-35)+'px');
-  if(kind==='gold') b.innerHTML='<i>⭐</i>'; else if(kind==='pink') b.innerHTML='<i>🐬</i>';
+  const sk = typeof SCENES!=='undefined' ? SCENES.bubble(kind) : null;
+  if(sk){ b.classList.add('sk','sk-'+sk.w); b.innerHTML=sk.html; }
+  else if(kind==='gold') b.innerHTML='<i>⭐</i>'; else if(kind==='pink') b.innerHTML='<i>🐬</i>';
   else if(kind==='heart'){ const id='hg'+Math.random().toString(36).slice(2,8);   // rött, genomskinligt hjärta – lika bubbligt som de andra
     b.innerHTML=`<svg viewBox="0 0 100 90" aria-hidden="true"><defs>
       <radialGradient id="${id}" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#ffd1da" stop-opacity=".75"/><stop offset=".3" stop-color="#ff4d6d" stop-opacity=".38"/><stop offset=".85" stop-color="#e11d48" stop-opacity=".26"/><stop offset="1" stop-color="#be123c" stop-opacity=".4"/></radialGradient></defs>
@@ -1412,11 +1419,11 @@ function popBubble(b,kind,sz){
   unlockAudio();
   const rc=b.getBoundingClientRect(), cx=rc.left+rc.width/2, cy=rc.top+rc.height/2;
   b.remove();
-  const party=document.getElementById('party');
-  const ring=document.createElement('div'); ring.className='popring'; ring.style.left=cx+'px'; ring.style.top=cy+'px'; ring.style.width=ring.style.height=sz+'px';
+  const party=document.getElementById('party'), dk = typeof SCENES!=='undefined' ? SCENES.dropCls() : '';
+  const ring=document.createElement('div'); ring.className='popring '+dk; ring.style.left=cx+'px'; ring.style.top=cy+'px'; ring.style.width=ring.style.height=sz+'px';
   party.appendChild(ring); setTimeout(()=>ring.remove(),450);
   for(let i=0;i<8;i++){
-    const d=document.createElement('div'); d.className='drop'; const a=i/8*Math.PI*2+Math.random()*.4, rr=sz*.6+Math.random()*24;
+    const d=document.createElement('div'); d.className='drop '+dk; if(dk==='dk-sprinkle'||dk==='dk-fw') d.style.background=['#fde047','#f472b6','#60a5fa','#4ade80','#fb923c','#fff'][i%6]; const a=i/8*Math.PI*2+Math.random()*.4, rr=sz*.6+Math.random()*24;
     d.style.left=cx+'px'; d.style.top=cy+'px'; d.style.setProperty('--dx',Math.cos(a)*rr+'px'); d.style.setProperty('--dy',Math.sin(a)*rr+'px');
     party.appendChild(d); setTimeout(()=>d.remove(),550);
   }
@@ -1427,22 +1434,24 @@ function popBubble(b,kind,sz){
   if(kind==='leo') leoRain(cx,cy);
   const pts = kind==='leo' ? 500 : kind==='heart' ? 100 : kind==='gold' ? 10 : kind==='pink' ? 5 : 1;
   popWeekCheck(); const before=popCount; popCount+=pts; lsSet('ry_pops',String(popCount)); popLog(pts);
-  if(kind==='leo'){ toast('Leopardbubbla! +500 🐆✨',2800); [523,659,784,1047,1319,1568,2093].forEach((f2,i)=>tone(f2,.26,i%2?'triangle':'sine',.09,.04+i*.07)); sparkles(30); buzz([20,40,20,40,30]); }
-  else if(kind==='heart'){ toast('Hjärtbubbla! +100 ❤️',2400); [784,988,1175,1568].forEach((f2,i)=>tone(f2,.22,'sine',.09,.05+i*.08)); buzz([15,40,15]); }
-  else if(kind==='gold'){ toast('Guldbubbla! +10 ⭐'); sparkles(10); }
-  else if(kind==='pink') toast('Delfinbubbla! +5 🐬');
+  const lb = typeof SCENES!=='undefined' ? SCENES.label(kind) : null;
+  if(kind==='leo'){ toast((lb||'Leopardbubbla')+'! +500 🐆✨',2800); [523,659,784,1047,1319,1568,2093].forEach((f2,i)=>tone(f2,.26,i%2?'triangle':'sine',.09,.04+i*.07)); sparkles(30); buzz([20,40,20,40,30]); }
+  else if(kind==='heart'){ toast((lb||'Hjärtbubbla')+'! +100 ❤️',2400); [784,988,1175,1568].forEach((f2,i)=>tone(f2,.22,'sine',.09,.05+i*.08)); buzz([15,40,15]); }
+  else if(kind==='gold'){ toast((lb||'Guldbubbla')+'! +10 ⭐'); sparkles(10); }
+  else if(kind==='pink') toast((lb||'Delfinbubbla')+'! +5 🐬');
   if(Math.floor(popCount/100)>Math.floor(before/100) && pts<100){ toast(`${popCount} poppade bubblor! 🫧🎉`); sparkles(16); }
   const c=document.getElementById('popc'); if(c){ c.textContent='🫧 '+popCount; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
+  if(typeof SCENES!=='undefined'){ SCENES.check(); if(c) c.classList.toggle('canbuy',SCENES.affordable()); }
 }
 
 // leopardbubbla: genomskinligt leopardhuvud framifrån, egen ritning
-function leoBubbleSVG(){ const u='lp'+Math.random().toString(36).slice(2,8);
+function leoBubbleSVG(map,extra){ const u='lp'+Math.random().toString(36).slice(2,8);
   // rosett: brutna ring av små mörka fläckar runt en varmare mitt – som riktiga leopardfläckar
   const ros=(x,y,r,rot)=>{ let o=`<g transform="translate(${x} ${y}) rotate(${rot})"><ellipse rx="${r*.62}" ry="${r*.5}" fill="#b45309" opacity=".42"/>`;
     [[0,1],[78,.8],[150,1.05],[228,.75],[300,.95]].forEach(([a,k])=>{ const t=a*Math.PI/180, px=Math.cos(t)*r, py=Math.sin(t)*r*.85; o+=`<ellipse cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" rx="${(r*.42*k).toFixed(1)}" ry="${(r*.24*k).toFixed(1)}" transform="rotate(${a+90} ${px.toFixed(1)} ${py.toFixed(1)})" fill="#3b2208" opacity=".62"/>`; });
     return o+'</g>'; };
   const dot=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#3b2208" opacity=".5"/>`;
-  return `<svg viewBox="0 0 120 120" aria-hidden="true"><defs>
+  let S=`<svg viewBox="0 0 120 120" aria-hidden="true"><defs>
     <radialGradient id="${u}b" cx="38%" cy="30%" r="78%"><stop offset="0" stop-color="#fff7e0" stop-opacity=".7"/><stop offset=".35" stop-color="#fbbf24" stop-opacity=".32"/><stop offset=".85" stop-color="#d97706" stop-opacity=".22"/><stop offset="1" stop-color="#92400e" stop-opacity=".45"/></radialGradient>
     <radialGradient id="${u}f" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#fde68a" stop-opacity=".75"/><stop offset=".7" stop-color="#f59e0b" stop-opacity=".55"/><stop offset="1" stop-color="#b45309" stop-opacity=".6"/></radialGradient>
     <radialGradient id="${u}m" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="#fffbeb" stop-opacity=".9"/><stop offset="1" stop-color="#fde68a" stop-opacity=".55"/></radialGradient>
@@ -1466,7 +1475,10 @@ function leoBubbleSVG(){ const u='lp'+Math.random().toString(36).slice(2,8);
       <g stroke="#fff" stroke-opacity=".75" stroke-width="1" stroke-linecap="round"><path d="M48 73 L30 70 M48 76 L31 78 M72 73 L90 70 M72 76 L89 78"/></g>
     </g>
     <path d="M26 30 C33 20 44 15 54 15" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="4.5" stroke-linecap="round"/>
-    <circle cx="94" cy="28" r="3.6" fill="#fff" opacity=".55"/><ellipse cx="88" cy="96" rx="9" ry="3" fill="#fff" opacity=".18" transform="rotate(-35 88 96)"/></svg>`; }
+    <circle cx="94" cy="28" r="3.6" fill="#fff" opacity=".55"/><ellipse cx="88" cy="96" rx="9" ry="3" fill="#fff" opacity=".18" transform="rotate(-35 88 96)"/></svg>`;
+  if(map) for(const k in map) S=S.split(k).join(map[k]);   // världens färger (snöleopard m.m.)
+  if(extra) S=S.replace(/<\/svg>$/, extra+'</svg>');       // tillbehör: hjälm, krona, blomsterkrans
+  return S; }
 // stänk av leopardfläckar, tassar och gnistor
 function leoRain(cx,cy){
   const party=document.getElementById('party'); if(!party) return;
@@ -1494,6 +1506,7 @@ function showPopStats(){ popWeekCheck(); const W=popWeeks(), k=popWk(), ks=Objec
     <div class="pst-top"><div><b>${popCount}</b><small>nu</small></div><div><b>${W[k]||0}</b><small>den här veckan</small></div><div><b>${best?W[best]:0}</b><small>🏆 bästa vecka${best?` (v. ${popWeekNo(best)})`:''}</small></div></div>
     <div class="pst-bars">${last.map(([key,v])=>`<div class="pst-b ${key===k?'cur':''} ${key===best&&v?'rec':''}"><i style="height:${Math.max(3,Math.round(v/mx*100))}%"></i><span>${v||''}</span><small>v.${popWeekNo(key)}</small></div>`).join('')}</div>
     <div class="setnote">Totalt sedan start: <b>${all}</b> · 🐆 500 · ❤️ 100 · ⭐ 10 · 🐬 5 · 🫧 1</div>
+    ${typeof SCENES!=='undefined'?`<button class="pst-shop" data-act="bgshop"><span>✨ Bubbelvärldar</span><small>${SCENES.kassa()} 🫧 i kassan${SCENES.affordable()?' · något att låsa upp!':''}</small></button>`:''}
     <button id="popAuto" class="pst-auto ${auto?'on':''}" aria-pressed="${auto}"><span>🗓️ Nollställ automatiskt varje måndag</span><b>${auto?'På':'Av'}</b></button>
     <div class="btns" style="flex-direction:column"><button id="popReset">🔄 Nollställ nu</button><button class="pri" data-act="close">Klar</button></div>
     <small style="opacity:.75">Veckostatistiken och rekordet sparas även när du nollställer.</small>`,'popstats');
@@ -1501,6 +1514,8 @@ function showPopStats(){ popWeekCheck(); const W=popWeeks(), k=popWk(), ks=Objec
   document.getElementById('popReset').onclick=e=>{ const b=e.target; if(!b.dataset.sure){ b.dataset.sure='1'; b.textContent='Säker? Tryck igen för att nollställa'; b.classList.add('danger'); return; }
     popCount=0; lsSet('ry_pops','0'); sfx.unbubble(); toast('Bubbelpoängen nollställd 🫧'); showPopStats(); const c=document.getElementById('popc'); if(c) c.textContent='🫧 0'; }; }
 document.addEventListener('click',e=>{ if(e.target.closest('#popc')) showPopStats(); });
+document.addEventListener('input',e=>{ const r=e.target.closest&&e.target.closest('[data-musvol]'); if(!r) return; lsSet('ry_music_vol',r.value);
+  if(MUS){ if(MUS.amb) MUS.amb.vol(+r.value); else if(MUS.out&&AC) MUS.out.gain.setTargetAtTime(.85*+r.value,AC.currentTime,.2); } });
 // stänkregn av små hjärtan
 function heartRain(cx,cy){
   const party=document.getElementById('party'); if(!party) return;
@@ -2323,9 +2338,10 @@ function goLobby(){
 
 /* ================= Modaler ================= */
 const M = () => document.getElementById('modal');
-function closeModal(){ M().classList.remove('show'); M().innerHTML=''; }
+function closeModal(){ M().classList.remove('show'); M().innerHTML=''; document.body.classList.remove('mdl'); }
 // kind: samma ruta som redan är öppen byggs om på plats – utan att hoppa till toppen eller fälla upp tangentbordet
 function openModal(html, kind){
+  document.body.classList.add('mdl');
   const old=M().querySelector('.sheet');
   if(kind && old && M().classList.contains('show') && old.dataset.kind===kind){ const st=old.scrollTop; old.innerHTML=html; old.scrollTop=st; return; }
   M().innerHTML=`<div class="sheet" ${kind?`data-kind="${kind}"`:''}>${html}</div>`; M().classList.add('show');
@@ -2388,7 +2404,7 @@ function showSettings(){
   const permTxt = perm==='granted' ? '🔔 Påslagna' : perm==='denied' ? 'Nekade i webbläsaren' : perm==='unsupported' ? 'Stöds inte här' : 'Inte påslagna än';
   const onoff=(act,on)=>`<div class="seg"><button data-act="${act}" data-v="1" class="${on?'sel':''}">På</button><button data-act="${act}" data-v="0" class="${on?'':'sel'}">Av</button></div>`;
   openModal(`<h3>⚙️ Inställningar</h3>
-    <div class="setrow"><div class="lbl">🎵 Bakgrundsmusik</div>${onoff('setmusic',musicOn)}</div>
+    <div class="setrow"><div class="lbl">🎵 Temaljud</div>${onoff('setmusic',musicOn)}<label class="musvol">🔈 <input type="range" min="0.1" max="1" step="0.05" value="${musVol()}" data-musvol></label><div class="setnote">Varje värld har sitt eget ljud och sin egen musik.</div></div>
     <div class="setrow"><div class="lbl">🔊 Ljudeffekter</div>${onoff('setsfx',!muted)}</div>
     <div class="setrow"><div class="lbl">🎧 Ljudeffekter även när Spotify spelar</div>${onoff('spsfx',spSfx)}</div>
     <div class="setrow"><div class="lbl">🎲 Ljud när tärningarna kastas (tryck för att lyssna)</div>
@@ -2603,8 +2619,8 @@ function lobbyHTML(){
 }
 function updateFrBadge(){ const n=(typeof FR!=='undefined')?FR.unread():0; document.querySelectorAll('[data-frbadge]').forEach(el=>{ el.textContent=n||''; el.classList.toggle('on',n>0); }); }
 function topbarLobby(){
-  return `<div class="topbar"><button class="popc" id="popc" title="Bubbelpoäng – tryck för statistik">🫧 ${popCount}</button><div class="tb-title" style="font-size:12px">Poppa bubblorna! 🫧</div>
-    ${netDotHTML()}<button class="iconbtn sgbtn" data-act="sgopen" aria-label="Pågående spel">🎮<i class="cbadge ${sgCount()?'on':''}" data-sgbadge>${sgCount()||''}</i></button><button class="iconbtn" data-act="settings" aria-label="Inställningar">⚙️</button></div>`;
+  return `<div class="topbar"><button class="popc ${typeof SCENES!=='undefined'&&SCENES.affordable()?'canbuy':''}" id="popc" title="Bubbelpoäng – tryck för statistik och bubbelvärldar">🫧 ${popCount}</button><div class="tb-title" style="font-size:12px">Poppa bubblorna! 🫧</div>
+    ${netDotHTML()}<button class="iconbtn musbtn" data-act="musq" aria-label="Temaljud">${musicOn?'🔊':'🔇'}</button><button class="iconbtn sgbtn" data-act="sgopen" aria-label="Pågående spel">🎮<i class="cbadge ${sgCount()?'on':''}" data-sgbadge>${sgCount()||''}</i></button><button class="iconbtn" data-act="settings" aria-label="Inställningar">⚙️</button></div>`;
 }
 function playersHTML(){
   const cards = G.names.map((nm,i)=>{
@@ -2719,6 +2735,7 @@ document.addEventListener('click', e=>{
   const a=b.dataset.act;
   unlockAudio();
   if(typeof STYLE!=='undefined' && /^sty/.test(a) && STYLE.act(a,b)) return;
+  if(typeof SCENES!=='undefined' && /^bg/.test(a) && SCENES.act(a,b)) return;
   if(typeof WELCOME!=='undefined' && /^ob/.test(a) && WELCOME.act(a,b)) return;
   if(a==='crashretry'){ render(); return; }
   if(a==='crashhome'){ try{ if(mode==='online') stopNet(); }catch(e){} mode=null; G=null; gameId=null; view='lobby'; try{ lsSet('ry_where',''); }catch(e){} render(); return; }
@@ -2774,6 +2791,7 @@ document.addEventListener('click', e=>{
     case 'invite': invite(); break;
     case 'emo': sendEmoji(b.dataset.e); break;
     case 'poke': sendPoke(); break;
+    case 'musq': unlockAudio(); musicOn=!musicOn; lsSet('ry_music',musicOn?'1':'0'); musicOn?startMusic():stopMusic(); b.textContent=musicOn?'🔊':'🔇'; toast(musicOn?'Temaljud på 🔊':'Temaljud av 🔇'); break;
     case 'setmusic': musicOn=b.dataset.v==='1'; lsSet('ry_music',musicOn?'1':'0'); musicOn?startMusic():stopMusic(); showSettings(); break;
     case 'setsfx': muted=b.dataset.v==='0'; lsSet('ry_mute',muted?'1':'0'); if(!muted) sfx.bubble(); showSettings(); break;
     case 'setdice': diceSound=b.dataset.k; lsSet('ry_dsnd',diceSound); { const m=muted; muted=false; sfx.roll(); muted=m; } showSettings(); break;
