@@ -21,7 +21,7 @@
   const vName=v=>({S:'Hoppa över',R:'Byt håll',D:'Ta två',W:'Välj färg',W4:'Ta fyra'})[v]??String(v);
   const cName=id=>{ const k=cd(id); return k.c===4?vName(k.v):`${COL[k.c].n} ${vName(k.v)}`; };
   const BOTS=['Blixt 🤖','Stjärna 🤖','Komet 🤖','Nova 🤖','Luna 🤖'];
-  const DEF={stack:false, till:false, jump:false, sz:false, multi:false};
+  const DEF={stack:false, till:false, tre:false, jump:false, sz:false, multi:false};
   function readOpts(){ try{ return Object.assign({},DEF,JSON.parse(lsGet('sk_opts'))||{}); }catch(e){ return Object.assign({},DEF); } }
   const saveOpts=o=>lsSet('sk_opts',JSON.stringify(o));
 
@@ -40,7 +40,7 @@
     return k.c===g.col || (t.c!==4 && k.v===t.v);
   }
   // extraregeln Lägg flera lika: samma valör (ej Välj färg/Ta fyra), valfri färg
-  const twin=(a,b)=>{ const x=cd(a), y=cd(b); return a!==b && x.c!==4 && y.c!==4 && x.v===y.v; };
+  const twin=(a,b)=>{ const x=cd(a), y=cd(b); return a!==b && x.v===y.v; };
   const playable=(g,s)=>g.hands[s].filter(id=>legal(g,s,id));
   const same=(a,b)=>{ const x=cd(a), y=cd(b); return x.c!==4 && x.c===y.c && x.v===y.v; };
   function log(g,m){ g.log.unshift(m); if(g.log.length>12) g.log.length=12; }
@@ -83,7 +83,7 @@
       let id=a.id; if(!isInt(id,0,N-1)||!g.hands[seat].includes(id)) return false;
       const jumping=!!a.jump && seat!==g.cur;
       if(jumping){ if(!g.opts.jump||g.pend>0||g.drew>=0||!same(id,top(g))) return false; }
-      else { if(seat!==g.cur) return false; if(g.drew>=0&&id!==g.drew) return false; if(!legal(g,seat,id)) return false; }
+      else { if(seat!==g.cur) return false; if(g.drew>=0&&id!==g.drew) return false; if(!legal(g,seat,id)&&!(g.opts.multi&&g.drew<0&&Array.isArray(a.more)&&a.more.some(x=>isInt(x,0,N-1)&&g.hands[seat].includes(x)&&legal(g,seat,x)))) return false; }
       let more=[];
       if(a.more!=null){ if(jumping||!g.opts.multi||g.drew>=0||!Array.isArray(a.more)||a.more.length>7) return false; more=a.more;
         if(!more.every(x=>isInt(x,0,N-1)&&g.hands[seat].includes(x)&&twin(id,x))||new Set(more).size!==more.length) return false; }
@@ -107,7 +107,7 @@
       if(g.uno&&g.uno.s!==seat) g.uno=null;
       if(g.pend>0){ const got=draw(g,seat,g.pend); g.last={t:now(),seat,type:'take',n:got.length}; log(g,`😬 ${nm(g,seat)} drog ${got.length} kort`); g.pend=0; g.pendT=null; unoCheck(g,seat); g.cur=nextSeat(g,seat,1); return true; }
       let got=[], ok=-1;
-      do{ const one=draw(g,seat,1); if(!one.length) break; got.push(one[0]); if(legal(g,seat,one[0])){ ok=one[0]; break; } }while(g.opts.till);
+      do{ const one=draw(g,seat,1); if(!one.length) break; got.push(one[0]); if(legal(g,seat,one[0])){ ok=one[0]; break; } }while(g.opts.till||(g.opts.tre&&got.length<3));
       g.last={t:now(),seat,type:'draw',n:got.length}; unoCheck(g,seat);
       if(ok>=0){ g.drew=ok; return true; }
       log(g,`🂠 ${nm(g,seat)} drog ${got.length>1?got.length+' kort':'ett kort'}`); g.cur=nextSeat(g,seat,1); return true;
@@ -138,7 +138,7 @@
       pick=L.slice().sort((a,b)=>score(b)-score(a))[0];
     }
     let more;
-    if(g.opts.multi&&(lv!=='easy'||Math.random()<.5)){ const cnt=[0,0,0,0]; H.forEach(x=>{ const c=cd(x).c; if(c<4) cnt[c]++; });
+    if(g.opts.multi&&(lv!=='easy'||Math.random()<.5)){ const cnt=[0,0,0,0,0]; H.forEach(x=>{ const c=cd(x).c; if(c<4) cnt[c]++; });
       const tw=H.filter(x=>twin(pick,x)).sort((a,b)=>cnt[cd(a).c]-cnt[cd(b).c]); if(tw.length) more=tw; }
     const left=H.length-1-(more?more.length:0);
     return more?{type:'play', id:pick, more, call:left===1&&callOdds(lv,true)}:{type:'play', id:pick, call:callOdds(lv,H.length===2)};
@@ -157,7 +157,7 @@
   KIND[KEY]={
     init(){ return {hands:[],deck:[],pile:[],col:0,dir:1,pend:0,pendT:null,ph:'play',drew:-1,wild:null,uno:null,opts:Object.assign({},DEF),last:null,log:[],points:0}; },
     start(g){
-      const o=readOpts(); g.opts={stack:!!o.stack,till:!!o.till,jump:!!o.jump,sz:!!o.sz,multi:!!o.multi};
+      const o=readOpts(); g.opts={stack:!!o.stack,till:!!o.till,jump:!!o.jump,sz:!!o.sz,multi:!!o.multi,tre:!!o.tre&&!o.till};
       const d=KIT.shuffle([...Array(N).keys()]), n=g.names.length; g.hands=[]; for(let s=0;s<n;s++) g.hands.push(d.splice(0,7));
       let t; do{ t=d.pop(); if(typeof cd(t).v!=='number'){ d.unshift(t); t=null; } }while(t==null);   // startkortet är alltid ett sifferkort
       g.pile=[t]; g.deck=d; g.col=cd(t).c; g.dir=1; g.pend=0; g.pendT=null; g.ph='play'; g.drew=-1; g.wild=null; g.uno=null; g.out=[]; g.points=0;
@@ -282,7 +282,7 @@
     const jumpOk=my&&g.opts.jump&&g.cur!==me&&g.ph==='play'&&!g.pend&&g.drew<0;
     if(sel&&!(myTurn&&g.ph==='play'&&g.opts.multi&&g.drew<0&&sel.every(x=>H.includes(x)))) sel=null;
     const hand=sorted.map(({id},k)=>{ const si=sel?sel.indexOf(id):-1;
-      const can=sel ? (si>=0||twin(sel[0],id)) : my&&g.ph==='play'&&((g.cur===me&&(g.drew<0||g.drew===id)&&legal(g,me,id))||(jumpOk&&same(id,t)));
+      const can=sel ? (si>=0||twin(sel[0],id)) : my&&g.ph==='play'&&((g.cur===me&&(g.drew<0||g.drew===id)&&(legal(g,me,id)||(g.opts.multi&&g.drew<0&&H.some(x=>twin(id,x)&&legal(g,me,x)))))||(jumpOk&&same(id,t)));
       const newT=g.last&&g.last.seat===me&&(g.last.type==='draw'||g.last.type==='take'||g.last.type==='catch')&&age<900;
       return cardHTML(id,{cls:`skh ${can?'can':''} ${si>=0?'sel':''} ${!can&&myTurn&&g.ph==='play'?'dim':''}`,attr:`data-sk="play" data-id="${id}" ${si>=0?`data-n="${si+1}"`:''} ${can&&g.cur!==me?'data-jump="1"':''}`,style:`--k:${k}`}); }).join('');
     const two=(sel?H.length-sel.length===1:H.length===2)&&myTurn&&g.ph==='play';
@@ -292,7 +292,7 @@
     const bb = burst&&now()-burstT<1600 ? `<div class="skburst" style="animation-delay:-${now()-burstT}ms">${esc(burst)}</div>` : '';
     return `<div class="skwrap"><div class="skopps n${order.length}">${opp}</div>${table}${pick}<div class="skhand" style="--n:${sorted.length}">${hand}</div>${bar}${bb}
       ${g.over?gOverHTML(`${esc(nm(g,g.winner))} blev av med alla kort 🎴${g.points?` · ${g.points} poäng i de andras händer`:''}`):''}
-      <div class="ghint">${g.opts.stack||g.opts.till||g.opts.jump||g.opts.sz||g.opts.multi?'Extraregler: '+[g.opts.stack&&'stapla +2/+4',g.opts.till&&'dra tills det passar',g.opts.jump&&'hoppa in',g.opts.multi&&'lägg flera lika',g.opts.sz&&'sjuan och nollan'].filter(Boolean).join(', ')+'. ':''}Lägg samma färg eller symbol. Ropa Sista! när du lägger näst sista kortet.</div>${KIT.resignHTML()}</div>`;
+      <div class="ghint">${g.opts.stack||g.opts.till||g.opts.tre||g.opts.jump||g.opts.sz||g.opts.multi?'Extraregler: '+[g.opts.stack&&'stapla +2/+4',g.opts.till&&'dra tills det passar',g.opts.tre&&'dra upp till tre kort',g.opts.jump&&'hoppa in',g.opts.multi&&'lägg flera lika',g.opts.sz&&'sjuan och nollan'].filter(Boolean).join(', ')+'. ':''}Lägg samma färg eller symbol. Ropa Sista! när du lägger näst sista kortet.</div>${KIT.resignHTML()}</div>`;
   }
   function skMounted(){
     const g=G; if(!g) return;
@@ -311,7 +311,7 @@
       if(!b.dataset.jump&&G.opts.multi&&G.drew<0&&G.hands[me].some(x=>twin(id,x))){ sel=[id]; sfx.bubble(); render(); return; }
       doAct({type:'play', id, jump:!!b.dataset.jump, call:callArm, seat:me}); callArm=false; return; }
     if(a==='selno'){ sel=null; render(); return; }
-    if(a==='selgo'){ const s2=sel; sel=null; if(!s2) return; const li=s2.findIndex(x=>legal(G,me,x)); if(li<0){ render(); return; } if(li>0) s2.unshift(s2.splice(li,1)[0]); doAct(s2.length>1?{type:'play', id:s2[0], more:s2.slice(1), call:callArm, seat:me}:{type:'play', id:s2[0], call:callArm, seat:me}); callArm=false; return; }
+    if(a==='selgo'){ const s2=sel; sel=null; if(!s2) return; if(!s2.some(x=>legal(G,me,x))){ render(); return; } doAct(s2.length>1?{type:'play', id:s2[0], more:s2.slice(1), call:callArm, seat:me}:{type:'play', id:s2[0], call:callArm, seat:me}); callArm=false; return; }
     if(a==='call'){ if(G.uno&&G.uno.s===me&&!G.uno.called) doAct({type:'call',seat:me}); else { callArm=!callArm; sfx.bubble(); render(); } return; }
     if(a==='color'){ doAct({type:'color', c:+b.dataset.c, seat:me}); return; }
     if(a==='swap'){ doAct({type:'swap', to:+b.dataset.to, seat:me}); return; }
@@ -321,14 +321,15 @@
   /* ---------- meny ---------- */
   const OPTS=[['stack','Stapla +2 och +4','Den som får Ta två eller Ta fyra kan lägga en egen och skicka vidare, så att summan växer.'],
     ['till','Dra tills det passar','Man drar kort tills man får ett som går att lägga.'],
+    ['tre','Dra upp till tre kort','Kan du inte lägga drar du ett kort i taget, högst tre, tills du får ett som passar.'],
     ['jump','Hoppa in','Har man exakt samma kort som det som ligger överst får man lägga det direkt, även när det inte är ens tur.'],
-    ['multi','Lägg flera lika','Har du flera kort med samma siffra eller symbol får du lägga alla på en gång, i valfri färg. Det översta bestämmer färgen.'],
+    ['multi','Lägg flera lika','Har du flera kort med samma siffra eller symbol (även Byt håll, Hoppa över, Ta två, Välj färg, Ta fyra) får du lägga alla på en gång, i valfri färg. Det översta bestämmer färgen.'],
     ['sz','Sjuan och nollan','En sjua byter hand med valfri spelare. En nolla skickar alla händer ett steg runt.']];
   GINFO[KEY].menu=()=>KIT.menu(KEY,{rules:'Bli först av med alla kort! Lägg samma färg eller samma siffra/symbol. Hoppa över, Byt håll och Ta två riktar sig mot nästa spelare. Välj färg går på allt, Ta fyra bara när du saknar färgen. Tryck 📣 Sista! när du lägger ditt näst sista kort – glömmer du och någon påpekar det drar du två.',
     bots:[1,5],
     extra:()=>{ const o=readOpts(), bk=backNow(); return `<label>Kortens baksida</label><div class="skbks">${BACKS.map(([k,t])=>`<button type="button" class="skbk ${k===bk?'on':''}" data-skback="${k}"><div class="skc back bk-${k}">${EMB[k]}</div><span>${t}</span></button>`).join('')}</div><label>Extraregler <small>(vanliga grundregler gäller annars)</small></label>${OPTS.map(([k,t,d])=>`<label class="skopt"><input type="checkbox" data-skopt="${k}" ${o[k]?'checked':''}><span><b>${t}</b><small>${d}</small></span></label>`).join('')}`; }});
   document.addEventListener('click',e=>{ const b=e.target.closest('[data-skback]'); if(!b) return; lsSet('sk_back',b.dataset.skback); document.querySelectorAll('[data-skback]').forEach(x=>x.classList.toggle('on',x===b)); sfx.bubble(); });
-  document.addEventListener('change',e=>{ const c=e.target.closest('input[data-skopt]'); if(!c) return; const o=readOpts(); o[c.dataset.skopt]=c.checked; saveOpts(o); sfx.bubble(); });
+  document.addEventListener('change',e=>{ const c=e.target.closest('input[data-skopt]'); if(!c) return; const o=readOpts(), k=c.dataset.skopt; o[k]=c.checked; const ex={till:'tre',tre:'till'}[k]; if(c.checked&&ex){ o[ex]=false; const e2=document.querySelector(`input[data-skopt="${ex}"]`); if(e2) e2.checked=false; } saveOpts(o); sfx.bubble(); });
 
   /* ---------- stil ---------- */
   /* mönster för baksidorna, genererade som SVG-plattor */
