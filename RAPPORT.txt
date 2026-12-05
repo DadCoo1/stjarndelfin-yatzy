@@ -1,0 +1,32 @@
+WebKit 27.2
+
+== portratt: {"version":"2026.12.04.3","varld":"jul","webgl":true,"webglAktiv":"jul","bredd":810,"hojd":1080}
+spel ships: {"kind":"ships","synligt":true}
+spel mm: {"kind":"mm","synligt":true}
+spel hang: {"kind":"hang","synligt":true}
+spel kina: {"kind":"kina","synligt":true}
+spel rack: {"kind":"rack","synligt":true}
+spel ordfajt: {"kind":"ordfajt","synligt":true}
+spel pong: {"kind":"pong","synligt":true}
+spel c4: {"kind":"c4","synligt":true}
+spel gomoku: {"kind":"gomoku","synligt":true}
+spel othello: {"kind":"othello","synligt":true}
+spel fia: {"kind":"fia","synligt":true}
+spel memory: {"kind":"memory","synligt":true}
+spel vandtia: {"kind":"vandtia","synligt":true}
+spel fisk: {"kind":"fisk","synligt":true}
+spel hjarter: {"kind":"hjarter","synligt":true}
+spel wordle: {"kind":"wordle","synligt":true}
+spel sudoku: {"kind":"sudoku","synligt":true}
+spel mahjong: {"kind":"mahjong","synligt":true}
+spel slalom: {"kind":"slalom","synligt":true}
+spel skidskytte: {"kind":"skidskytte","synligt":true}
+rackarberg efter turer: {"runda":2,"agt":4,"pengar":[11650,14350,13800]}
+3D-vyn: rack3d
+efter stängning, bakgrund: jul
+fel/varningar: 
+  konsol: Viewport argument key "interactive-widget" not recognized and ignored.
+
+== liggande: {"version":"2026.12.04.3","varld":"jul","webgl":true,"webglAktiv":"jul","bredd":1080,"hojd":810}
+fel/varningar: 
+  konsol: Viewport argument key "interactive-widget" not recognized and ignored.
