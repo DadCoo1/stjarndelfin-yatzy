@@ -21,7 +21,7 @@
   const vName=v=>({S:'Hoppa över',R:'Byt håll',D:'Ta två',W:'Välj färg',W4:'Ta fyra'})[v]??String(v);
   const cName=id=>{ const k=cd(id); return k.c===4?vName(k.v):`${COL[k.c].n} ${vName(k.v)}`; };
   const BOTS=['Blixt 🤖','Stjärna 🤖','Komet 🤖','Nova 🤖','Luna 🤖'];
-  const DEF={stack:false, till:false, jump:false, sz:false};
+  const DEF={stack:false, till:false, jump:false, sz:false, multi:false};
   function readOpts(){ try{ return Object.assign({},DEF,JSON.parse(lsGet('sk_opts'))||{}); }catch(e){ return Object.assign({},DEF); } }
   const saveOpts=o=>lsSet('sk_opts',JSON.stringify(o));
 
@@ -39,6 +39,8 @@
     if(k.v==='W4') return !g.hands[s].some(x=>x!==id && cd(x).c===g.col);       // grundregeln: bara när man saknar färgen
     return k.c===g.col || (t.c!==4 && k.v===t.v);
   }
+  // extraregeln Lägg flera lika: samma valör (ej Välj färg/Ta fyra), valfri färg
+  const twin=(a,b)=>{ const x=cd(a), y=cd(b); return a!==b && x.c!==4 && y.c!==4 && x.v===y.v; };
   const playable=(g,s)=>g.hands[s].filter(id=>legal(g,s,id));
   const same=(a,b)=>{ const x=cd(a), y=cd(b); return x.c!==4 && x.c===y.c && x.v===y.v; };
   function log(g,m){ g.log.unshift(m); if(g.log.length>12) g.log.length=12; }
@@ -46,12 +48,12 @@
 
   // effekten av kortet som just lagts (efter ev. färgval eller byte)
   function finish(g,id,seat){
-    const k=cd(id), n=g.names.length, live=g.names.filter((_,i)=>alive(g,i)).length;
+    const k=cd(id), n=g.names.length, live=g.names.filter((_,i)=>alive(g,i)).length, c=Math.max(1,Math.min(8,(g.last&&g.last.cnt)||1));
     g.ph='play'; g.drew=-1; g.wild=null;
     if(!g.hands[seat].length){ endGame(g,seat); return; }
-    if(k.v==='S'){ const sk=nextSeat(g,seat,1); g.last.skip=sk; g.cur=nextSeat(g,seat,2); return; }
-    if(k.v==='R'){ g.dir*=-1; g.last.rev=1; if(live===2){ g.cur=seat; g.last.skip=nextSeat(g,seat,1); } else g.cur=nextSeat(g,seat,1); return; }
-    if(k.v==='D'||k.v==='W4'){ const add=k.v==='D'?2:4;
+    if(k.v==='S'){ const sk=nextSeat(g,seat,1); g.last.skip=sk; g.cur=nextSeat(g,seat,c+1); return; }
+    if(k.v==='R'){ if(c%2===0){ g.cur=nextSeat(g,seat,1); return; } g.dir*=-1; g.last.rev=1; if(live===2){ g.cur=seat; g.last.skip=nextSeat(g,seat,1); } else g.cur=nextSeat(g,seat,1); return; }
+    if(k.v==='D'||k.v==='W4'){ const add=(k.v==='D'?2:4)*c;
       if(g.opts.stack){ g.pend+=add; g.pendT=k.v; g.cur=nextSeat(g,seat,1); return; }
       const v=nextSeat(g,seat,1), got=draw(g,v,add); g.last.hit={s:v,n:got.length}; g.cur=nextSeat(g,seat,2); return; }
     g.cur=nextSeat(g,seat,1);
@@ -78,17 +80,22 @@
       unoCheck(g,seat); unoCheck(g,a.to); if(g.uno&&g.uno.s===seat) g.uno.called=true; finish(g,top(g),seat); return true; }
     if(g.ph!=='play') return false;
     if(a.type==='play'){
-      const id=a.id; if(!isInt(id,0,N-1)||!g.hands[seat].includes(id)) return false;
+      let id=a.id; if(!isInt(id,0,N-1)||!g.hands[seat].includes(id)) return false;
       const jumping=!!a.jump && seat!==g.cur;
       if(jumping){ if(!g.opts.jump||g.pend>0||g.drew>=0||!same(id,top(g))) return false; }
       else { if(seat!==g.cur) return false; if(g.drew>=0&&id!==g.drew) return false; if(!legal(g,seat,id)) return false; }
+      let more=[];
+      if(a.more!=null){ if(jumping||!g.opts.multi||g.drew>=0||!Array.isArray(a.more)||a.more.length>7) return false; more=a.more;
+        if(!more.every(x=>isInt(x,0,N-1)&&g.hands[seat].includes(x)&&twin(id,x))||new Set(more).size!==more.length) return false; }
       if(g.uno&&g.uno.s!==seat) g.uno=null;                                   // nästa drag stänger fönstret för att påpeka
-      g.hands[seat].splice(g.hands[seat].indexOf(id),1); g.pile.push(id); const k=cd(id);
+      const all=[id,...more];
+      for(const x of all){ g.hands[seat].splice(g.hands[seat].indexOf(x),1); g.pile.push(x); }
+      const first=id; id=all[all.length-1]; const k=cd(id);
       if(k.c!==4) g.col=k.c;
-      g.last={t:now(),seat,type:'play',id,jump:jumping||undefined}; g.cur=seat;
-      log(g,`${jumping?'⚡ ':''}${nm(g,seat)} lade ${cName(id)}${jumping?' (hoppade in)':''}`);
+      g.last={t:now(),seat,type:'play',id,jump:jumping||undefined,cnt:all.length>1?all.length:undefined}; g.cur=seat;
+      log(g,`${jumping?'⚡ ':''}${nm(g,seat)} lade ${all.length>1?all.map(cName).join(' + '):cName(first)}${jumping?' (hoppade in)':''}`);
       unoCheck(g,seat); if(g.uno&&g.uno.s===seat&&a.call) g.uno.called=true;
-      if(!g.hands[seat].length){ if(k.v==='D'||k.v==='W4'){ const v=nextSeat(g,seat,1), add=(k.v==='D'?2:4)+(g.pend||0); const got=draw(g,v,add); g.last.hit={s:v,n:got.length}; g.pend=0; } endGame(g,seat); return true; }
+      if(!g.hands[seat].length){ if(k.v==='D'||k.v==='W4'){ const v=nextSeat(g,seat,1), add=(k.v==='D'?2:4)*all.length+(g.pend||0); const got=draw(g,v,add); g.last.hit={s:v,n:got.length}; g.pend=0; } endGame(g,seat); return true; }
       if(k.c===4){ g.ph='color'; g.wild=id; return true; }
       if(g.opts.sz&&k.v===7&&g.names.some((_,i)=>i!==seat&&alive(g,i))){ g.ph='swap'; return true; }
       if(g.opts.sz&&k.v===0){ rotate(g); g.last.rot=1; log(g,`🔁 Alla händer skickades vidare`); g.names.forEach((_,i)=>unoCheck(g,i)); if(g.uno) g.uno.called=true; }
@@ -130,7 +137,11 @@
         return v; };
       pick=L.slice().sort((a,b)=>score(b)-score(a))[0];
     }
-    return {type:'play', id:pick, call:callOdds(lv,H.length===2)};
+    let more;
+    if(g.opts.multi&&(lv!=='easy'||Math.random()<.5)){ const cnt=[0,0,0,0]; H.forEach(x=>{ const c=cd(x).c; if(c<4) cnt[c]++; });
+      const tw=H.filter(x=>twin(pick,x)).sort((a,b)=>cnt[cd(a).c]-cnt[cd(b).c]); if(tw.length) more=tw; }
+    const left=H.length-1-(more?more.length:0);
+    return more?{type:'play', id:pick, more, call:left===1&&callOdds(lv,true)}:{type:'play', id:pick, call:callOdds(lv,H.length===2)};
   }
   const callOdds=(lv,two)=>two&&Math.random()<({easy:.6,medium:.85,hard:1})[lv];
   // datorspelare som kan påpeka att någon glömt ropa
@@ -146,7 +157,7 @@
   KIND[KEY]={
     init(){ return {hands:[],deck:[],pile:[],col:0,dir:1,pend:0,pendT:null,ph:'play',drew:-1,wild:null,uno:null,opts:Object.assign({},DEF),last:null,log:[],points:0}; },
     start(g){
-      const o=readOpts(); g.opts={stack:!!o.stack,till:!!o.till,jump:!!o.jump,sz:!!o.sz};
+      const o=readOpts(); g.opts={stack:!!o.stack,till:!!o.till,jump:!!o.jump,sz:!!o.sz,multi:!!o.multi};
       const d=KIT.shuffle([...Array(N).keys()]), n=g.names.length; g.hands=[]; for(let s=0;s<n;s++) g.hands.push(d.splice(0,7));
       let t; do{ t=d.pop(); if(typeof cd(t).v!=='number'){ d.unshift(t); t=null; } }while(t==null);   // startkortet är alltid ett sifferkort
       g.pile=[t]; g.deck=d; g.col=cd(t).c; g.dir=1; g.pend=0; g.pendT=null; g.ph='play'; g.drew=-1; g.wild=null; g.uno=null; g.out=[]; g.points=0;
@@ -233,7 +244,7 @@
       <i class="tl">${corner(k.v)}</i><div class="mid${k.v===6||k.v===9?' u':''}">${face(k.v)}</div>${cap?`<u class="cap">${cap}</u>`:''}<i class="br">${corner(k.v)}</i></div>`;
   }
   const viewSeat=()=>{ const m=meSeat(); return m>=0?m:(G?G.cur:0); };
-  let callArm=false, lastPlayT=0;
+  let callArm=false, lastPlayT=0, sel=null;
   function skHTML(){
     const g=G, me=viewSeat(), n=g.names.length, my=canActG(me)&&!g.over, myTurn=my&&g.cur===me;
     const order=[]; for(let k=1;k<n;k++) order.push((me+k)%n);
@@ -269,16 +280,19 @@
     const H=(g.hands[me]||[]).slice();
     const sorted=H.map((id,i)=>({id,i})).sort((a,b)=>{ const A=cd(a.id), B=cd(b.id); return (A.c-B.c)||(String(A.v).localeCompare(String(B.v),'sv',{numeric:true})); });
     const jumpOk=my&&g.opts.jump&&g.cur!==me&&g.ph==='play'&&!g.pend&&g.drew<0;
-    const hand=sorted.map(({id},k)=>{ const can=my&&g.ph==='play'&&((g.cur===me&&(g.drew<0||g.drew===id)&&legal(g,me,id))||(jumpOk&&same(id,t)));
+    if(sel&&!(myTurn&&g.ph==='play'&&g.opts.multi&&g.drew<0&&sel.every(x=>H.includes(x)))) sel=null;
+    const hand=sorted.map(({id},k)=>{ const si=sel?sel.indexOf(id):-1;
+      const can=sel ? (si>=0||twin(sel[0],id)) : my&&g.ph==='play'&&((g.cur===me&&(g.drew<0||g.drew===id)&&legal(g,me,id))||(jumpOk&&same(id,t)));
       const newT=g.last&&g.last.seat===me&&(g.last.type==='draw'||g.last.type==='take'||g.last.type==='catch')&&age<900;
-      return cardHTML(id,{cls:`skh ${can?'can':''} ${!can&&myTurn&&g.ph==='play'?'dim':''}`,attr:`data-sk="play" data-id="${id}" ${can&&g.cur!==me?'data-jump="1"':''}`,style:`--k:${k}`}); }).join('');
-    const two=H.length===2&&myTurn&&g.ph==='play';
+      return cardHTML(id,{cls:`skh ${can?'can':''} ${si>=0?'sel':''} ${!can&&myTurn&&g.ph==='play'?'dim':''}`,attr:`data-sk="play" data-id="${id}" ${si>=0?`data-n="${si+1}"`:''} ${can&&g.cur!==me?'data-jump="1"':''}`,style:`--k:${k}`}); }).join('');
+    const two=(sel?H.length-sel.length===1:H.length===2)&&myTurn&&g.ph==='play';
     const showCall=my&&((two&&playable(g,me).length)||(g.uno&&g.uno.s===me&&!g.uno.called));
-    const bar=`<div class="skbar">${g.drew>=0&&g.cur===me&&my?'<button data-sk="pass">Stå över</button>':''}${g.pend>0&&g.cur===me&&my&&g.ph==='play'?`<button class="pri" data-sk="draw">Ta ${g.pend} kort</button>`:''}${showCall?`<button class="skcall ${callArm||(g.uno&&g.uno.s===me&&g.uno.called)?'on':''}" data-sk="call">📣 Sista!</button>`:''}</div>`;
+    const selBar=sel?`<button data-sk="selno">Avbryt</button><button class="pri" data-sk="selgo">Lägg ${sel.length} kort</button>`:'';
+    const bar=`${sel?`<div class="sksel">Tryck på fler kort med samma ${typeof cd(sel[0]).v==='number'?'siffra':'symbol'}. Det sista du väljer hamnar överst och bestämmer färgen.</div>`:''}<div class="skbar">${selBar}${g.drew>=0&&g.cur===me&&my?'<button data-sk="pass">Stå över</button>':''}${g.pend>0&&g.cur===me&&my&&g.ph==='play'?`<button class="pri" data-sk="draw">Ta ${g.pend} kort</button>`:''}${showCall?`<button class="skcall ${callArm||(g.uno&&g.uno.s===me&&g.uno.called)?'on':''}" data-sk="call">📣 Sista!</button>`:''}</div>`;
     const bb = burst&&now()-burstT<1600 ? `<div class="skburst" style="animation-delay:-${now()-burstT}ms">${esc(burst)}</div>` : '';
     return `<div class="skwrap"><div class="skopps n${order.length}">${opp}</div>${table}${pick}<div class="skhand" style="--n:${sorted.length}">${hand}</div>${bar}${bb}
       ${g.over?gOverHTML(`${esc(nm(g,g.winner))} blev av med alla kort 🎴${g.points?` · ${g.points} poäng i de andras händer`:''}`):''}
-      <div class="ghint">${g.opts.stack||g.opts.till||g.opts.jump||g.opts.sz?'Extraregler: '+[g.opts.stack&&'stapla +2/+4',g.opts.till&&'dra tills det passar',g.opts.jump&&'hoppa in',g.opts.sz&&'sjuan och nollan'].filter(Boolean).join(', ')+'. ':''}Lägg samma färg eller symbol. Ropa Sista! när du lägger näst sista kortet.</div>${KIT.resignHTML()}</div>`;
+      <div class="ghint">${g.opts.stack||g.opts.till||g.opts.jump||g.opts.sz||g.opts.multi?'Extraregler: '+[g.opts.stack&&'stapla +2/+4',g.opts.till&&'dra tills det passar',g.opts.jump&&'hoppa in',g.opts.multi&&'lägg flera lika',g.opts.sz&&'sjuan och nollan'].filter(Boolean).join(', ')+'. ':''}Lägg samma färg eller symbol. Ropa Sista! när du lägger näst sista kortet.</div>${KIT.resignHTML()}</div>`;
   }
   function skMounted(){
     const g=G; if(!g) return;
@@ -293,7 +307,11 @@
     const b=e.target.closest('[data-sk]'); if(!b||b.disabled) return;
     const a=b.dataset.sk, me=viewSeat();
     if(a==='play'){ const id=+b.dataset.id; if(!b.classList.contains('can')){ if(G.cur===me&&canActG(me)){ b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); buzz(15); } return; }
+      if(sel){ const i=sel.indexOf(id); if(i>=0){ sel.splice(i,1); if(!sel.length) sel=null; } else sel.push(id); sfx.bubble(); render(); return; }
+      if(!b.dataset.jump&&G.opts.multi&&G.drew<0&&G.hands[me].some(x=>twin(id,x))){ sel=[id]; sfx.bubble(); render(); return; }
       doAct({type:'play', id, jump:!!b.dataset.jump, call:callArm, seat:me}); callArm=false; return; }
+    if(a==='selno'){ sel=null; render(); return; }
+    if(a==='selgo'){ const s2=sel; sel=null; if(!s2) return; const li=s2.findIndex(x=>legal(G,me,x)); if(li<0){ render(); return; } if(li>0) s2.unshift(s2.splice(li,1)[0]); doAct(s2.length>1?{type:'play', id:s2[0], more:s2.slice(1), call:callArm, seat:me}:{type:'play', id:s2[0], call:callArm, seat:me}); callArm=false; return; }
     if(a==='call'){ if(G.uno&&G.uno.s===me&&!G.uno.called) doAct({type:'call',seat:me}); else { callArm=!callArm; sfx.bubble(); render(); } return; }
     if(a==='color'){ doAct({type:'color', c:+b.dataset.c, seat:me}); return; }
     if(a==='swap'){ doAct({type:'swap', to:+b.dataset.to, seat:me}); return; }
@@ -304,6 +322,7 @@
   const OPTS=[['stack','Stapla +2 och +4','Den som får Ta två eller Ta fyra kan lägga en egen och skicka vidare, så att summan växer.'],
     ['till','Dra tills det passar','Man drar kort tills man får ett som går att lägga.'],
     ['jump','Hoppa in','Har man exakt samma kort som det som ligger överst får man lägga det direkt, även när det inte är ens tur.'],
+    ['multi','Lägg flera lika','Har du flera kort med samma siffra eller symbol får du lägga alla på en gång, i valfri färg. Det översta bestämmer färgen.'],
     ['sz','Sjuan och nollan','En sjua byter hand med valfri spelare. En nolla skickar alla händer ett steg runt.']];
   GINFO[KEY].menu=()=>KIT.menu(KEY,{rules:'Bli först av med alla kort! Lägg samma färg eller samma siffra/symbol. Hoppa över, Byt håll och Ta två riktar sig mot nästa spelare. Välj färg går på allt, Ta fyra bara när du saknar färgen. Tryck 📣 Sista! när du lägger ditt näst sista kort – glömmer du och någon påpekar det drar du två.',
     bots:[1,5],
@@ -381,6 +400,9 @@
 .skhand .skc{margin-left:min(calc(var(--hw)*-.12),calc((100cqw - 16px - var(--hw)) / max(var(--n) - 1,1) - var(--hw)))}
 .skhand .skc:first-child{margin-left:0}
 .skhand .skc.can{transform:translateY(-12px);box-shadow:0 0 0 3px #fbbf24,0 8px 18px rgba(0,0,0,.5);cursor:pointer}
+.skhand .skc.sel{transform:translateY(-22px);box-shadow:0 0 0 3px #22c55e,0 0 16px rgba(34,197,94,.7),0 8px 18px rgba(0,0,0,.5);z-index:2}
+.skhand .skc.sel::after{content:attr(data-n);left:auto;top:4%;right:6%;width:auto;height:auto;transform:none;background:#22c55e;color:#fff;border-radius:50%;min-width:1.5em;line-height:1.5em;text-align:center;font-size:calc(var(--w)*.17);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.sksel{text-align:center;font-size:13px;opacity:.85;margin:-4px 8px 2px}
 .skhand .skc.dim{filter:brightness(.62) saturate(.7)}
 .skhand .skc.shake{animation:skshake .35s}
 @keyframes skshake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
