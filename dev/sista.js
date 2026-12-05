@@ -193,17 +193,44 @@
      UTSEENDE: egna kort – färgad platta, ljus ram, stor symbol i en bubbla
      ===================================================================== */
   const SYM={
-    S:`<svg viewBox="-12 -12 24 24"><circle r="8.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M-6 6L6-6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`,
-    R:`<svg viewBox="-12 -12 24 24"><path d="M-7 1V-3q0-4 4-4h8M2-10l4 3-4 3M7-1v4q0 4-4 4h-8M-2 10l-4-3 4-3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-    W:`<svg viewBox="-12 -12 24 24"><path d="M0 0L0-10Q7-7 10 0z" fill="#e5383b"/><path d="M0 0L10 0Q7 7 0 10z" fill="#f4b400"/><path d="M0 0L0 10Q-7 7-10 0z" fill="#2b9d55"/><path d="M0 0L-10 0Q-7-7 0-10z" fill="#1f7ae0"/><circle r="3" fill="#fff"/></svg>`
+    S:`<svg viewBox="-12 -12 24 24"><g style="fill:none;stroke-linecap:round"><circle r="8" style="stroke:var(--d);stroke-width:5.4"/><path d="M-5.6 5.6L5.6-5.6" style="stroke:var(--d);stroke-width:5.4"/><circle r="8" style="stroke:#fff;stroke-width:3"/><path d="M-5.6 5.6L5.6-5.6" style="stroke:#fff;stroke-width:3"/></g></svg>`,
+    R:`<svg viewBox="-12 -12 24 24"><g><path d="M-8.2 1.2A8.3 8.3 0 0 1 5.4-6.2" style="fill:none;stroke:var(--d);stroke-width:5.2;stroke-linecap:round"/><path d="M2.2-9.8L8.6-6.6 3.8-1.6z" style="fill:var(--d);stroke:var(--d);stroke-width:2.4;stroke-linejoin:round"/></g><g transform="rotate(180)"><path d="M-8.2 1.2A8.3 8.3 0 0 1 5.4-6.2" style="fill:none;stroke:var(--d);stroke-width:5.2;stroke-linecap:round"/><path d="M2.2-9.8L8.6-6.6 3.8-1.6z" style="fill:var(--d);stroke:var(--d);stroke-width:2.4;stroke-linejoin:round"/></g><g><path d="M-8.2 1.2A8.3 8.3 0 0 1 5.4-6.2" style="fill:none;stroke:#fff;stroke-width:2.8;stroke-linecap:round"/><path d="M2.2-9.8L8.6-6.6 3.8-1.6z" style="fill:#fff;stroke:#fff;stroke-width:0;stroke-linejoin:round"/></g><g transform="rotate(180)"><path d="M-8.2 1.2A8.3 8.3 0 0 1 5.4-6.2" style="fill:none;stroke:#fff;stroke-width:2.8;stroke-linecap:round"/><path d="M2.2-9.8L8.6-6.6 3.8-1.6z" style="fill:#fff;stroke:#fff;stroke-width:0;stroke-linejoin:round"/></g></svg>`,
+    wheel:`<svg viewBox="-12 -12 24 24"><g stroke="#fff" stroke-width="1.1"><path d="M0 0V-10.5A10.5 10.5 0 0 1 10.5 0z" fill="#e5383b"/><path d="M0 0H10.5A10.5 10.5 0 0 1 0 10.5z" fill="#f4b400"/><path d="M0 0V10.5A10.5 10.5 0 0 1-10.5 0z" fill="#2b9d55"/><path d="M0 0H-10.5A10.5 10.5 0 0 1 0-10.5z" fill="#1f7ae0"/></g><ellipse cx="-3.5" cy="-5" rx="5" ry="2.6" fill="#fff" opacity=".28" transform="rotate(-30 -3.5 -5)"/><circle r="2.6" fill="#fff"/></svg>`,
+    two:`<svg viewBox="-12 -12 24 24"><g stroke="#fff" stroke-width="1.3"><rect x="-8.5" y="-8.5" width="9" height="13" rx="1.8" style="fill:var(--c)" transform="rotate(-14 -4 -2)"/><rect x="-1" y="-4.5" width="9" height="13" rx="1.8" style="fill:var(--c)" transform="rotate(12 3.5 2)"/></g></svg>`,
+    four:`<svg viewBox="-12 -12 24 24"><g stroke="#fff" stroke-width="1.1"><rect x="-10" y="-6" width="7.5" height="11" rx="1.5" fill="#1f7ae0" transform="rotate(-24 -6 0)"/><rect x="-5" y="-8" width="7.5" height="11" rx="1.5" fill="#2b9d55" transform="rotate(-8 -1 -2)"/><rect x="0" y="-8" width="7.5" height="11" rx="1.5" fill="#f4b400" transform="rotate(8 4 -2)"/><rect x="4.5" y="-6" width="7.5" height="11" rx="1.5" fill="#e5383b" transform="rotate(24 8 0)"/></g></svg>`
   };
-  function face(v){ if(v==='S'||v==='R') return SYM[v]; if(v==='D') return '<b>+2</b>'; if(v==='W') return SYM.W; if(v==='W4') return `<span class="skw4">${SYM.W}<b>+4</b></span>`; return `<b>${v}</b>`; }
-  function corner(v){ if(v==='S'||v==='R') return SYM[v]; if(v==='D') return '+2'; if(v==='W') return '★'; if(v==='W4') return '+4'; return String(v); }
+  const CAP={S:'Hoppa över',R:'Byt håll',D:'Ta två',W:'Välj färg',W4:'Ta fyra'};
+  function face(v){
+    if(v==='S'||v==='R') return SYM[v];
+    if(v==='D') return `<span class="skst">${SYM.two}<b>+2</b></span>`;
+    if(v==='W') return SYM.wheel;
+    if(v==='W4') return `<span class="skst">${SYM.four}<b>+4</b></span>`;
+    return `<b>${v}</b>`; }
+  function corner(v){ if(v==='S'||v==='R') return SYM[v]; if(v==='D') return '+2'; if(v==='W') return SYM.wheel; if(v==='W4') return '+4'; return String(v); }
+  /* ---------- baksidor: delfin, leopard, rymd ---------- */
+  const BACKS=[['delfin','Delfin'],['leopard','Leopard'],['rymd','Rymd']];
+  const backNow=()=>{ const b=lsGet('sk_back'); return BACKS.some(x=>x[0]===b)?b:'delfin'; };
+  const EMB={
+    delfin:`<span class="skemb"><svg viewBox="-17 -17 34 34"><defs><radialGradient id="skdg" cx=".4" cy=".3"><stop offset="0" stop-color="#67e8f9"/><stop offset="1" stop-color="#0c4a8a"/></radialGradient></defs><circle r="17" fill="url(#skdg)"/>
+      <path d="M-17 9q4.2-3 8.5 0t8.5 0 8.5 0 8.5 0V17H-17z" fill="#0b3b70" opacity=".8"/><path d="M-17 9q4.2-3 8.5 0t8.5 0 8.5 0 8.5 0" fill="none" stroke="#e0f2fe" stroke-width="1.2" opacity=".8"/></svg><b class="dlf">🐬</b></span>`,
+    leopard:`<span class="skemb"><svg viewBox="-17 -17 34 34"><circle r="17" fill="#2a1609"/>
+      <g stroke="#3b200c" stroke-width=".8"><circle cx="-10" cy="-10" r="5" fill="#e8a446"/><circle cx="10" cy="-10" r="5" fill="#e8a446"/><circle cx="-10" cy="-10" r="2.4" fill="#4a2810"/><circle cx="10" cy="-10" r="2.4" fill="#4a2810"/>
+      <path d="M0-13C10-13 14-6 14 1C14 9 8 14 0 14S-14 9-14 1C-14-6-10-13 0-13z" fill="#eaa84a"/></g>
+      <g fill="#3b200c"><circle cx="-3" cy="-9" r="1.1"/><circle cx="3" cy="-9" r="1.1"/><circle cx="0" cy="-11" r=".9"/><circle cx="-7" cy="-5" r="1"/><circle cx="7" cy="-5" r="1"/><circle cx="-11" cy="2" r="1"/><circle cx="11" cy="2" r="1"/><circle cx="-9" cy="7" r=".8"/><circle cx="9" cy="7" r=".8"/></g>
+      <ellipse cx="0" cy="6" rx="7" ry="5.5" fill="#fff7e6"/>
+      <g><path d="M-9-2Q-5.5-5-2-2Q-5.5 0-9-2z" fill="#d9e85a" stroke="#2a1609" stroke-width=".8"/><path d="M9-2Q5.5-5 2-2Q5.5 0 9-2z" fill="#d9e85a" stroke="#2a1609" stroke-width=".8"/><ellipse cx="-5.5" cy="-2.2" rx=".7" ry="1.5" fill="#111"/><ellipse cx="5.5" cy="-2.2" rx=".7" ry="1.5" fill="#111"/></g>
+      <path d="M-2.4 2.6H2.4L0 5.2z" fill="#3b1d10"/><path d="M0 5.2V7.4M0 7.4Q-2 9-3.6 7.8M0 7.4Q2 9 3.6 7.8" stroke="#3b1d10" stroke-width=".8" fill="none" stroke-linecap="round"/>
+      <g stroke="#7a5a3a" stroke-width=".5"><path d="M-4 7.5L-11 6.5M-4 8.5L-11 9.5M4 7.5L11 6.5M4 8.5L11 9.5"/></g></svg></span>`,
+    rymd:`<span class="skemb"><svg viewBox="-17 -17 34 34"><defs><radialGradient id="skpg" cx=".35" cy=".3"><stop offset="0" stop-color="#fde68a"/><stop offset=".55" stop-color="#f97316"/><stop offset="1" stop-color="#7c2d12"/></radialGradient></defs>
+      <ellipse rx="17" ry="5" fill="none" stroke="#c4b5fd" stroke-width="2" transform="rotate(-20)" opacity=".55"/><circle r="9.5" fill="url(#skpg)"/><path d="M-9 -2Q0 1 9.3 -3M-8.6 3Q0 6 8.8 2" stroke="#9a3412" stroke-width="1" fill="none" opacity=".5"/>
+      <path d="M-16.5 6A17 5 -20 0 0 16.5 -6" transform="rotate(0)" fill="none" stroke="#ede9fe" stroke-width="2.2" stroke-linecap="round"/>
+      <g fill="#fff"><path d="M-12-13l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z"/><path d="M13 10l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/><circle cx="12" cy="-12" r=".9"/><circle cx="-13" cy="11" r=".7"/></g></svg></span>`
+  };
   function cardHTML(id,o={}){
-    if(id==null||id<0) return `<div class="skc back ${o.cls||''}" ${o.attr||''}><span>🐬</span></div>`;
-    const k=cd(id), w=k.c===4, col=w?null:COL[k.c];
-    return `<div class="skc ${w?'wild':''} ${o.cls||''}" style="${w?'':`--c:${col.c};--d:${col.d}`};${o.style||''}" ${o.attr||''}>
-      <i class="tl">${corner(k.v)}</i><div class="mid${k.v===6||k.v===9?' u':''}">${face(k.v)}</div><i class="br">${corner(k.v)}</i></div>`;
+    if(id==null||id<0) return `<div class="skc back bk-${backNow()} ${o.cls||''}" ${o.attr||''}>${EMB[backNow()]}</div>`;
+    const k=cd(id), w=k.c===4, col=w?null:COL[k.c], cap=CAP[k.v];
+    return `<div class="skc ${w?'wild':''} ${cap?'act':''} ${o.cls||''}" style="${w?'':`--c:${col.c};--d:${col.d}`};${o.style||''}" ${o.attr||''}>
+      <i class="tl">${corner(k.v)}</i><div class="mid${k.v===6||k.v===9?' u':''}">${face(k.v)}</div>${cap?`<u class="cap">${cap}</u>`:''}<i class="br">${corner(k.v)}</i></div>`;
   }
   const viewSeat=()=>{ const m=meSeat(); return m>=0?m:(G?G.cur:0); };
   let callArm=false, lastPlayT=0;
@@ -216,7 +243,7 @@
       const hit=g.last&&g.last.hit&&g.last.hit.s===s&&age<2500, skip=g.last&&g.last.skip===s&&age<2500;
       const backs=Math.min(h.length,8);
       return `<div class="sko ${cur?'on':''} ${out?'out':''}"><div class="skon">${isAI(s)?'🤖 ':''}${esc(nm(g,s))}</div>
-        <div class="skfan">${Array.from({length:backs},(_,k)=>`<div class="skmini" style="--k:${k-(backs-1)/2}"></div>`).join('')}</div>
+        <div class="skfan">${Array.from({length:backs},(_,k)=>`<div class="skmini bk-${backNow()}" style="--k:${k-(backs-1)/2}"></div>`).join('')}</div>
         <div class="skoc">${out?'ute':h.length+' kort'}${u&&g.uno.called?' <em class="skuno">Sista!</em>':''}</div>
         ${u&&!g.uno.called&&my&&me!==s?`<button class="skcatch" data-sk="catch">☝️ Påpeka!</button>`:''}
         ${hit?`<div class="skpop">+${g.last.hit.n}</div>`:''}${skip?`<div class="skpop sk2">⊘</div>`:''}</div>`; }).join('');
@@ -280,10 +307,31 @@
     ['sz','Sjuan och nollan','En sjua byter hand med valfri spelare. En nolla skickar alla händer ett steg runt.']];
   GINFO[KEY].menu=()=>KIT.menu(KEY,{rules:'Bli först av med alla kort! Lägg samma färg eller samma siffra/symbol. Hoppa över, Byt håll och Ta två riktar sig mot nästa spelare. Välj färg går på allt, Ta fyra bara när du saknar färgen. Tryck 📣 Sista! när du lägger ditt näst sista kort – glömmer du och någon påpekar det drar du två.',
     bots:[1,5],
-    extra:()=>{ const o=readOpts(); return `<label>Extraregler <small>(UNO:s grundregler gäller annars)</small></label>${OPTS.map(([k,t,d])=>`<label class="skopt"><input type="checkbox" data-skopt="${k}" ${o[k]?'checked':''}><span><b>${t}</b><small>${d}</small></span></label>`).join('')}`; }});
+    extra:()=>{ const o=readOpts(), bk=backNow(); return `<label>Kortens baksida</label><div class="skbks">${BACKS.map(([k,t])=>`<button type="button" class="skbk ${k===bk?'on':''}" data-skback="${k}"><div class="skc back bk-${k}">${EMB[k]}</div><span>${t}</span></button>`).join('')}</div><label>Extraregler <small>(vanliga grundregler gäller annars)</small></label>${OPTS.map(([k,t,d])=>`<label class="skopt"><input type="checkbox" data-skopt="${k}" ${o[k]?'checked':''}><span><b>${t}</b><small>${d}</small></span></label>`).join('')}`; }});
+  document.addEventListener('click',e=>{ const b=e.target.closest('[data-skback]'); if(!b) return; lsSet('sk_back',b.dataset.skback); document.querySelectorAll('[data-skback]').forEach(x=>x.classList.toggle('on',x===b)); sfx.bubble(); });
   document.addEventListener('change',e=>{ const c=e.target.closest('input[data-skopt]'); if(!c) return; const o=readOpts(); o[c.dataset.skopt]=c.checked; saveOpts(o); sfx.bubble(); });
 
   /* ---------- stil ---------- */
+  /* mönster för baksidorna, genererade som SVG-plattor */
+  const svgUrl=x=>`url("data:image/svg+xml,${encodeURIComponent(x)}")`;
+  const TILES=(()=>{
+    let sd=7; const rnd=()=>{ sd=(sd*16807)%2147483647; return sd/2147483647; };
+    const T=60; let leo='';
+    const ros=[[9,11],[33,7],[52,28],[21,34],[43,50],[7,52],[31,22],[54,6],[20,52]];
+    for(const [cx0,cy0] of ros) for(const dx of [-T,0,T]) for(const dy of [-T,0,T]){
+      const cx=cx0+dx, cy=cy0+dy; if(cx<-10||cx>T+10||cy<-10||cy>T+10) continue;
+      leo+=`<ellipse cx="${cx}" cy="${cy}" rx="3.8" ry="3.1" fill="#b5671d" opacity=".75"/>`;
+      const off=(cx0*7+cy0*3)%72, skip=(cx0+cy0)%5;
+      for(let i=0;i<5;i++){ if(i===skip) continue; const an=(i*72+off)*Math.PI/180, px=cx+Math.cos(an)*5, py=cy+Math.sin(an)*4.3;
+        leo+=`<ellipse cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" rx="2.5" ry="1.25" fill="#2a1609" transform="rotate(${(i*72+off+90)%360} ${px.toFixed(1)} ${py.toFixed(1)})"/>`; } }
+    for(const [x,y] of [[20,20],[44,30],[4,32],[38,40],[26,4],[56,44],[12,42]]) leo+=`<circle cx="${x}" cy="${y}" r="1.2" fill="#2a1609"/>`;
+    let stars=''; for(let i=0;i<34;i++){ const r=rnd(); stars+=`<circle cx="${(rnd()*80).toFixed(1)}" cy="${(rnd()*80).toFixed(1)}" r="${(r*r*1.1+.25).toFixed(2)}" fill="#fff" opacity="${(.35+rnd()*.65).toFixed(2)}"/>`; }
+    stars+=`<path d="M60 14l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4-2.4-.8 2.4-.8z" fill="#fff"/><path d="M14 62l.6 1.8 1.8.6-1.8.6-.6 1.8-.6-1.8-1.8-.6 1.8-.6z" fill="#c4b5fd"/>`;
+    const wave=`<path d="M0 8Q10 2 20 8T40 8M0 18Q10 12 20 18T40 18" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1.6"/>`;
+    return { leo:svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${T}" height="${T}">${leo}</svg>`),
+      stars:svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80">${stars}</svg>`),
+      wave:svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20">${wave}</svg>`) };
+  })();
   const st=document.createElement('style'); st.textContent=`
 .skwrap{position:relative;max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
 .skopps{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}
@@ -292,7 +340,7 @@
 .sko.out{opacity:.4}
 .skon{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .skfan{position:relative;height:34px;margin:4px auto 2px;width:70px}
-.skmini{position:absolute;left:50%;top:2px;width:20px;height:29px;margin-left:-10px;border-radius:4px;background:linear-gradient(150deg,#26336b,#0f1840);border:1.5px solid #fff;transform:translateX(calc(var(--k)*7px)) rotate(calc(var(--k)*7deg));transform-origin:50% 120%;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.skmini{position:absolute;left:50%;top:2px;width:20px;height:29px;margin-left:-10px;border-radius:4px;background:#26336b;border:1.5px solid #fff;transform:translateX(calc(var(--k)*7px)) rotate(calc(var(--k)*7deg));transform-origin:50% 120%;box-shadow:0 1px 3px rgba(0,0,0,.4)}
 .skoc{font-size:12px;opacity:.85}
 .skuno{font-style:normal;font-weight:700;color:#fbbf24}
 .skcatch{margin-top:5px;padding:5px 9px;border-radius:10px;border:0;background:linear-gradient(135deg,#f43f5e,#be123c);color:#fff;font:inherit;font-weight:700;font-size:13px;cursor:pointer;animation:skwob .6s ease-in-out infinite alternate}
@@ -347,25 +395,42 @@
 .skopt input{width:22px!important;height:22px;flex:none;margin:2px 0 0;accent-color:#f59e0b}
 .skopt small{display:block;opacity:.7;font-size:12.5px;margin-top:2px}
 /* korten */
-.skc{--w:86px;width:var(--w);height:calc(var(--w)*1.44);flex:none;position:relative;border-radius:calc(var(--w)*.13);background:linear-gradient(155deg,var(--c),var(--d));border:calc(var(--w)*.05) solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.45);color:#fff;font-family:Fredoka,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+.skc{--w:86px;width:var(--w);height:calc(var(--w)*1.44);flex:none;position:relative;border-radius:calc(var(--w)*.12);background:radial-gradient(ellipse at 30% 18%,rgba(255,255,255,.28),transparent 55%),linear-gradient(160deg,var(--c) 30%,var(--d));border:calc(var(--w)*.055) solid #fdfcf7;box-shadow:0 3px 10px rgba(0,0,0,.45),inset 0 0 0 1px rgba(0,0,0,.12);color:#fff;font-family:Fredoka,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
 .skhand .skc{--w:var(--hw)}
-.skc::before{content:'';position:absolute;inset:8%;border-radius:calc(var(--w)*.09);background:radial-gradient(circle at 30% 20%,rgba(255,255,255,.35),transparent 55%)}
-.skc .mid{position:absolute;left:50%;top:50%;width:68%;aspect-ratio:1;transform:translate(-50%,-50%) rotate(-8deg);border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.55),rgba(255,255,255,.15) 60%,rgba(0,0,0,.08));box-shadow:inset 0 0 0 calc(var(--w)*.025) rgba(255,255,255,.7);display:grid;place-items:center}
-.skc .mid b{font-size:calc(var(--w)*.46);font-weight:700;line-height:1;text-shadow:0 2px 0 var(--d),0 0 6px rgba(0,0,0,.35);-webkit-text-stroke:calc(var(--w)*.012) var(--d)}
+.skc::before{content:'';position:absolute;inset:5%;border-radius:calc(var(--w)*.08);border:1px solid rgba(255,255,255,.38);pointer-events:none}
+.skc::after{content:'';position:absolute;left:-40%;top:-60%;width:80%;height:120%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.16),transparent);transform:rotate(25deg);pointer-events:none}
+.skc .mid{position:absolute;left:50%;top:50%;width:70%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff,#f1f5f9 55%,#cbd5e1);box-shadow:0 calc(var(--w)*.02) calc(var(--w)*.05) rgba(0,0,0,.35),inset 0 0 0 calc(var(--w)*.022) var(--d);display:grid;place-items:center}
+.skc .mid b{font-size:calc(var(--w)*.47);font-weight:700;line-height:1;color:var(--c);text-shadow:0 calc(var(--w)*.025) 0 var(--d);-webkit-text-stroke:calc(var(--w)*.014) var(--d);paint-order:stroke fill}
 .skc .mid.u b{text-decoration:underline;text-decoration-thickness:calc(var(--w)*.03)}
-.skc .mid svg{width:62%;height:62%;filter:drop-shadow(0 2px 0 var(--d))}
-.skc i{position:absolute;font-style:normal;font-weight:700;font-size:calc(var(--w)*.17);line-height:1;text-shadow:0 1px 2px rgba(0,0,0,.4)}
-.skc i svg{width:calc(var(--w)*.18);height:calc(var(--w)*.18)}
+.skc .mid>svg{width:72%;height:72%}
+.skc.act .mid{top:41%;width:64%;background:radial-gradient(circle at 35% 28%,rgba(255,255,255,.4),rgba(255,255,255,.08) 70%);box-shadow:inset 0 0 0 calc(var(--w)*.02) rgba(255,255,255,.75)}
+.skst{position:relative;display:grid;place-items:center;width:100%;height:100%}
+.skst svg{position:absolute;inset:8%;width:84%;height:84%}
+.skst b{position:relative;margin-top:calc(var(--w)*.16);font-size:calc(var(--w)*.32)!important;color:#fff!important;-webkit-text-stroke:calc(var(--w)*.018) #111!important;text-shadow:0 calc(var(--w)*.02) 0 #111!important}
+.skc .cap{position:absolute;left:0;right:0;bottom:21%;text-align:center;text-decoration:none;font-size:calc(var(--w)*.105);font-weight:700;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;text-shadow:0 1px 0 var(--d),0 0 4px rgba(0,0,0,.5)}
+.skc i{position:absolute;font-style:normal;font-weight:700;font-size:calc(var(--w)*.17);line-height:1;text-shadow:0 1px 0 var(--d),0 1px 3px rgba(0,0,0,.35);z-index:1}
+.skc i svg{width:calc(var(--w)*.19);height:calc(var(--w)*.19);display:block}
 .skc .tl{left:9%;top:6%}.skc .br{right:9%;bottom:6%;transform:rotate(180deg)}
-.skc.wild{background:radial-gradient(circle at 50% 40%,#2a2a3a,#0b0b12);--d:#000}
-.skc.wild .mid{background:radial-gradient(circle,rgba(255,255,255,.12),rgba(255,255,255,0) 70%);box-shadow:none}
-.skc.wild .mid svg{width:78%;height:78%;filter:drop-shadow(0 0 6px rgba(255,255,255,.35))}
-.skw4{position:relative;display:grid;place-items:center;width:100%;height:100%}.skw4 svg{position:absolute;opacity:.85}.skw4 b{position:relative;font-size:calc(var(--w)*.36)!important;-webkit-text-stroke:calc(var(--w)*.014) #000!important;text-shadow:0 2px 0 #000!important}
-.skc.back{background:repeating-linear-gradient(45deg,#1d2a6b 0 7px,#22337f 7px 14px);display:grid;place-items:center}
-.skc.back::before{inset:10%;border:2px solid rgba(255,255,255,.35);background:radial-gradient(circle,rgba(250,204,21,.25),transparent 60%)}
-.skc.back span{position:relative;font-size:calc(var(--w)*.4)}
+.skc.wild{--d:#0b0b14;background:radial-gradient(circle at 50% 42%,rgba(255,255,255,.1),transparent 50%),conic-gradient(from 45deg at 50% 45%,rgba(229,56,59,.35),rgba(244,180,0,.35),rgba(43,157,85,.35),rgba(31,122,224,.35),rgba(229,56,59,.35)),#121225}
+.skc.wild .mid{background:radial-gradient(circle,rgba(255,255,255,.1),transparent 70%);box-shadow:inset 0 0 0 calc(var(--w)*.018) rgba(255,255,255,.55)}
+.skpile .top.wild{box-shadow:0 0 0 4px var(--cc),0 0 22px var(--cc),0 10px 26px rgba(0,0,0,.55)}
+/* baksidor */
+.skc.back{display:grid;place-items:center;border-color:#fdfcf7}
+.skc.back::before{inset:6%;border:calc(var(--w)*.018) solid rgba(255,255,255,.55)}
+.bk-delfin{background:${TILES.wave} 0 0/calc(var(--w)*.5) auto,radial-gradient(circle at 50% 30%,#1d8ad6,#0a3d78 70%,#062449)!important}
+.bk-leopard{background:${TILES.leo} 0 0/calc(var(--w)*.75) auto,radial-gradient(circle at 40% 30%,#f2bd62,#d18b34 60%,#a9651f)!important}
+.bk-rymd{background:${TILES.stars} 0 0/calc(var(--w)*.95) auto,radial-gradient(circle at 25% 25%,rgba(168,85,247,.6),transparent 45%),radial-gradient(circle at 80% 78%,rgba(56,189,248,.45),transparent 45%),radial-gradient(circle at 70% 20%,rgba(236,72,153,.3),transparent 35%),#070a1f!important}
+.skemb{position:relative;z-index:1;width:72%;aspect-ratio:1;display:block;border-radius:50%;box-shadow:0 0 0 calc(var(--w)*.025) #facc15,0 0 0 calc(var(--w)*.045) rgba(0,0,0,.35),0 calc(var(--w)*.04) calc(var(--w)*.1) rgba(0,0,0,.5)}
+.skemb svg{width:100%;height:100%;display:block}
+.skemb .dlf{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--w)*.4);line-height:1;transform:translateY(-6%) rotate(-8deg);filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
+.bk-rymd .skemb{background:radial-gradient(circle,#1e1b4b,#0b0a24)}
+.skmini{--w:24px}
+.skbks{display:flex;gap:10px;margin:4px 0 12px}
+.skbk{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 4px;border-radius:14px;border:2px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.skbk .skc{--w:52px}
+.skbk.on{border-color:#facc15;background:rgba(250,204,21,.12)}
 @media (max-width:420px){ .sktable{gap:20px;padding:16px 6px;min-height:160px} .skdeck,.skpile{width:72px;height:104px} .skdeck .skc,.skpile .skc{--w:72px} .skdir{width:210px;height:210px;margin:-105px 0 0 -105px} .skburst{font-size:34px} }
 `; document.head.appendChild(st);
 
-  window.SISTA={apply, legal, CARDS, aiMove};
+  window.SISTA={apply, legal, CARDS, aiMove, card:cardHTML};
 })();
