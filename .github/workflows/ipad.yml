@@ -1,0 +1,23 @@
+name: iPad-test (WebKit)
+on:
+  push:
+    branches: [ipad-test]
+permissions:
+  contents: write
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, path: app }
+      - uses: actions/checkout@v4
+        with: { ref: ipad-test, path: t }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: |
+          cd t && npm init -y >/dev/null && npm i playwright@1 >/dev/null && npx playwright install --with-deps webkit >/dev/null
+          (cd ../app && python3 -m http.server 8811 >/dev/null 2>&1 &) ; sleep 2
+          mkdir -p ut && node ipad.js > ut/RAPPORT.txt 2>&1 || true
+          cd ut && git init -q && git config user.name t && git config user.email t@users.noreply.github.com && git checkout -q -b ut && git add . && git commit -qm t
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ut:ipad-test-ut
