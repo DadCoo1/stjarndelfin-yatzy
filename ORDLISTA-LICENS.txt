@@ -35,3 +35,7 @@ Wordle – listan med svarsord
   utvalda med hjälp av ordfrekvenser från FrequencyWords av Hermit Dave
   (https://github.com/hermitdave/FrequencyWords, OpenSubtitles 2018),
   innehåll under CC BY-SA 4.0. Grova ord är bortsorterade.
+
+Wordle – svenska svarsord
+  Vanliga grundord på fem bokstäver ur DSSO (se ovan), urval efter ordfrekvens
+  från wordfreq (Robyn Speer m.fl., data CC BY-SA 4.0, https://github.com/rspeer/wordfreq).
