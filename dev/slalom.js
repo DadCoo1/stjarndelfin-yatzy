@@ -192,7 +192,7 @@ const SLALOM = (()=>{
     const lane=k=> G.par ? ((G.run||1)===2 ? 1-k : k) : 0;     // i parallell byter man bana till åk 2
     const mkSk=(k,isAIsk)=>({k, lane:lane(k), x: mid(2)+(C.lanes[lane(k)]||0), z:2, v:0, th:0, om:0, t:0, done:false, dsq:false, missed:0, pen:0, gi:0, ai:isAIsk, lean:0, tuck:0, straight:0, plant:0, lastSign:0, trail:[], vd:null, air:0, vyr:0, flex:0, slip:0, block:0});
     const sk = G.par ? [mkSk(0,isAI(0)&&mode==='local'), mkSk(1,isAI(1)&&mode==='local')] : [mkSk(0,false)];
-    R={gid:G.id+':'+(G.go||0), wx:WEATHER.pick(runSeed(G)), wxs:WEATHER.mkState(), C, sk, me: G.par?me:0, cd:3.2, started:false, parts:[], shake:0, finishT:0, sent:false, cheer:1.5, beeped:-1, remote:null, split:null}; BDsize='';
+    R={gid:G.id+':'+(G.go||0), wx:WEATHER.pick(runSeed(G),true), wxs:WEATHER.mkState(), C, sk, me: G.par?me:0, cd:3.2, started:false, parts:[], shake:0, finishT:0, sent:false, cheer:1.5, beeped:-1, remote:null, split:null}; BDsize='';
   }
   const meSk = () => R.sk[R.me];
   // efter målgång: jubel eller deppighet beroende på hur det gick
@@ -363,7 +363,9 @@ const SLALOM = (()=>{
     s.connect(f).connect(g).connect(AC.destination); s.start(t); s.stop(t+sec+.05); }catch(e){} }
   function edgeSfx(v){ burst(.16,'bandpass',1800+v*30,Math.min(.14,.04+v*.004),1.2); }        // "schh" i kantbytet
   function poleSfx(){ tone(1300,.05,'square',.05); hit(0,2400,.22,.03); buzz(10); }
-  function cheer(vol){ burst(1.3,'bandpass',950,vol,.5); burst(1.1,'bandpass',1900,vol*.5,.7); if(Math.random()<.6) [0,.18,.42].forEach(w=>tone(1180+Math.random()*80,.35,'triangle',vol*.35,w)); }
+  function cheer(vol){ burst(1.3,'bandpass',950,vol,.5); burst(1.1,'bandpass',1900,vol*.5,.7); if(Math.random()<.6) [0,.18,.42].forEach(w=>tone(1180+Math.random()*80,.35,'triangle',vol*.35,w));
+    // koskällor: oharmoniska deltoner som klingar kort, flera klockor i otakt
+    const nb=1+Math.floor(Math.random()*3); for(let b=0;b<nb;b++){ const f=620+Math.random()*420; for(let k=0;k<4+Math.floor(Math.random()*4);k++){ const w=b*.07+k*(.11+Math.random()*.05); tone(f,.22,'sine',vol*.32,w); tone(f*2.76,.12,'sine',vol*.16,w); tone(f*5.4,.06,'sine',vol*.08,w); } } }
   function finishSfx(){ [523,659,784,1047].forEach((f,i)=>tone(f,.25,'triangle',.09,i*.1)); cheer(.3); }
 
   /* ---------- förritade bilder (fjäll, dal, träd, publik) ---------- */
@@ -561,7 +563,7 @@ const SLALOM = (()=>{
         if(nt||cr) objs.push({z, t:'fence', x:m+sd*(hw+1.2), sd});
         // skogen: i skogsdalar tätt inpå pisten, på öppna ytor glest och längre bort
         const n=Math.round(dens*5+r()*1.2);
-        for(let k=0;k<n;k++){ const dist = 3+r()*7+k*(dens>.8?6:11), tx=m+sd*(hw+dist), tz=z+r()*5, fo=T.M.forest(tx,tz+T.z0), v=r(), sz=.8+r()*.7; if(fo<.25+v*.4) continue; objs.push({z:tz, t:'tree', x:tx, v: v<(fo>.8?.08:.3)?2:(v<.6?0:1), s:sz*(.7+.3*fo)}); }
+        for(let k=0;k<n;k++){ const dist = 3+r()*7+k*(dens>.8?6:11), tx=m+sd*(hw+dist), tz=z+r()*5, fo=T.M.forest(tx,tz+T.z0), v=r(), sz=.8+r()*.7; if(fo<.25+v*.4) continue; const hh=((Math.sin(tx*12.9898+tz*78.233)*43758.5453)%1+1)%1, vv=v<(fo>.8?.08:.3)?2:(v<.6?0:1); objs.push({z:tz, t:'tree', x:tx, v:vv, k: vv===2 ? (hh<.22?'asp':'') : (hh<.3?'pine':''), s:sz*(.7+.3*fo)}); }
         if(cr){ for(let k=0;k<3;k++) objs.push({z:z+k*1.6, t:'fan', x:m+sd*(hw+2.4+r()*2.6), v:Math.floor(r()*12), ph:r()*6}); }
         if(nt && zi%45===0) objs.push({z, t:'banner', x:m+sd*(hw+1.25), sd});
       }
@@ -778,7 +780,7 @@ const SLALOM = (()=>{
     prims.sort((a,b)=>b.z-a.z); for(const q of prims) q.f();
   }
   /* ---------- 3D-grafik: samma åk, ritat med grafikkortet (slalomgl.js); enkel grafik som reserv ---------- */
-  let GLON=lsGet('sl_gl')!=='0', glcv=null, GLW=null, CAP=null; const CAPP=[0,0,1,1], GC={x:0,y:0,ly:0,init:0};
+  let GLON=lsGet('sl_gl')!=='0', glcv=null, GLW=null, CAP=null, GLDYN=[]; const CAPP=[0,0,1,1], GC={x:0,y:0,ly:0,init:0};
   function glFree(){ if(!glcv) return; try{ SLGL.dispose(); }catch(e){} glcv.remove(); glcv=null; GLW=null; }   // grafikminnet tillbaka när man lämnar slalom
   setInterval(()=>{ if(glcv && (!G||G.kind!=='slalom'||view!=='game')) glFree(); }, 1000);
   const glActive=()=>GLON && typeof SLGL!=='undefined' && !!glcv && SLGL.ok();
@@ -786,8 +788,9 @@ const SLALOM = (()=>{
   function glSync(explicit){ if(!glcv) return; if(GLON && (typeof SLGL==='undefined' || !SLGL.init(glcv))){ GLON=false; if(explicit){ lsSet('sl_gl','0'); try{ toast('3D-grafiken går inte att starta på den här enheten'); }catch(e){} } }
     glcv.style.display=GLON?'block':'none'; const b=document.querySelector('.sl-glb'); if(b) b.textContent=glLabel(); }
   const JK3=[[.88,.11,.28],[.15,.39,.92],[.96,.62,.04],[.09,.64,.29],[.49,.23,.93],[.03,.57,.7],[.98,.45,.09],[.86,.15,.47]];
+  let GLWX='';
   function glBuild(){ const tb=performance.now();
-    SLGL.clear(); GLW=R.C; GC.init=0; const M=T.M, z0=T.z0, H0=T.H0;
+    SLGL.clear(); GLW=R.C; GLWX=R.wx.kind; GC.init=0; GLDYN=[]; const M=T.M, z0=T.z0, H0=T.H0;
     // pisten och terrängen närmast: tätt rutnät som följer backens mittlinje
     const OUT=[1,3,6,10,14,20,28,38,50,66,86,112,145,185,235,300], IN=[-1,-.75,-.5,-.25,0,.25,.5,.75,1], NO=OUT.length, NX=NO*2+IN.length, ZA=-90, DZ=3, NZ=Math.floor((T.N-1-ZA)/DZ)+1;
     const offs=(i,hw)=> i<NO ? -hw-OUT[NO-1-i] : i<NO+IN.length ? IN[i-NO]*hw : hw+OUT[i-NO-IN.length];
@@ -806,18 +809,24 @@ const SLALOM = (()=>{
       B2.quad([x1-nx,gy(x1-nx,z1-nz)+.04,z1-nz],[x1+nx,gy(x1+nx,z1+nz)+.04,z1+nz],[x2+nx,gy(x2+nx,z2+nz)+.04,z2+nz],[x2-nx,gy(x2-nx,z2-nz)+.04,z2-nz],[.3,.5,1],3); } };
     for(const o of objs){
       if(o.t==='tree'){ const y=gy(o.x,o.z), h=8*o.s, a0=rr()*6.28;
-        if(o.v===2){ B.cone([o.x,y-.2,o.z],[o.x+.15,y+h*.82,o.z],.13*o.s,.035,[.9,.89,.86],0,5);
+        if(o.k==='pine'){ // tall: hög rak stam, rödbrun upptill, krona högt upp med snö
+          const th=h*1.15; B.cone([o.x,y-.3,o.z],[o.x,y+th*.62,o.z],.22*o.s,.13*o.s,[.36,.24,.17],0,5,[.62,.36,.22]);
+          for(let k=0;k<3;k++){ const a=a0+k*2.1, cy=y+th*(.6+k*.12), ox=Math.cos(a)*.55*o.s, oz=Math.sin(a)*.55*o.s; B.cone([o.x+ox,cy,o.z+oz],[o.x+ox*.6,cy+(.9-k*.15)*o.s,o.z+oz*.6],(1.5-k*.32)*o.s,(.25-k*.05)*o.s,[.11,.25,.17],0,6,[.84,.88,.93]); } }
+        else if(o.k==='asp'){ // asp: gråvit-grön stam, kala grenar uppåt
+          B.cone([o.x,y-.2,o.z],[o.x,y+h*.9,o.z],.15*o.s,.04,[.66,.7,.62],0,5);
+          for(let k=0;k<5;k++){ const a=a0+k*1.25, hh=h*(.45+k*.09), l=h*(.22-k*.02); B.cone([o.x,y+hh,o.z],[o.x+Math.cos(a)*l*.5,y+hh+l,o.z+Math.sin(a)*l*.5],.04*o.s,.008,[.55,.56,.5],0,3,[.85,.88,.92]); } }
+        else if(o.v===2){ B.cone([o.x,y-.2,o.z],[o.x+.15,y+h*.82,o.z],.13*o.s,.035,[.9,.89,.86],0,5);
           for(let k=0;k<6;k++){ const a=a0+k*1.05, hh=h*(.34+k*.08), l=h*(.34-k*.03); B.cone([o.x+.08,y+hh,o.z],[o.x+Math.cos(a)*l*.6,y+hh+l*.75,o.z+Math.sin(a)*l*.6],.05*o.s,.008,[.5,.44,.42],0,3,[.88,.89,.93]); } }
         else { const r=(o.v?1.5:1.9)*o.s, g=o.v?[.10,.27,.20]:[.08,.23,.165];
           B.cone([o.x,y-.3,o.z],[o.x,y+h*.2,o.z],.2*o.s,.15*o.s,[.28,.2,.14],0,4);
           for(let k=0;k<4;k++) B.cone([o.x,y+h*(.1+.2*k),o.z],[o.x,y+Math.min(h,h*(.47+.2*k)),o.z],r*(1-.23*k),0,g,0,6,[.80,.86,.90]); } }
       else if(o.t==='fan'){ const y=gy(o.x,o.z); B.box(o.x-.2,o.x+.2,y,y+.8,o.z-.13,o.z+.13,[.12,.16,.24],0); B.box(o.x-.25,o.x+.25,y+.8,y+1.45,o.z-.16,o.z+.16,JK3[o.v%8],0); B.sphere([o.x,y+1.6,o.z],.13,[.95,.8,.68],0,5,3); B.sphere([o.x,y+1.69,o.z],.125,JK3[(o.v*5+3)%8],0,5,3); }
       else if(o.t==='fence'){ const z2=o.z+5, x2=mid(z2)+o.sd*(halfAt(z2)+1.2), y1=gy(o.x,o.z), y2=gy(x2,z2); B.quad([o.x,y1+.1,o.z],[x2,y2+.1,z2],[x2,y2+1.15,z2],[o.x,y1+1.15,o.z],[.16,.4,.95],4); B.cone([o.x,y1,o.z],[o.x,y1+1.3,o.z],.035,.035,[.1,.2,.5],0,4); }
-      else if(o.t==='banner'){ const z2=o.z+4, x1=o.x-o.sd*.06, x2=mid(z2)+o.sd*(halfAt(z2)+1.19), y1=gy(x1,o.z), y2=gy(x2,z2); B.quad([x1,y1+.15,o.z],[x2,y2+.15,z2],[x2,y2+.95,z2],[x1,y1+.95,o.z],[1,1,1],4);
+      else if(o.t==='banner'){ GLDYN.push(o); continue; const z2=o.z+4, x1=o.x-o.sd*.06, x2=mid(z2)+o.sd*(halfAt(z2)+1.19), y1=gy(x1,o.z), y2=gy(x2,z2); B.quad([x1,y1+.15,o.z],[x2,y2+.15,z2],[x2,y2+.95,z2],[x1,y1+.95,o.z],[1,1,1],4);
         B.quad([x1-o.sd*.02,y1+.42,o.z+.6],[x2-o.sd*.02,y2+.42,z2-.6],[x2-o.sd*.02,y2+.68,z2-.6],[x1-o.sd*.02,y1+.68,o.z+.6],[.88,.11,.28],4); }
       else if(o.t==='lift'){ const y=gy(o.x,o.z), zn=o.z+40, yn=gy(o.x,zn); B.cone([o.x,y-.5,o.z],[o.x,y+10.5,o.z],.24,.17,[.39,.45,.55],0,6); B.box(o.x-1.4,o.x+1.4,y+10.35,y+10.6,o.z-.12,o.z+.12,[.39,.45,.55],0);
         for(const dx of [-1.2,1.2]) B.cone([o.x+dx,y+10.4,o.z],[o.x+dx,yn+10.4,zn],.035,.035,[.2,.25,.33],0,3); }
-      else if(o.t==='finish'){ const m=mid(o.z), hw=halfAt(o.z), x1=m-hw-1, x2=m+hw+1, y1=gy(x1,o.z), y2=gy(x2,o.z); B.cone([x1,y1-.3,o.z],[x1,y1+4.4,o.z],.15,.15,[.12,.23,.54],0,6); B.cone([x2,y2-.3,o.z],[x2,y2+4.4,o.z],.15,.15,[.12,.23,.54],0,6);
+      else if(o.t==='finish'){ GLDYN.push({t:'flags', z:o.z+6}); const m=mid(o.z), hw=halfAt(o.z), x1=m-hw-1, x2=m+hw+1, y1=gy(x1,o.z), y2=gy(x2,o.z); B.cone([x1,y1-.3,o.z],[x1,y1+4.4,o.z],.15,.15,[.12,.23,.54],0,6); B.cone([x2,y2-.3,o.z],[x2,y2+4.4,o.z],.15,.15,[.12,.23,.54],0,6);
         B.quad([x1,y1+3.2,o.z],[x2,y2+3.2,o.z],[x2,y2+4.4,o.z],[x1,y1+4.4,o.z],[.9,.2,.2],4); B.quad([x1+2,y1+3.6,o.z-.03],[x2-2,y2+3.6,o.z-.03],[x2-2,y2+4,o.z-.03],[x1+2,y1+4,o.z-.03],[1,1,1],4); }
       else if(o.t==='house'){ const {x,z,w,dp,h}=o, c=SLGL.hex(o.col||'#9b2c20'), hx0=x-w/2, hx1=x+w/2, hz0=z-dp/2, hz1=z+dp/2, y0=Math.min(gy(hx0,hz0),gy(hx1,hz0),gy(hx0,hz1),gy(hx1,hz1))-.3;
         const house=(X0,X1,Z0,Z1,Y0,Y1,roof)=>{ B.box(X0,X1,Y0,Y1,Z0,Z1,c,0); const zm=(Z0+Z1)/2, yr=Y1+roof, e=.6, sn=[.95,.97,1];
@@ -827,19 +836,86 @@ const SLALOM = (()=>{
         house(hx0,hx1,hz0,hz1,y0,y0+h+.3,h*.55); if(o.tower){ const tx=hx0-2.2; house(tx-2,tx+2,z-2,z+2,y0,y0+h+5.8,2.2); } }
       else if(o.t==='dye'){ dash(o.p,o.a); dash(o.a,o.n); }
     }
+
+    /* ---------- verklighetstrogna detaljer ---------- */
+    // en människa vid banan: portdomare (orange väst, block), tränare (mörk jacka, radio vid örat)
+    const person=(x,z,jk,pose,face)=>{ const y=gy(x,z), f=face||0, cx=Math.cos(f), sx=Math.sin(f);
+      for(const d of [-.13,.13]) B.capsule([x+d*cx,y,z+d*sx],[x+d*cx*.8,y+.85,z+d*sx*.8],.075,.08,[.14,.16,.22],0,5);
+      B.capsule([x,y+.9,z],[x,y+1.42,z],.2,.17,jk,0,6); B.sphere([x,y+1.62,z],.13,[.95,.8,.68],0,6,4); B.sphere([x,y+1.69,z],.135,pose==='coach'?[.75,.1,.12]:[.12,.14,.2],0,6,3);
+      if(pose==='coach'){ B.capsule([x+.2*cx,y+1.38,z+.2*sx],[x+.18*cx,y+1.62,z+.18*sx],.055,.05,jk,0,5); B.box(x+.12*cx-.03,x+.12*cx+.03,y+1.55,y+1.72,z+.12*sx-.03,z+.12*sx+.03,[.1,.1,.1],0);
+        B.capsule([x-.22*cx,y+1.36,z-.22*sx],[x-.26*cx,y+.98,z-.26*sx],.055,.05,jk,0,5); }
+      else { for(const d of [-1,1]) B.capsule([x+d*.22*cx,y+1.36,z+d*.22*sx],[x+d*.16*cx+.18*sx,y+1.1,z+d*.16*sx-.18*cx],.055,.05,jk,0,5);
+        B.box(x+.18*sx-.13,x+.18*sx+.13,y+1.05,y+1.25,z-.18*cx-.02,z-.18*cx+.02,[.95,.95,.92],0); } };
+    R.C.gates.forEach((gs,lane)=>{ const sd0=lane?1:-1;
+      // spåret efter tidigare åkare: en blank ränna längs idealspåret, upplagd snö på kanterna, isfläckar efter portarna
+      const P=gs.map(g=>g.aim).filter(Boolean).sort((a,b)=>a.z-b.z); if(P.length<2) return;
+      const at=(i,t)=>{ const p0=P[Math.max(0,i-1)], p1=P[i], p2=P[Math.min(P.length-1,i+1)], p3=P[Math.min(P.length-1,i+2)], t2=t*t, t3=t2*t;
+        const f=(a,b,c,d)=>.5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t2+(-a+3*b-3*c+d)*t3); return {x:f(p0.x,p1.x,p2.x,p3.x), z:f(p0.z,p1.z,p2.z,p3.z)}; };
+      const pts=[]; for(let i=0;i<P.length-1;i++){ const L=Math.hypot(P[i+1].x-P[i].x,P[i+1].z-P[i].z), n=Math.max(2,Math.ceil(L/.9)); for(let k=0;k<n;k++) pts.push(at(i,k/n)); } pts.push(P[P.length-1]);
+      const strip=(o1,o2,cl,m,lift)=>{ for(let k=0;k<pts.length-1;k++){ const a=pts[k], b=pts[k+1], dx=b.x-a.x, dz=b.z-a.z, l=Math.hypot(dx,dz)||1, nx=-dz/l, nz=dx/l;
+        const q=(p,o)=>[p.x+nx*o,gy(p.x+nx*o,p.z+nz*o)+lift,p.z+nz*o]; B2.quad(q(a,o1),q(a,o2),q(b,o2),q(b,o1),cl,m); } };
+      strip(-.62,.62,[.875,.905,.955],1,.022); strip(-.92,-.62,[.985,.99,1],1,.03); strip(.62,.92,[.985,.99,1],1,.03);
+      gs.forEach((g,i)=>{ if(!g.aim) return; const nx=gs[i+1]&&gs[i+1].aim; const dx=nx?nx.x-g.aim.x:0, dz=nx?nx.z-g.aim.z:1, l=Math.hypot(dx,dz)||1, ux=dx/l, uz=dz/l, cx=g.aim.x+ux*2.4, cz=g.aim.z+uz*2.4;
+        const ring=[]; for(let k=0;k<10;k++){ const a=k/10*6.2832, ex=Math.cos(a)*.42, ez=Math.sin(a)*1.5; const x=cx+(-uz)*ex+ux*ez, z=cz+ux*ex+uz*ez; ring.push([x,gy(x,z)+.035,z]); }
+        const c0=[cx,gy(cx,cz)+.035,cz]; for(let k=0;k<10;k++) B2.tri(c0,ring[k],ring[(k+1)%10],[.66,.75,.87],5);
+        // portdomare var sjunde port, tränare med radio var elfte
+        const side=(i%2?1:-1), zz=g.aim.z, ex=mid(zz)+side*(halfAt(zz)+3.2)+(lane?sd0*2:0);
+        if(i%7===3) person(ex,zz,[.98,.46,.1],'judge',side>0?Math.PI:0);
+        else if(i%11===6) person(ex,zz+1.5,[.12,.17,.32],'coach',side>0?Math.PI:0); }); });
+    // flaggstänger vid målet (tygerna rör sig i vinden och ritas varje bild)
+    for(const o of GLDYN) if(o.t==='flags'){ const m=mid(o.z), hw=halfAt(o.z); o.poles=[]; for(const k of [-2.5,-1.5,1.5,2.5]){ const x=m+Math.sign(k)*(hw+4)+k*1.6, y=gy(x,o.z); B.cone([x,y-.3,o.z],[x,y+7,o.z],.05,.04,[.85,.87,.9],7,6); o.poles.push([x,y+7,o.z]); } }
+    // kvällsåkning: strålkastare längs backen och ljuskäglor i snön
+    if(R.wx.lamps){ for(let z=8, n=0; z<T.N-4; z+=34, n++){ const sd=n%2?1:-1, hw=halfAt(z), lx=mid(z)+sd*(hw+3.5), ly=gy(lx,z);
+        B.cone([lx,ly-.3,z],[lx,ly+11,z],.13,.09,[.32,.35,.4],0,6); B.box(lx-sd*.9-.35,lx-sd*.9+.35,ly+10.7,ly+11.15,z-.25,z+.25,[2.4,2.1,1.6],8); B.cone([lx,ly+10.9,z],[lx-sd*.9,ly+10.9,z],.04,.04,[.32,.35,.4],0,4);
+        const cx=lx-sd*(hw*.55+4), cz=z+2, R1=[0,4.5,9,14], C1=[[1.05,.97,.84],[.86,.8,.74],[.6,.56,.6],[.4,.36,.5]];
+        for(let r=0;r<3;r++) for(let k=0;k<20;k++){ const a0=k/20*6.2832, a1=(k+1)/20*6.2832, P=(rr,a)=>{ const x=cx+Math.cos(a)*rr, zz=cz+Math.sin(a)*rr*1.25; return [x,gy(x,zz)+.04,zz]; };
+          const p00=P(R1[r],a0), p01=P(R1[r],a1), p10=P(R1[r+1],a0), p11=P(R1[r+1],a1); B2.need(6);
+          for(const [p,c] of [[p00,C1[r]],[p10,C1[r+1]],[p11,C1[r+1]],[p00,C1[r]],[p11,C1[r+1]],[p01,C1[r]]]) B2.v(p[0],p[1],p[2],0,1,0,c,8); } } }
+    // Björnrike: åsar med skog bortom dalen och Sonfjället vid horisonten i söder (avstånd och form förenklade)
+    if(T.M.vid==='bj'){ const H0=T.H0, lo=(z0,z1,x0,x1,nz,nx,h,cl)=>{ const PP=[]; for(let j=0;j<=nz;j++){ const z=z0+(z1-z0)*j/nz, row=[]; for(let i=0;i<=nx;i++){ const x=x0+(x1-x0)*i/nx; row.push([x,h(x,z)-H0,z]); } PP.push(row); }
+        B2.loft(PP,(j,i)=>cl(PP[j][i][1]+H0,PP[j][i][0],PP[j][i][2]),()=>9); };
+      const wob=(x,z)=>Math.sin(x/900+z/1300)*28+Math.sin(x/430-z/700)*14+Math.sin(x/2100+1.3)*40;
+      const forestCol=h=>h>880?[.86,.9,.95]:h>740?[.5,.56,.62]:[.28,.35,.37];
+      // Sonfjället: brett bordsfjäll, kalt och snövitt ovanför trädgränsen (~1 278 m ö.h.)
+      lo(9600,14200,-16000,8000,16,48,(x,z)=>{ const dx=(x+2600)/7600, dz=(z-11800)/1900, e=Math.sqrt(dx*dx+dz*dz), sh=1-Math.min(1,Math.max(0,(e-.42)/.6)); const s2=sh*sh*(3-2*sh);
+          return 560+1000*s2+Math.sin(x/700)*10*s2+Math.sin(x/260+z/310)*6*s2+wob(x,z)*.4*(1-s2); },
+        (h)=>h>1150?[.97,.98,1]:h>980?[.78,.83,.9]:h>820?[.5,.57,.63]:[.3,.37,.4]); }
     SLGL.addMesh(B,true); SLGL.addMesh(B2,false); GLT.build=Math.round(performance.now()-tb); GLT.n=(GLT.n||0)+1;
   }
   const GLT={};
-  function glGate(B,g){ const c=g.col==='r'?[.95,.2,.2]:[.13,.36,.96], bend=g.hit?Math.max(0,1-(performance.now()-(g.hitT||0))/600)*.55:0;
+  function glGate(B,g){ const c=g.col==='r'?[.95,.2,.2]:[.13,.36,.96], tt=(performance.now()-(g.hitT||0))/1000, bend=g.hit&&tt<2.2?.62*Math.exp(-tt*3.6)*Math.cos(tt*15):0;   // käppen fjädrar tillbaka och svänger förbi lodrätt
     const pole=(x,z,bn)=>{ const y=gy(x,z), mx=x+bn*.55, tx=x+bn*1.15, ty=y+1.8-Math.abs(bn)*.5; B.cone([x,y-.05,z],[mx,y+.9,z],.03,.03,c,0,5); B.cone([mx,y+.9,z],[tx,ty,z],.03,.028,c,0,5); B.sphere([tx,ty,z],.03,c,0,4,3); };
     if(g.type==='gs'){ for(const [xa,xb] of [[g.a.x-.75,g.a.x],[g.b.x,g.b.x+.75]]){ pole(xa,g.a.z,0); pole(xb,g.a.z,0); const ya=gy(xa,g.a.z), yb=gy(xb,g.a.z);
-        B.quad([xa,ya+.9,g.a.z],[xb,yb+.9,g.a.z],[xb,yb+1.72,g.a.z],[xa,ya+1.72,g.a.z],c,4); } }
+        // storslalomflaggan buktar och fladdrar i vinden
+        const tw=performance.now()/1000, wd=(R.wx.wind||0), K=4; for(let k=0;k<K;k++){ const f0=k/K, f1=(k+1)/K, x0=xa+(xb-xa)*f0, x1=xa+(xb-xa)*f1, y0=ya+(yb-ya)*f0, y1=ya+(yb-ya)*f1;
+          const bow=f=>Math.sin(f*Math.PI)*(.05+Math.abs(wd)*.06)*Math.sign(wd||1)+Math.sin(tw*7+f*5+g.a.z)*.025*(.4+Math.abs(wd));
+          B.quad([x0,y0+.9,g.a.z+bow(f0)],[x1,y1+.9,g.a.z+bow(f1)],[x1,y1+1.72,g.a.z+bow(f1)*1.2],[x0,y0+1.72,g.a.z+bow(f0)*1.2],c,4); } } }
     else { const away=g.type==='closed'?(g.aim.x>g.a.x?-1:1):(g.side||1)*-1;
       if(g.type==='single') pole(g.turn.x,g.turn.z,bend*away);
       else if(g.type==='closed'){ pole(g.a.x,g.a.z,bend*away); pole(g.b.x,g.b.z,0); }
       else { const tA=Math.abs(g.a.x-g.turn.x)<.01; pole(g.a.x,g.a.z,tA?bend*away:0); pole(g.b.x,g.b.z,!tA?bend*away:0); } } }
+  // det som rör sig i vinden: banderoller, flaggor vid målet och snödrev längs marken
+  function glDyn(B,s,zA,zB,dt){ const t=performance.now()/1000, wd=R.wx.wind||0, aw=Math.abs(wd);
+    for(const o of GLDYN){
+      if(o.t==='banner'){ if(o.z<zA||o.z>zB) continue; const z2=o.z+4, x1=o.x-o.sd*.06, x2=mid(z2)+o.sd*(halfAt(z2)+1.19), K=6;
+        for(let k=0;k<K;k++){ const f0=k/K, f1=(k+1)/K, wv=f=>o.sd*(Math.sin(t*3.2+f*7+o.z)*.05*(.5+aw)+Math.sin(f*Math.PI)*.05*wd);
+          const X=f=>x1+(x2-x1)*f, Z=f=>o.z+(z2-o.z)*f, Y=f=>gy(X(f),Z(f));
+          B.quad([X(f0)+wv(f0),Y(f0)+.15,Z(f0)],[X(f1)+wv(f1),Y(f1)+.15,Z(f1)],[X(f1)+wv(f1)*1.3,Y(f1)+.95,Z(f1)],[X(f0)+wv(f0)*1.3,Y(f0)+.95,Z(f0)],[1,1,1],4);
+          if(f0>=.1&&f1<=.9) B.quad([X(f0)+wv(f0)-o.sd*.02,Y(f0)+.42,Z(f0)],[X(f1)+wv(f1)-o.sd*.02,Y(f1)+.42,Z(f1)],[X(f1)+wv(f1)*1.2-o.sd*.02,Y(f1)+.68,Z(f1)],[X(f0)+wv(f0)*1.2-o.sd*.02,Y(f0)+.68,Z(f0)],[.88,.11,.28],4); } }
+      else if(o.t==='flags' && o.poles && o.z>zA-30 && o.z<zB+30){ o.poles.forEach((p,pi)=>{ const dir=wd>=0?1:-1, Kx=6, Ky=3, Lf=1.7, Hf=1.05;
+          const pt=(i,j)=>{ const u=i/Kx, v=j/Ky; return [p[0]+dir*u*Lf*(.75+.25*Math.min(1,aw)), p[1]-v*Hf-u*u*(.35-.25*Math.min(1,aw)), p[2]+Math.sin(t*(5+aw*3)+u*5+pi)*u*.22*(.4+aw*.6)]; };
+          const sw=pi%2===0; for(let i=0;i<Kx;i++) for(let j=0;j<Ky;j++){ const yel = sw ? (j===1 || i===2) : false, cl = sw ? (yel?[.99,.8,.05]:[.02,.33,.66]) : (j===1?[.95,.95,.95]:[.85,.12,.25]);
+            B.quad(pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1),cl,4); } }); }
+    }
+    // snödrev: korn som blåser längs snön i vindens riktning
+    const N=Math.round(Math.min(90,aw*55)); R.drift=R.drift||[]; const D=R.drift;
+    while(D.length<N){ const z=s.z+4+Math.random()*55, x=mid(z)+(Math.random()*2-1)*(halfAt(z)+14); D.push({x,z,h:.03+Math.random()*.35,t:1.2+Math.random()*1.8,v:(2.5+Math.random()*4)*Math.sign(wd||1)*Math.max(.6,aw),r:.018+Math.random()*.03,ph:Math.random()*6}); }
+    if(D.length>N) D.length=N;
+    for(let i=0;i<D.length;i++){ const d=D[i]; d.t-=dt; d.x+=d.v*dt; d.z+=Math.sin(t*2+d.ph)*.3*dt; if(d.t<=0||d.z<s.z-2){ D.splice(i,1); i--; continue; }
+      B.sphere([d.x,gy(d.x,d.z)+d.h+Math.sin(t*6+d.ph)*.04,d.z],d.r,[1,1,1],2,4,2); }
+  }
   function glFrame(dt){
-    if(GLW!==R.C) glBuild();
+    if(GLW!==R.C || GLWX!==R.wx.kind) glBuild();
     const s=meSk(), DD=R.camO?DSO:DS.on?DS:null; let C;
     if(DD){ DCUR=DD; const fx=(mid(s.z+6)-mid(s.z-6))/12; C=DRONE.solve(DD,{x:s.x,y:elev(s.z)+1,z:s.z},fx,1,dt,W,H,z=>elev(z)); GC.init=0; }
     else { // åkarvyn: kameran följer snett bakom och ovanför, tittar utför förbi åkaren
@@ -854,9 +930,11 @@ const SLALOM = (()=>{
       for(const q of L){ if(q[0]==='c') B.capsule(q[1],q[2],q[3],q[4],q[5],0,7); else if(q[0]==='s') B.sphere(q[1],q[2],q[3],0,8,5);
         else if(q[0]==='ski'){ const p=q[1]; B.tri(p[0],p[1],p[2],q[2],4); B.tri(p[0],p[2],p[4],q[2],4); B.tri(p[4],p[2],p[3],q[2],4); const a=V3.mix(p[0],p[1],.5), b=V3.mix(p[2],p[4],.5); B.cone([a[0],a[1]+.006,a[2]],[b[0],b[1]+.006,b[2]],.014,.014,q[3],0,3); }
         else if(q[0]==='helm'){ B.sphere(q[1],.128,q[3],0,10,6); B.sphere(V3.add(q[1],q[2],.07),.078,'#111827',0,8,5); B.sphere(V3.add(q[1],q[2],.092),.062,[1,.55,.1],0,8,5); B.sphere(V3.add(q[1],[0,1,0],.05),.1,q[4],0,6,3); } } }
+    glDyn(B,s,zA,zB,dt);
     R.parts=R.parts.filter(p=>(p.t-=dt)>0); for(const p of R.parts){ p.x+=p.vx*dt; p.z+=p.vz*dt; p.y+=p.vy*dt; p.vy-=9*dt; B.sphere([p.x,gy(p.x,p.z)+Math.max(.02,p.y),p.z],.04*(p.r||1),[1,1,1],2,4,3); }
-    const sn=T.M.D.sun, sl=Math.hypot(sn[0],sn[1],sn[2])||1;
-    SLGL.render({C,W,H,sun:[sn[0]/sl,sn[1]/sl,sn[2]/sl],wx:R.wx,focus:[s.x,gy(s.x,s.z),s.z+(DD?0:22)],shadowR:DD?95:70,time:now()});
+    const sn0=T.M.D.sun, lowS=R.wx.kind==='cold'?.55:R.wx.kind==='dusk'?.22:1, sn=[sn0[0],sn0[1]*lowS,sn0[2]], sl=Math.hypot(sn[0],sn[1],sn[2])||1;   // låg sol en kall dag och i skymningen
+    const vfog=R.wx.vfog?[T.M.D.lake+95-T.H0,120,.95]:null;
+    SLGL.render({C,W,H,sun:[sn[0]/sl,sn[1]/sl,sn[2]/sl],wx:R.wx,vfog,focus:[s.x,gy(s.x,s.z),s.z+(DD?0:22)],shadowR:DD?95:70,time:now()});
     // missad port: rött kryss ovanpå 3D-bilden, som i den enkla grafiken
     for(const gs of R.C.gates) for(const g of gs){ if(g.pass!==false||g.zmax<zA||g.zmin>zB) continue; const q=SLGL.project(C,W,H,[g.aim.x,gy(g.aim.x,g.aim.z),g.aim.z]); if(!q||q[0]<-40||q[0]>W+40) continue;
       ctx.fillStyle='rgba(239,68,68,.9)'; ctx.font=`900 ${Math.max(10,q[2]*.9)}px system-ui`; ctx.textAlign='center'; ctx.textBaseline='alphabetic'; ctx.fillText('✕',q[0],q[1]-q[2]*.6); }

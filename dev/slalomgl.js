@@ -4,7 +4,7 @@
 const SLGL=(()=>{ function mkGL(){
   const FL=10;                                   // flyttal per hörn: läge 3, normal 3, färg 3, material 1
   // material: 0 föremål · 1 pistad snö · 2 orörd snö · 3 olyst (färg i snön) · 4 tunn yta, lyst från båda håll
-  //           5 billack (blank, speglar himlen) · 6 glas · 7 krom · 8 självlysande (lyktor)
+  //           5 billack (blank, speglar himlen) · 6 glas · 7 krom · 8 självlysande (lyktor) · 9 fjärran fjäll (snö, svagare dis)
   let gl=null, cv=null, PM=null, PSH=null, PSKY=null, quadB=null, meshes=[], sets={'':[]}, dynB=null, dynBuf=null, sh=null, bad=false;
   const HEX={}; const hex=h=>HEX[h]||(HEX[h]=[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255]);
   const col=c=>typeof c==='string'?(c[0]==='#'&&c.length===7?hex(c):c[0]==='#'&&c.length===4?hex('#'+c[1]+c[1]+c[2]+c[2]+c[3]+c[3]):[.5,.5,.5]):c;
@@ -54,14 +54,15 @@ const SLGL=(()=>{ function mkGL(){
 uniform mat4 uVP, uLVP; varying vec3 vW, vN, vC; varying float vM, vD; varying vec4 vS;
 void main(){ vW=aP; vN=aN; vC=aC; vM=aM; vS=uLVP*vec4(aP,1.); vec4 p=uVP*vec4(aP,1.); vD=p.w; gl_Position=p; }`;
   const FS=PREC+`varying vec3 vW, vN, vC; varying float vM, vD; varying vec4 vS;
-uniform vec3 uL, uSun, uAmb, uFog, uCam, uEnvZ, uEnvH, uGnd; uniform float uFogD, uShK, uShOn, uTex, uOpq; uniform sampler2D uSh;
+uniform vec3 uL, uSun, uAmb, uFog, uCam, uEnvZ, uEnvH, uGnd, uVF, uVFc; uniform float uFogD, uShK, uShOn, uTex, uOpq; uniform sampler2D uSh;
 float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float shadow(float bias){ if(uShOn<.5) return 1.; vec3 s=vS.xyz*.5+.5; if(s.x<0.||s.x>1.||s.y<0.||s.y>1.||s.z>1.) return 1.;
   float r=0.; r+=step(s.z-bias,texture2D(uSh,s.xy+vec2(-.6,-.6)*uTex).r); r+=step(s.z-bias,texture2D(uSh,s.xy+vec2(.6,-.6)*uTex).r);
   r+=step(s.z-bias,texture2D(uSh,s.xy+vec2(-.6,.6)*uTex).r); r+=step(s.z-bias,texture2D(uSh,s.xy+vec2(.6,.6)*uTex).r); r+=step(s.z-bias,texture2D(uSh,s.xy).r);
   vec2 e=abs(s.xy-.5)*2.; return mix(r*.2,1.,smoothstep(.82,1.,max(e.x,e.y))); }
 void main(){
-  vec3 N=normalize(vN), c=vC; float m=vM, al=1.;
+  vec3 N=normalize(vN), c=vC; float m=vM, al=1., farK=1.;
+  if(m>8.5){ m=2.; farK=.16; }
   if(m>2.5&&m<3.5){ c=vC*(uAmb+uSun*.55*mix(1.-uShK,1.,shadow(.0004))); }
   else if(m>7.5){ c=vC; }
   else if(m>4.5){ // blanka ytor: lack, glas och krom speglar himmel och mark
@@ -86,7 +87,8 @@ void main(){
       c+=uSun*s*(sp*.3+g*(.25+sp*3.)*clamp(1.-vD/55.,0.,1.)*uShK); }
   }
   c=1.-exp(-2.15*c);
-  c=mix(c,uFog,clamp(1.-exp(-vD*uFogD),0.,1.));
+  c=mix(c,uFog,clamp(1.-exp(-vD*uFogD*farK),0.,1.));
+  if(uVF.z>0.){ float hk=smoothstep(0.,1.,clamp((uVF.x-vW.y)/uVF.y,0.,1.)); c=mix(c,uVFc,hk*uVF.z*(.45+.55*clamp(1.-exp(-vD*.003),0.,1.))); }   // dimma som ligger i dalen
   gl_FragColor=vec4(c*al,al);
 }`;
   const VSH=`attribute vec3 aP; uniform mat4 uLVP; void main(){ gl_Position=uLVP*vec4(aP,1.); }`;
@@ -159,7 +161,13 @@ void main(){ float X=vQ.x*uK.x, Y=(vQ.y-uOy)*uK.y, Z0=Y*uR.z+uR.w, dy=Y*uR.w-uR.
 
   const LOOK={ sun:{zen:[.17,.40,.80],hor:[.76,.86,.96],sunC:[1,.93,.8],sun:[1.02,.86,.6],amb:[.40,.49,.68],shK:.8,cloud:.12},
                cloud:{zen:[.56,.61,.69],hor:[.80,.83,.87],sunC:[.3,.3,.3],sun:[.5,.48,.44],amb:[.6,.64,.72],shK:.4,cloud:.92},
-               snow:{zen:[.72,.75,.8],hor:[.86,.88,.91],sunC:[.12,.12,.12],sun:[.33,.32,.31],amb:[.72,.75,.8],shK:.22,cloud:1} };
+               snow:{zen:[.72,.75,.8],hor:[.86,.88,.91],sunC:[.12,.12,.12],sun:[.33,.32,.31],amb:[.72,.75,.8],shK:.22,cloud:1},
+               // kall, klar vinterdag: djupblå himmel, låg och varm sol, långa skarpa skuggor
+               cold:{zen:[.07,.26,.70],hor:[.64,.79,.96],sunC:[1,.88,.7],sun:[1.08,.8,.52],amb:[.33,.44,.68],shK:.88,cloud:.03},
+               // sol över, dimma nere i dalen
+               valfog:{zen:[.16,.39,.80],hor:[.80,.87,.95],sunC:[1,.93,.82],sun:[1,.87,.64],amb:[.42,.51,.69],shK:.78,cloud:.18},
+               // kvällsåkning i skymningen: lila himmel, sista solen vid horisonten, strålkastare längs backen
+               dusk:{zen:[.06,.09,.24],hor:[.58,.44,.6],sunC:[1,.48,.22],sun:[.5,.3,.2],amb:[.2,.23,.4],shK:.5,cloud:.3} };
   let stats={tris:0};
   // o: {C:{x,y,z,yaw,pitch,f}, W,H, sun:[x,y,z], wx:{kind,fog}, focus:[x,y,z], time}
   function render(o){
@@ -182,6 +190,7 @@ void main(){ float X=vQ.x*uK.x, Y=(vQ.y-uOy)*uK.y, Z0=Y*uR.z+uR.w, dy=Y*uR.w-uR.
     if(sh){ gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,sh.d); gl.uniform1i(PM.u.uSh,0); }
     gl.uniform3fv(PM.u.uEnvZ,lk.zen); gl.uniform3fv(PM.u.uEnvH,lk.hor); gl.uniform3fv(PM.u.uGnd,o.ground||[.45,.45,.47]); gl.uniform1f(PM.u.uOpq,1);
     if(o.fogD!=null) gl.uniform1f(PM.u.uFogD,o.fogD);
+    const vf=o.vfog; gl.uniform3f(PM.u.uVF,vf?vf[0]:0,vf?vf[1]:1,vf?vf[2]:0); gl.uniform3f(PM.u.uVFc,.9,.92,.95);
     drawAll(PM,true,false);
     if(o.glass&&o.glass.n){ // genomskinligt glas sist, utan att skriva djup
       gl.bindBuffer(gl.ARRAY_BUFFER,dynBuf); gl.bufferData(gl.ARRAY_BUFFER,o.glass.f.subarray(0,o.glass.n*FL),gl.DYNAMIC_DRAW); bindAttr(PM,true);
