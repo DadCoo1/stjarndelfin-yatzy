@@ -784,12 +784,14 @@
       if(my&&me===cur){
         if(g.ph==='roll'){
           if(jailed) btns=`<button class="pri" data-rb="roll">🎲 Försök slå dubbelt (${3-g.jail[cur]} kvar)</button><button data-rb="bail" ${g.cash[cur]<T.bail?'disabled':''}>Betala ${kr(T.bail)}</button>${g.jc[cur].length?'<button data-rb="jcard">🎟️ Frikort</button>':''}`;
-          else btns=`<button class="pri rbroll" data-rb="roll">🎲 ${g.again?'Kasta igen':'Kasta'}</button>`;
+          else btns=`<button class="pri rbroll" data-rb="roll">🎲 ${mode==='online'?'':esc(bare(nm(g,cur)))+', '}${g.again?(mode==='online'?'Kasta igen':'kasta igen'):(mode==='online'?'Kasta':'kasta')}</button>`;
         } else if(g.ph==='end') btns=`<button class="pri" data-rb="end">Klar ✔</button>`;
       } else if(!g.over) main+=`<div class="rbwait">${isAI(cur)?'🤖 ':''}${esc(nm(g,cur))}${jailed?' sitter i häktet och':''} ${g.ph==='end'?'avslutar turen…':'ska kasta…'}</div>`;
     }
     const hold = !(o&&o.noHold) && (anim || (g.mv && g.mv.t!==mvSeenT));
-    return `${o&&o.noDice?'':diceHTML(g)}<div class="rbpanel ${hold?'rbhold':''}">${main}${btns?`<div class="rbbtns">${btns}</div>`:''}</div>`;
+    // vems tur: tydlig rad överst i panelen med spelarens pjäs och färg
+    const turn = g.over ? '' : `<div class="rbturn ${my&&me===cur?'me':''}" style="--c:${TOK[cur].c}"><span>${TOK[cur].e}</span>${my&&me===cur&&mode==='online'?'Din tur':`${esc(gen(nm(g,cur)))} tur`}${isAI(cur)?' 🤖':''}</div>`;
+    return `${o&&o.noDice?'':diceHTML(g)}<div class="rbpwrap">${turn}<div class="rbpanel ${hold?'rbhold':''} ${turn?'hasturn':''}">${main}${btns?`<div class="rbbtns">${btns}</div>`:''}</div></div>`;
   }
   function headHTML(g){
     const me=viewSeat();
@@ -1023,6 +1025,12 @@
 @keyframes rbpulse{50%{stroke-width:6}}
 .rbmid{position:absolute;left:16.4%;right:16.4%;top:28%;bottom:15.4%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;pointer-events:none}
 .rbmid > *{pointer-events:auto}
+.rbpwrap{position:relative;width:100%;min-height:0;max-height:100%;flex:0 1 auto;display:flex;flex-direction:column}
+.rbpwrap>.rbpanel{max-height:none;min-height:0;flex:0 1 auto}
+.rbturn{position:absolute;z-index:2;left:50%;top:0;transform:translate(-50%,-55%);white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:5px;margin:0;padding:2px 10px 2px 3px;width:max-content;max-width:100%;border-radius:99px;font-weight:700;font-size:13px;line-height:1.2;background:var(--c);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.rbturn span{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.9);font-size:12px;text-shadow:none}
+.rbpanel.hasturn{padding-top:13px}
+.rbturn.me{animation:rbturnp 1.6s ease-in-out infinite}@keyframes rbturnp{50%{box-shadow:0 0 0 4px rgba(255,255,255,.35),0 2px 12px var(--c)}}
 .rbpanel{width:100%;max-height:100%;overflow:auto;padding:8px 10px;border-radius:16px;background:rgba(10,16,36,.72);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#f1f5f9;text-align:center;font-size:13px;transition:opacity .25s}
 body.w-gl .rbpanel{backdrop-filter:none;background:rgba(10,16,36,.86)}
 .rbpanel.rbhold .rbbtns,.rbpanel.rbhold .rbdeed,.rbpanel.rbhold .rbcard{opacity:0;pointer-events:none}
