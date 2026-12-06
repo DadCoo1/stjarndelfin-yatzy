@@ -302,7 +302,7 @@
   /* ---------- meny ---------- */
   let ofFresh=false;
   let ofBoardT = lsGet('of_board')==='rand' ? 'rand' : 'std';
-  let ofLevel='medium', ofLang=LANGS[lsGet('of_lang')]?lsGet('of_lang'):'sv';
+  let ofLevel=['easy','medium','hard'].includes(lsGet('of_lvl'))?lsGet('of_lvl'):'medium', ofLang=LANGS[lsGet('of_lang')]?lsGet('of_lang'):'sv';
   window.showOrdfajtMenu=function(){
     useLang(ofLang); loadDict(ofLang).catch(()=>{});
     const L=listsLoad(); chosenLists=new Set([...chosenLists].filter(id=>L.some(l=>l.id===id)));
@@ -418,7 +418,7 @@
       switch(a){
         case 'lang': ofLang=b.dataset.l; lsSet('of_lang',ofLang); sfx.bubble(); showOrdfajtMenu(); return;
         case 'bt': ofBoardT=b.dataset.l; lsSet('of_board',ofBoardT); document.getElementById('ofBT').innerHTML=btHTML(); sfx.bubble(); return;
-        case 'lvl': ofLevel=b.dataset.l; document.getElementById('ofLvl').innerHTML=lvlHTML(); sfx.bubble(); return;
+        case 'lvl': ofLevel=b.dataset.l; lsSet('of_lvl',ofLevel); document.getElementById('ofLvl').innerHTML=lvlHTML(); sfx.bubble(); return;
         case 'pick': { const id=b.dataset.id; chosenLists.has(id)?chosenLists.delete(id):chosenLists.add(id); showOrdfajtMenu(); return; }
         case 'lists': openModal(listsHTML(),'oflists'); return;
         case 'menu': showOrdfajtMenu(); return;
