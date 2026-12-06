@@ -605,7 +605,7 @@ document.addEventListener('keydown',e=>{
 });
 
 /* ---------- meny för ett spel ---------- */
-let gLevel='easy';
+let gLevel=lsGet('g_lvl')||'easy';   // senaste valda svårighet sparas
 function showGameMenu(kind){
   if(kind==='kina' && typeof showKinaMenu==='function') return showKinaMenu();
   if(kind==='ordfajt' && typeof showOrdfajtMenu==='function') return showOrdfajtMenu();
@@ -627,7 +627,7 @@ function gLevelHTML(){ return `<button data-g2="lvl" data-l="easy" class="${gLev
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-g2]'); if(!b) return;
   const k=b.dataset.k, a=b.dataset.g2;
-  if(a==='lvl'){ gLevel=b.dataset.l; document.getElementById('segg').innerHTML=gLevelHTML(); sfx.bubble(); return; }
+  if(a==='lvl'){ gLevel=b.dataset.l; lsSet('g_lvl',gLevel); document.getElementById('segg').innerHTML=gLevelHTML(); sfx.bubble(); return; }
   const n=(document.getElementById('nm')?.value||'').trim();
   if(a==='ai'){ const nm=n||'Du'; lsSet('ry_name',nm); unlockAudio(); startGameLocal(k, nm, gLevel); }
   if(a==='host'){ if(!n){ toast('Skriv ditt namn 🐬'); return; } lsSet('ry_name',n); unlockAudio(); closeModal(); hostGame(n,'free',k); }

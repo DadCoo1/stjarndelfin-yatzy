@@ -227,9 +227,9 @@ const INV = (()=>{
       const cps=[]; for(let l=1;l<=ck;l+=5) cps.push(l);
       o.innerHTML=`<div class="iv-card"><div class="iv-title">SPACE<br>ATTACK</div><div class="iv-sub">Försvara FrauLeins galax! 👾</div>
         <div class="iv-stats"><span>🏆 Rekord <b>${sv.best}</b></span><span>🚀 Högsta nivå <b>${sv.maxLevel}</b></span></div>
-        <button class="iv-btn" data-iv="go" data-l="1">▶ Starta nivå 1</button>
+        ${sv.maxLevel>1?`<button class="iv-btn" data-iv="go" data-l="${sv.maxLevel}">▶ Fortsätt på nivå ${sv.maxLevel}</button>`:''}
+        <button class="iv-btn ${sv.maxLevel>1?'alt':''}" data-iv="go" data-l="1">${sv.maxLevel>1?'↺ Börja om från nivå 1':'▶ Starta nivå 1'}</button>
         <button class="iv-btn alt" data-duel="names" data-k="inv">👥 Turas om på samma enhet</button>
-        ${ck>1?`<button class="iv-btn alt" data-iv="go" data-l="${ck}">⏩ Fortsätt från nivå ${ck}</button>`:''}
         ${cps.length>2?`<div class="iv-cps">${cps.slice(-12).map(l=>`<button data-iv="go" data-l="${l}">${l}</button>`).join('')}</div>`:''}
         <div class="iv-help">${FINE_PTR?'⬅ ➡ styr · Mellanslag skjuter · P pausar':'Håll fingret på skärmen och dra – skeppet följer och skjuter av sig självt'}<br>Varje 10:e nivå väntar en boss. Fånga ⚡ 🔥 🛡️ ❤️!</div></div>`;
     } else if(overlay==='pause'){

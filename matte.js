@@ -548,6 +548,7 @@ const MATTE = (() => {
       <div class="mfx-hero">${mascot('happy','#f59e0b')}<div><h3>Mattefnatte</h3><small>⭐ ${allStars()} stjärnor · klarad nivå = +10 🫧</small></div></div>
       <button class="mfx-daily ${dd?'done':''}" data-mf="daily"><span>📅</span><b>Dagens matte</b><small>${dd?`✅ ${dd.n} av 10 rätt · ny imorgon`:esc(dailyLine())}</small></button>
       <div class="mfx-chips">${chips}</div>
+      ${(()=>{ const nx=Math.min(LEVELS, topLevel(tp)+1), done=starsOf(tp,nx)>0; return `<button class="mfx-cont" data-mf="go" data-tp="${tp}" data-lv="${nx}">▶ ${topLevel(tp)?(done?'Spela nivå':'Fortsätt på nivå'):'Börja på nivå'} ${nx}</button>`; })()}
       <div class="mfx-map" style="height:${46+Math.ceil(LEVELS/3)*78-20}px"><svg viewBox="0 0 320 ${46+Math.ceil(LEVELS/3)*78-20}" preserveAspectRatio="none"><path d="${path}" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><path d="${path}" fill="none" stroke="var(--c)" stroke-width="4" stroke-dasharray="2 12" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/></svg>${ages}${nodes}</div>
       <div class="setnote" style="text-align:center">10 uppgifter per nivå · 8 rätt ★ · 9 rätt ★★ · alla rätt ★★★<br>Varje åldersgrupp kan påbörjas direkt.</div>
       <button class="mfx-duelbtn" data-mf="duel">⚔️ Duell online</button>
@@ -630,6 +631,7 @@ const MATTE = (() => {
 @keyframes mfcur{50%{transform:translate(-50%,-56%)}}
 .mfx-ns{position:absolute;left:50%;bottom:-17px;transform:translateX(-50%);display:flex;gap:1px;font-size:13px}.mfx-ns i{font-style:normal;color:rgba(255,255,255,.22)}.mfx-ns i.on{color:#facc15;text-shadow:0 1px 0 #92400e}
 .mfx-age{position:absolute;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.12)}
+.mfx-cont{width:100%;margin:0 0 8px;padding:13px;border:0;border-radius:16px;color:#fff;font:700 17px Fredoka,system-ui;background:linear-gradient(135deg,var(--c),var(--d));box-shadow:0 6px 16px rgba(0,0,0,.35),inset 0 -3px 0 rgba(0,0,0,.2)}
 .mfx-duelbtn{width:100%;margin-top:6px;padding:12px;border-radius:16px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#fff;font:600 16px Fredoka,system-ui}
 .mfx-duelbox{display:none;padding:6px 2px}.mfx-duelbox.open{display:block}
 @media (max-height:700px){.mfx-pad button{height:46px}.mfx-ok{height:48px}.mfx-card{padding:16px 12px}.mfx-mascot{width:52px;height:60px}}

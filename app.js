@@ -21,7 +21,7 @@
   if(!same || !/[?&]bot=1/.test(location.search)){ document.documentElement.innerHTML=''; throw new Error('Inramning blockerad'); }
 })();
 /* ================= Version & utvecklingsläge ================= */
-const APP_VERSION='2026.12.06.3';
+const APP_VERSION='2026.12.06.4';
 const DEV = /\/dev(\/|$)/.test(location.pathname);      // testversionen ligger i mappen /dev/
 const BOT = /[?&]bot=1/.test(location.search) && window.parent!==window;   // osynlig ekokompis i en ram
 const LSP = DEV ? (BOT ? 'dev:bot:' : 'dev:') : (BOT ? 'bot:' : '');    // egen sparad data i testversionen
@@ -2386,7 +2386,7 @@ function showLocal(){
     <label>Hur spelar ni?</label><div class="seg" id="seg">${segHTML()}</div>${hrHTML()}
     <div class="btns"><button data-act="close">Avbryt</button><button class="pri" data-act="local">Starta 🚀</button></div>`);
 }
-let chosenLevel='easy';
+let chosenLevel=lsGet('ya_lvl')||'easy';
 function showAI(){
   openModal(`<h3>🤖 Spela mot Blixt</h3><p>Blixt är en robotdelfin som älskar tärningar.</p>
     <label>Ditt namn</label><input id="nm" maxlength="14" value="${esc(lsGet('ry_name')||'')}" placeholder="Ditt namn">
@@ -2807,7 +2807,7 @@ document.addEventListener('click', e=>{
     case 'setwake': wakeOn=b.dataset.v==='1'; lsSet('ry_wake',wakeOn?'1':'0'); wakeOn?keepAwake():releaseWake(); showSettings(); break;
     case 'newai': chosenOrder='free'; showAI(); break;
     case 'newsolo': chosenOrder='free'; showSolo(); break;
-    case 'lvl': chosenLevel=b.dataset.l; document.getElementById('segl').innerHTML=segLevelHTML(); sfx.bubble(); break;
+    case 'lvl': chosenLevel=b.dataset.l; lsSet('ya_lvl',chosenLevel); document.getElementById('segl').innerHTML=segLevelHTML(); sfx.bubble(); break;
     case 'startai': { const n=val('nm')||'Du'; lsSet('ry_name',n); closeModal(); startLocal([n,AI_NAME],chosenOrder,[false,chosenLevel]); break; }
     case 'startsolo': { const n=val('nm')||'Du'; lsSet('ry_name',n); closeModal(); startLocal([n],chosenOrder,null); break; }
     case 'lobby': goLobby(); break;
