@@ -21,7 +21,7 @@
   if(!same || !/[?&]bot=1/.test(location.search)){ document.documentElement.innerHTML=''; throw new Error('Inramning blockerad'); }
 })();
 /* ================= Version & utvecklingsläge ================= */
-const APP_VERSION='2026.12.05.4-dev';
+const APP_VERSION='2026.12.06.1-dev';
 const DEV = /\/dev(\/|$)/.test(location.pathname);      // testversionen ligger i mappen /dev/
 const BOT = /[?&]bot=1/.test(location.search) && window.parent!==window;   // osynlig ekokompis i en ram
 const LSP = DEV ? (BOT ? 'dev:bot:' : 'dev:') : (BOT ? 'bot:' : '');    // egen sparad data i testversionen
@@ -1498,6 +1498,11 @@ function popWeekNo(key){ const d=new Date(key+'T12:00:00'); d.setDate(d.getDate(
 function popWeeks(){ try{ return JSON.parse(lsGet('ry_popweeks')||'{}')||{}; }catch(e){ return {}; } }
 function popLog(pts){ const W=popWeeks(), k=popWk(); W[k]=(W[k]||0)+pts; const ks=Object.keys(W).sort(); while(ks.length>104) delete W[ks.shift()]; lsSet('ry_popweeks',JSON.stringify(W)); lsSet('ry_pops_all',String((+lsGet('ry_pops_all')||0)+pts)); }
 // automatisk nollställning: första gången bubblorna används en ny vecka (måndag) börjar räknaren om
+// bubbelpoäng som belöning från spel (t.ex. klarad nivå i Mattefnatte)
+function awardPops(pts,msg){ pts=Math.max(0,Math.min(1000,pts|0)); if(!pts) return; popWeekCheck(); popCount+=pts; lsSet('ry_pops',String(popCount)); popLog(pts);
+  const c=document.getElementById('popc'); if(c){ c.textContent='🫧 '+popCount; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
+  if(typeof SCENES!=='undefined'){ try{ SCENES.check(); if(c) c.classList.toggle('canbuy',SCENES.affordable()); }catch(e){} }
+  if(msg) toast(msg,2400); }
 function popWeekCheck(){ const k=popWk(); if(!lsGet('ry_pops_all')) lsSet('ry_pops_all',String(popCount));   /* tidigare poäng räknas in i totalen */ if(lsGet('ry_pop_auto')==='1' && lsGet('ry_pop_wk') && lsGet('ry_pop_wk')!==k){ popCount=0; lsSet('ry_pops','0'); } lsSet('ry_pop_wk',k); const c=document.getElementById('popc'); if(c) c.textContent='🫧 '+popCount; }
 function showPopStats(){ popWeekCheck(); const W=popWeeks(), k=popWk(), ks=Object.keys(W).sort(), best=ks.reduce((b,x)=>W[x]>(W[b]||0)?x:b,''), auto=lsGet('ry_pop_auto')==='1', all=+lsGet('ry_pops_all')||popCount;
   const last=[]; for(let i=7;i>=0;i--){ const d=popMonday(); d.setDate(d.getDate()-7*i); const key=popWk(d.getTime()); last.push([key,W[key]||0]); }
@@ -2569,6 +2574,7 @@ const LOBBY_CATS=[
   ['♟️','Strategi & brädspel',['rack','kina','othello','c4','gomoku','ships','mm']],
   ['🔤','Ordspel',['ordfajt','wordle','hang']],
   ['🧩','Pussel & minne',['sudoku','memory','mahjong']],
+  ['🧮','Matte',['matte']],
   ['⛷️','Sport & arkad',['race','slalom','skidskytte','pong','inv']]
 ];
 const TILE_DESC={ships:'Mot datorn eller en kompis', mm:'Knäck den hemliga färgkoden', hang:'Gissa ordet innan gubben hängs', kina:'2–6 spelare · online eller mot datorn',
