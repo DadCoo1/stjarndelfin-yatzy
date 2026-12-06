@@ -216,8 +216,14 @@
     const D=g.decks[deck]; if(!D.length) return;
     const k=D.shift(), c=TH(g)[deck][k];
     if(c.a==='free'){ g.jfree[deck]=s; g.jc[s].push(deck); } else D.push(k);
-    g.card={deck,k,s,t:Date.now()+Math.random()};
+    // kortet dras men vänds och används först när spelaren trycker (fas 'card')
+    g.card={deck,k,s,t:Date.now()+Math.random(),open:false}; g.ph='card';
+    log(g,`${deck==='ch'?'❓':'🛡️'} ${nm(g,s)} drog ett ${deck==='ch'?'chanskort':'kort från '+TH(g).cmName}`);
+  }
+  function useCard(g){
+    const C=g.card, s=C.s, deck=C.deck, c=TH(g)[deck][C.k];
     log(g,`${deck==='ch'?'❓':'🛡️'} ${nm(g,s)}: ${cardText(g,c)}`);
+    C.done=true; g.ph='x';
     switch(c.a){
       case 'money': if(c.v>0) g.cash[s]+=c.v; else pay(g,s,[[-2,-c.v]]); break;
       case 'to': moveTo(g,s,c.v); land(g,s); break;
@@ -231,7 +237,7 @@
   }
 
   /* ---------- turen ---------- */
-  function cont(g){ if(g.over||['buy','auction','debt'].includes(g.ph)) return; g.ph = (g.again && g.jail[g.cur]<0) ? 'roll' : 'end'; }
+  function cont(g){ if(g.over||['buy','auction','debt','card'].includes(g.ph)) return; g.ph = (g.again && g.jail[g.cur]<0) ? 'roll' : 'end'; }
   function nextPlayer(g){
     const n=g.names.length; let s=g.cur;
     for(let k=1;k<=n;k++){ const c=(g.cur+k)%n; if(!g.out[c]){ s=c; break; } }
@@ -338,6 +344,12 @@
       g.trade={from:seat,to:a.to,give:{p:a.give.p.slice(),c:a.give.c,j:a.give.j},get:{p:a.get.p.slice(),c:a.get.c,j:a.get.j},t:Date.now()+Math.random()};
       log(g,`🤝 ${nm(g,seat)} föreslog ett byte med ${nm(g,a.to)}`); return true;
     }
+    if(g.ph==='card'){
+      if(!g.card||seat!==g.card.s) return false;
+      if(a.type==='flip'){ if(g.card.open) return false; g.card.open=true; g.card.t=Date.now()+Math.random(); return true; }
+      if(a.type==='cardok'){ if(!g.card.open) return false; useCard(g); cont(g); return true; }
+      return false;
+    }
     if(g.ph==='roll'){
       const jailed=g.jail[seat]>=0;
       if(a.type==='bail'){ if(!jailed||g.cash[seat]<T.bail) return false; g.cash[seat]-=T.bail; credit(g,-2,T.bail); g.jail[seat]=-1; log(g,`🔓 ${nm(g,seat)} betalade ${kr(T.bail)} och är fri`); return true; }
@@ -429,6 +441,7 @@
     return {type:'offer',to:best.o,give:best.give,get:best.get};
   }
   function aiAct(g,s){
+    if(g.ph==='card') return {type: g.card&&g.card.open ? 'cardok' : 'flip'};
     if(g.ph==='tok'){ const free=TOK.map((_,i)=>i).filter(i=>!g.tk.includes(i)); return {type:'tok', t:free[Math.floor(Math.random()*free.length)]}; }
     const hard=g.ai[s]==='hard', sp=SP(g);
     if(g.trade && g.trade.to===s){
@@ -483,8 +496,9 @@
       if(n<2) return false;
       if(!okA(g.cash,n,v=>Number.isFinite(v)&&Math.abs(v)<1e9)||!okA(g.pos,n,v=>isInt(v,0,39))||!okA(g.jail,n,v=>isInt(v,-1,2))||!okA(g.out,n,v=>typeof v==='boolean')) return false;
       if(!okA(g.jc,n,a=>Array.isArray(a)&&a.length<=2&&a.every(d=>d==='ch'||d==='cm'))) return false;
+      if(g.ph==='card' && (!g.card || !isInt(g.card.s,0,n-1) || !['ch','cm'].includes(g.card.deck))) return false;
       if(g.tk!=null && (!okA(g.tk,n,v=>isInt(v,-1,TOK.length-1)) || new Set(g.tk.filter(v=>v>=0)).size!==g.tk.filter(v=>v>=0).length || (g.ph!=='tok' && g.tk.some((v,i)=>v<0&&!g.out[i])))) return false;
-      if(!g.own.every(v=>v<n)||!isInt(g.cur,0,n-1)||!['tok','roll','buy','auction','debt','end','over','x'].includes(g.ph)) return false;
+      if(!g.own.every(v=>v<n)||!isInt(g.cur,0,n-1)||!['tok','card','roll','buy','auction','debt','end','over','x'].includes(g.ph)) return false;
       if(!g.decks||!Array.isArray(g.decks.ch)||!Array.isArray(g.decks.cm)||g.decks.ch.length>16||g.decks.cm.length>16) return false;
       if(g.auc && (!Array.isArray(g.auc.live)||!g.auc.live.every(s=>isInt(s,0,n-1))||!isInt(g.auc.sp,0,39))) return false;
       if(g.trade && (!isInt(g.trade.from,0,n-1)||!isInt(g.trade.to,0,n-1)||!g.trade.give||!g.trade.get||!Array.isArray(g.trade.give.p)||!Array.isArray(g.trade.get.p))) return false;
@@ -501,12 +515,13 @@
       return ok;
     },
     aiSeat(g){ const w=waitingFor(g); return w>=0 && isAI(w) ? w : null; },
-    aiDelay(g){ const fresh=g.mv && Date.now()-g.mv.t<2500; return (fresh?1500:650)+rint(400); },
+    aiDelay(g){ const fresh=g.mv && Date.now()-g.mv.t<2500; if(g.ph==='card') return g.card&&g.card.open ? 2600 : (fresh?2200:900); return (fresh?1500:650)+rint(400); },
     ai(g,seat){ return aiAct(g,seat) || (g.ph==='end'&&seat===g.cur?{type:'end'}:g.ph==='roll'&&seat===g.cur?{type:'roll'}:null); },
     effects(prev,d){
       try{
         if(d.roll && (!prev.roll||prev.roll.t!==d.roll.t)) { sfx.roll(); buzz(20); }
-        d.cash.forEach((c,s)=>{ const p=prev.cash?prev.cash[s]:c; if(p!==undefined && c!==p) FLOATS.push({s,v:c-p,t:Date.now()}); });
+        const moving = d.mv && (!prev.mv || prev.mv.t!==d.mv.t);
+        d.cash.forEach((c,s)=>{ const p=prev.cash?prev.cash[s]:c; if(p!==undefined && c!==p) FLOATS.push({s,v:c-p,t:Date.now(),pend:moving}); });
         if(!prev.own||!prev.cash) return;
         const newOwn=d.own.some((o,i)=>o>=0&&prev.own[i]!==o);
         if(newOwn) setTimeout(()=>sfx.pick(),900);
@@ -763,8 +778,13 @@
     const sp=SP(g)[i], col=sp.t==='prop'?GROUPS[sp.g]:sp.t==='stn'?'#334155':'#475569';
     return `<div class="rbdeed" data-rbdeed="${i}"><div class="rbdh" style="background:${col}">${sp.t==='prop'?'Lagfart':sp.t==='stn'?TH(g).stnName:'Verk'}<b>${esc(sp.n)}</b></div><div class="rbdb">${sp.t==='prop'?`Hyra ${kr(sp.rent[0])} · hel färg ${kr(sp.rent[0]*2)}<br>Med hotell ${kr(sp.rent[5])}`:sp.t==='stn'?'Entré 250–2 000 kr beroende på hur många landmärken ägaren har':'Hyra 40× eller 100× tärningarna'}<div class="rbprice">${kr(sp.price)}</div></div></div>`;
   }
+  function cardBackHTML(g){
+    const c=g.card, T=TH(g); if(!c) return '';
+    return `<div class="rbcard back ${c.deck}"><div class="rbcb"><span>${c.deck==='ch'?'❓':'🛡️'}</span><b>${esc(c.deck==='ch'?T.chName:T.cmName)}</b></div></div>`;
+  }
   function cardHTML(g){
     const c=g.card; if(!c) return ''; const T=TH(g), card=T[c.deck][c.k]; if(!card) return '';
+    if(c.open===false) return cardBackHTML(g);
     return `<div class="rbcard ${c.deck} ${c.t!==cardSeenT?'flip':''}"><div class="rbch">${c.deck==='ch'?'❓ '+esc(T.chName):'🛡️ '+esc(T.cmName)}</div><p>${esc(cardText(g,card))}</p></div>`;
   }
   function midHTML(g,o){
@@ -772,6 +792,12 @@
     let main='', btns='';
     const who=s=>`<span class="rbwho"><i style="background:${tokOf(g,s).c}"></i>${esc(nm(g,s))}</span>`;
     if(g.over){ main=''; }
+    else if(g.ph==='card'&&g.card){
+      const C=g.card, mine=my&&me===C.s;
+      main=cardHTML(g);
+      if(mine) btns = C.open ? `<button class="pri" data-rb="cardok">OK ✔</button>` : `<button class="pri rbroll" data-rb="flip">🃏 Vänd kortet</button>`;
+      else main+=`<div class="rbwait">${isAI(C.s)?'🤖 ':''}${esc(nm(g,C.s))} ${C.open?'läser kortet…':'drar ett kort…'}</div>`;
+    }
     else if(g.ph==='tok'){
       const picking=my&&me===cur;
       main=`<div class="rbmsg">${picking?'<b>Välj din spelpjäs</b>':`${isAI(cur)?'🤖 ':''}${esc(nm(g,cur))} väljer spelpjäs…`}</div>
@@ -817,12 +843,17 @@
     const turn = g.over ? '' : `<div class="rbturn ${my&&me===cur?'me':''}" style="--c:${tokOf(g,cur).c}"><span>${tokOf(g,cur).e}</span>${my&&me===cur&&mode==='online'?'Din tur':`${esc(gen(nm(g,cur)))} tur`}${isAI(cur)?' 🤖':''}</div>`;
     return `${o&&o.noDice?'':diceHTML(g)}<div class="rbpwrap">${turn}<div class="rbpanel ${hold?'rbhold':''} ${turn?'hasturn':''}">${main}${btns?`<div class="rbbtns">${btns}</div>`:''}</div></div>`;
   }
+  // pengarna i listan visar läget före draget tills pjäsen har gått klart
+  let cashShown=null;
+  function shownCash(g){ const moving = !!anim || !!(g.mv && g.mv.t!==mvSeenT);
+    if(!cashShown || cashShown.id!==g.id || cashShown.cash.length!==g.cash.length || !moving) cashShown={id:g.id, cash:g.cash.slice()};
+    return cashShown.cash; }
   function headHTML(g){
-    const me=viewSeat();
+    const me=viewSeat(), CS=shownCash(g);
     return `<div class="rbhead ${g.names.length>3?'many':''}">${g.names.map((n,s)=>{ const t=tokOf(g,s), w=worth(g,s), nP=g.own.filter(o=>o===s).length;
-      for(let k=FLOATS.length-1;k>=0;k--) if(Date.now()-FLOATS[k].t>1600) FLOATS.splice(k,1);
-    const fl=FLOATS.filter(f=>f.s===s&&Date.now()-f.t<1600).map(f=>`<em class="rbfl ${f.v>0?'up':'dn'}">${f.v>0?'+':'−'}${Math.abs(f.v).toLocaleString('sv-SE')}</em>`).join('');
-      return `<button class="rbpl ${g.cur===s&&!g.over?'on':''} ${g.out[s]?'out':''} ${g.over&&g.winner===s?'win':''}" data-rb="who" data-s="${s}" style="--c:${t.c}"><span class="rbtk">${t.e}</span><span class="rbnm">${g.over&&g.winner===s?'👑 ':''}${esc(bare(n))}${isAI(s)?' 🤖':''}${mode==='online'&&s===mySeat?' <em>du</em>':''}${g.jail[s]>=0?' 🔒':''}</span><b>${g.out[s]?'konkurs':kr(g.cash[s])}</b><small>${nP} tomter</small>${fl}</button>`; }).join('')}</div>`;
+      for(let k=FLOATS.length-1;k>=0;k--) if(!FLOATS[k].pend&&Date.now()-FLOATS[k].t>1600) FLOATS.splice(k,1);
+    const fl=FLOATS.filter(f=>f.s===s&&!f.pend&&Date.now()-f.t<1600).map(f=>`<em class="rbfl ${f.v>0?'up':'dn'}">${f.v>0?'+':'−'}${Math.abs(f.v).toLocaleString('sv-SE')}</em>`).join('');
+      return `<button class="rbpl ${g.cur===s&&!g.over?'on':''} ${g.out[s]?'out':''} ${g.over&&g.winner===s?'win':''}" data-rb="who" data-s="${s}" style="--c:${t.c}"><span class="rbtk">${t.e}</span><span class="rbnm">${g.over&&g.winner===s?'👑 ':''}${esc(bare(n))}${isAI(s)?' 🤖':''}${mode==='online'&&s===mySeat?' <em>du</em>':''}${g.jail[s]>=0?' 🔒':''}</span><b>${g.out[s]?'konkurs':kr(CS[s])}</b><small>${nP} tomter</small>${fl}</button>`; }).join('')}</div>`;
   }
   function rbHTML(){
     detectBuilds(G);
@@ -868,7 +899,10 @@
     const el=document.getElementById('rbt'+A.s); if(el) el.setAttribute('transform',`translate(${x},${y}) scale(${1+Math.sin(Math.PI*f)*.15})`);
     if(f>=1){ A.from=to; A.k++; A.t0=null; tone(640+A.k*12,.035,'sine',.045);
       if(A.k>=A.path.length){ anim=null; animRun=false; const e2=document.getElementById('rbt'+A.s); if(e2) e2.setAttribute('transform',`translate(${A.end.x},${A.end.y}) scale(${A.end.sc||1})`);
-        const pn=document.querySelector('.rbpanel'); if(pn) pn.classList.remove('rbhold'); return; } }
+        const pn=document.querySelector('.rbpanel'); if(pn) pn.classList.remove('rbhold');
+        // pjäsen har gått klart: nu syns pengarna och +/− -siffrorna
+        FLOATS.forEach(f=>{ if(f.pend){ f.pend=false; f.t=Date.now(); } }); cashShown=null;
+        if(G&&G.kind===KEY&&view==='game') render(); return; } }
     requestAnimationFrame(animStep);
   }
   const cellCenterBand=i=>{ const b=cellBox(i); let x=b.x+b.w/2, y=b.y+b.h/2; if(b.side==='b') y=b.y+b.h*0.62; if(b.side==='t') y=b.y+b.h*0.38; if(b.side==='l') x=b.x+b.w*0.38; if(b.side==='r') x=b.x+b.w*0.62; return {x,y}; };
@@ -950,6 +984,7 @@
     if(a==='bid'){ doAct({type:'bid', amt:+b.dataset.v, seat:me}); return; }
     if(a==='tok'){ doAct({type:'tok', t:+b.dataset.t, seat:me}); sfx.bubble(); return; }
     if(a==='bankrupt'){ if(!confirmQuit){ confirmQuit=true; b.textContent='Säker? Tryck igen'; setTimeout(()=>confirmQuit=false,3000); return; } confirmQuit=false; }
+    if(a==='flip'||a==='cardok'){ doAct({type:a, seat:me}); if(a==='flip') sfx.pick&&sfx.pick(); return; }
     if(['roll','bail','jcard','buy','decline','end','apass','paydebt','bankrupt','accept','reject','cancel'].includes(a)){ doAct({type:a, seat:me}); }
   });
   let confirmQuit=false;
@@ -1082,6 +1117,11 @@ body.w-gl .rbpanel{backdrop-filter:none;background:rgba(10,16,36,.86)}
 .rbcard{width:min(240px,100%);margin:0 auto 4px;padding:8px 10px;border-radius:12px;background:linear-gradient(160deg,#fff7e6,#fde9c4);color:#3b2a17;box-shadow:0 6px 18px rgba(0,0,0,.45);transition:opacity .3s}
 .rbcard.cm{background:linear-gradient(160deg,#eef4ff,#c7d8ff)}
 .rbcard.flip{animation:rbflip .6s ease-out}
+.rbcard.back{background:repeating-linear-gradient(45deg,#e11d48 0 8px,#be123c 8px 16px);color:#fff;padding:5px}
+.rbcard.back.cm{background:repeating-linear-gradient(45deg,#2563eb 0 8px,#1d4ed8 8px 16px)}
+.rbcb{border:2px solid rgba(255,255,255,.85);border-radius:9px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:2px;background:rgba(0,0,0,.12)}
+.rbcb span{font-size:30px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}.rbcb b{font-size:14px;letter-spacing:.5px;text-transform:uppercase;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.rbcard.back{animation:rbdeal .5s cubic-bezier(.3,1.4,.6,1)}@keyframes rbdeal{from{transform:translateY(-40px) rotate(-12deg) scale(.7);opacity:0}}
 .rbch{font-weight:700;font-size:12px;letter-spacing:.5px;text-transform:uppercase;opacity:.8}
 .rbcard p{margin:4px 0 0;font-size:13px;line-height:1.3}
 @keyframes rbflip{0%{transform:perspective(600px) rotateY(90deg) scale(.8);opacity:0}100%{transform:none;opacity:1}}
