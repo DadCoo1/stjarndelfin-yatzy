@@ -108,6 +108,11 @@
   };
   const THEME_ORDER=['uppsala'];
   const TOK=[{e:'🎓',c:'#e11d48',n:'Röd'},{e:'🚲',c:'#2563eb',n:'Blå'},{e:'🐬',c:'#0d9488',n:'Turkos'},{e:'🦉',c:'#b45309',n:'Bärnsten'},{e:'⛵',c:'#16a34a',n:'Grön'},{e:'🔔',c:'#9333ea',n:'Lila'}];
+  // vald pjäs per plats (g.tk); äldre partier utan g.tk använder platsens nummer
+  const NOTOK={e:'❔',c:'#64748b',n:'Ingen'};
+  const tokIdx=(g,s)=>!g||!Array.isArray(g.tk) ? s : (isInt(g.tk[s],0,TOK.length-1) ? g.tk[s] : -1);
+  const tokOf=(g,s)=>{ const k=tokIdx(g,s); return k>=0&&TOK[k] ? TOK[k] : NOTOK; };
+  const TOKNAME=['Studentmössan','Cykeln','Delfinen','Ugglan','Segelbåten','Klockan'];
   const BOTS=['Blixt 🤖','Pixel 🤖','Nova 🤖','Robban 🤖','Komet 🤖'];
   const HOUSES=32, HOTELS=12;
 
@@ -282,9 +287,19 @@
   function moveJC(g,from,to,n){ for(let k=0;k<n;k++){ const d=g.jc[from].shift(); if(d){ g.jc[to].push(d); g.jfree[d]=to; } } }
 
   /* ---------- regelmotorn ---------- */
+  function nextPicker(g){
+    const n=g.names.length; for(let k=1;k<=n;k++){ const s=(g.cur+k)%n; if(!g.out[s]&&g.tk[s]<0){ g.cur=s; return; } }
+    // alla har valt: spelet börjar med den som skulle börja
+    g.ph='roll'; let c=(g.starter||0)%n; while(g.out[c]) c=(c+1)%n; g.cur=c; log(g,`🎲 ${nm(g,c)} börjar!`);
+  }
   function apply(g,a,seat){
     if(g.over) return false;
     const T=TH(g), sp=SP(g);
+    if(g.ph==='tok'){
+      if(a.type==='quit'){ if(!isInt(seat,0,g.names.length-1)||g.out[seat]) return false; g.out[seat]=true; log(g,`🏳️ ${nm(g,seat)} gav upp`); if(g.out.filter(x=>!x).length<=1){ g.over=true; g.winner=g.out.findIndex(x=>!x); g.ph='over'; return true; } if(g.cur===seat) nextPicker(g); return true; }
+      if(a.type!=='tok'||seat!==g.cur||!isInt(a.t,0,TOK.length-1)||g.tk.includes(a.t)) return false;
+      g.tk[seat]=a.t; log(g,`${TOK[a.t].e} ${nm(g,seat)} valde ${TOKNAME[a.t].toLowerCase()}`); g.last={t:Date.now(),seat,type:'tok'}; nextPicker(g); return true;
+    }
     if(a.type==='quit'){ if(!isInt(seat,0,g.names.length-1)||g.out[seat]) return false; log(g,`🏳️ ${nm(g,seat)} gav upp`); bankrupt(g,seat,-1); return true; }
     // byteshandel
     if(a.type==='accept'||a.type==='reject'){
@@ -414,6 +429,7 @@
     return {type:'offer',to:best.o,give:best.give,get:best.get};
   }
   function aiAct(g,s){
+    if(g.ph==='tok'){ const free=TOK.map((_,i)=>i).filter(i=>!g.tk.includes(i)); return {type:'tok', t:free[Math.floor(Math.random()*free.length)]}; }
     const hard=g.ai[s]==='hard', sp=SP(g);
     if(g.trade && g.trade.to===s){
       const t=g.trade; let gain=t.give.c+t.give.j*500, loss=t.get.c+t.get.j*500;
@@ -454,6 +470,8 @@
       g.decks={ch:sh(T.ch.map((_,i)=>i)), cm:sh(T.cm.map((_,i)=>i))}; g.jfree={ch:-1,cm:-1};
       g.ph='roll'; g.again=false; g.dbl=0; g.roll=null; g.mv=null; g.auc=null; g.debt=null; g.trade=null; g.card=null; g.built=null; g.pot=0; g.round=1;
       g.cur=g.starter%n; g.log=[`🏘️ Välkomna till ${T.name}! Alla börjar med ${kr(T.start)}.`];
+      // först väljer alla sin pjäs, den som bjöd in (plats 0) först
+      g.tk=new Array(n).fill(-1); g.ph='tok'; g.cur=0; g.log.unshift('🎲 Välj spelpjäs – den som bjöd in väljer först');
     },
     valid(g){
       const n=g.names.length; if(n<1||n>6||!THEMES[g.theme]) return false;
@@ -465,7 +483,8 @@
       if(n<2) return false;
       if(!okA(g.cash,n,v=>Number.isFinite(v)&&Math.abs(v)<1e9)||!okA(g.pos,n,v=>isInt(v,0,39))||!okA(g.jail,n,v=>isInt(v,-1,2))||!okA(g.out,n,v=>typeof v==='boolean')) return false;
       if(!okA(g.jc,n,a=>Array.isArray(a)&&a.length<=2&&a.every(d=>d==='ch'||d==='cm'))) return false;
-      if(!g.own.every(v=>v<n)||!isInt(g.cur,0,n-1)||!['roll','buy','auction','debt','end','over','x'].includes(g.ph)) return false;
+      if(g.tk!=null && (!okA(g.tk,n,v=>isInt(v,-1,TOK.length-1)) || new Set(g.tk.filter(v=>v>=0)).size!==g.tk.filter(v=>v>=0).length || (g.ph!=='tok' && g.tk.some((v,i)=>v<0&&!g.out[i])))) return false;
+      if(!g.own.every(v=>v<n)||!isInt(g.cur,0,n-1)||!['tok','roll','buy','auction','debt','end','over','x'].includes(g.ph)) return false;
       if(!g.decks||!Array.isArray(g.decks.ch)||!Array.isArray(g.decks.cm)||g.decks.ch.length>16||g.decks.cm.length>16) return false;
       if(g.auc && (!Array.isArray(g.auc.live)||!g.auc.live.every(s=>isInt(s,0,n-1))||!isInt(g.auc.sp,0,39))) return false;
       if(g.trade && (!isInt(g.trade.from,0,n-1)||!isInt(g.trade.to,0,n-1)||!g.trade.give||!g.trade.get||!Array.isArray(g.trade.give.p)||!Array.isArray(g.trade.get.p))) return false;
@@ -520,7 +539,7 @@
   let fxT=0; function waitFx(){ clearTimeout(fxT); fxT=setTimeout(()=>{ if(!G||G.kind!==KEY||view!=='game') return; if(M().classList.contains('show')) waitFx(); else render(); },350); }
   function buildFx(){
     let h=''; const now=Date.now();
-    BUILT.forEach(b=>{ if(!b.t||now<b.t) return; const age=now-b.t; if(age>1900) return; const bx=cellBox(b.i), c=TOK[b.o]?TOK[b.o].c:'#facc15', d=`animation-delay:-${age}ms`;
+    BUILT.forEach(b=>{ if(!b.t||now<b.t) return; const age=now-b.t; if(age>1900) return; const bx=cellBox(b.i), c=tokOf(G,b.o).c, d=`animation-delay:-${age}ms`;
       h+=`<rect x="${bx.x+2}" y="${bx.y+2}" width="${bx.w-4}" height="${bx.h-4}" rx="8" class="rbbring" style="stroke:${c};${d}"/>`;
       const cx=bx.x+bx.w/2, cy=bx.y+bx.h/2;
       h+=`<g class="rbblab" style="${d}"><g transform="translate(${cx},${cy})"><rect x="-58" y="-20" width="116" height="38" rx="19" fill="${b.hotel?'#dc2626':'#16a34a'}" stroke="#fff" stroke-width="3"/><text y="7" text-anchor="middle" class="rbn" font-size="19" style="fill:#fff">${b.hotel?'🏨 Hotell!':'🏠 Hus!'}</text></g></g>`; });
@@ -572,7 +591,7 @@
   function cellSVG(g,i){
     const sp=SP(g)[i], b=cellBox(i), o=g.own[i];
     let h=`<g class="rbc" data-rbc="${i}"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" class="rbcell ${g.mort[i]?'mort':''}"/>`;
-    const own=o>=0&&TOK[o]?TOK[o].c:null;
+    const own=o>=0?tokOf(g,o).c:null;
     if(b.side==='c') return h+cornerSVG(g,i,b)+'</g>';
     const vert=b.side==='b'||b.side==='t', BAND=26;
     // färgbandet mot spelplanens mitt
@@ -699,8 +718,8 @@
     <text x="500" y="266" text-anchor="middle" class="rblogo2">${esc(TH(g).name.toUpperCase())}</text>`;
   }
   function tokenSVG(g,s){
-    if(g.out[s]) return '';
-    const p=(anim&&anim.s===s&&anim.cur)?Object.assign({sc:1},anim.cur):tokPos(g,s,g.pos[s]), t=TOK[s];
+    if(g.out[s]||tokIdx(g,s)<0) return '';
+    const p=(anim&&anim.s===s&&anim.cur)?Object.assign({sc:1},anim.cur):tokPos(g,s,g.pos[s]), t=tokOf(g,s);
     return `<g class="rbtok ${g.cur===s&&!g.over?'cur':''}" id="rbt${s}" transform="translate(${p.x},${p.y}) scale(${p.sc})"><ellipse cx="0" cy="17" rx="18" ry="6" fill="#000" opacity=".35"/>
       <circle r="21" fill="${t.c}" stroke="#fff" stroke-width="3.5"/><circle r="21" fill="url(#rbtokgl)"/><text y="9" text-anchor="middle" font-size="24">${t.e}</text></g>`;
   }
@@ -708,7 +727,7 @@
     let cells=''; for(let i=0;i<40;i++) cells+=cellSVG(g,i);
     let toks=''; g.names.forEach((_,s)=>toks+=tokenSVG(g,s));
     const lastI = g.mv ? g.mv.to : -1;
-    const hl = lastI>=0 ? (()=>{ const b=cellBox(lastI); return `<rect x="${b.x+3}" y="${b.y+3}" width="${b.w-6}" height="${b.h-6}" rx="6" class="rbhl" stroke="${TOK[g.mv.s]?TOK[g.mv.s].c:'#fff'}"/>`; })() : '';
+    const hl = lastI>=0 ? (()=>{ const b=cellBox(lastI); return `<rect x="${b.x+3}" y="${b.y+3}" width="${b.w-6}" height="${b.h-6}" rx="6" class="rbhl" stroke="${tokOf(g,g.mv.s).c}"/>`; })() : '';
     return `<svg class="rbsvg" viewBox="-14 -14 1028 1028" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <linearGradient id="rbgl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
@@ -751,8 +770,13 @@
   function midHTML(g,o){
     const T=TH(g), me=viewSeat(), w=waitingFor(g), my=canDo(g,me), cur=g.cur, sp=SP(g);
     let main='', btns='';
-    const who=s=>`<span class="rbwho"><i style="background:${TOK[s].c}"></i>${esc(nm(g,s))}</span>`;
+    const who=s=>`<span class="rbwho"><i style="background:${tokOf(g,s).c}"></i>${esc(nm(g,s))}</span>`;
     if(g.over){ main=''; }
+    else if(g.ph==='tok'){
+      const picking=my&&me===cur;
+      main=`<div class="rbmsg">${picking?'<b>Välj din spelpjäs</b>':`${isAI(cur)?'🤖 ':''}${esc(nm(g,cur))} väljer spelpjäs…`}</div>
+        <div class="rbtokpick">${TOK.map((t,i)=>{ const by=g.tk.indexOf(i); return `<button data-rb="tok" data-t="${i}" style="--c:${t.c}" class="${by>=0?'taken':''}" ${picking&&by<0?'':'disabled'}><span>${t.e}</span><small>${by>=0?esc(bare(nm(g,by))):TOKNAME[i]}</small></button>`; }).join('')}</div>`;
+    }
     else if(g.trade){
       const t=g.trade, side=(x,s)=>[...x.p.map(i=>`<span class="rbtag" style="--c:${sp[i].t==='prop'?GROUPS[sp[i].g]:'#64748b'}">${esc(sp[i].n)}</span>`), x.c?`<span class="rbtag">${kr(x.c)}</span>`:'', x.j?`<span class="rbtag">🎟️ frikort ×${x.j}</span>`:''].join('')||'<em>ingenting</em>';
       main=`<div class="rbmsg">🤝 ${who(t.from)} föreslår ett byte med ${who(t.to)}</div><div class="rbtrade"><div><small>${esc(nm(g,t.from))} ger</small>${side(t.give)}</div><div><small>${esc(nm(g,t.to))} ger</small>${side(t.get)}</div></div>`;
@@ -762,7 +786,7 @@
     }
     else if(g.ph==='auction'&&g.auc){
       const A=g.auc, s=A.live[A.i];
-      main=`<div class="rbmsg">🔨 Auktion: <b>${esc(sp[A.sp].n)}</b> (värde ${kr(sp[A.sp].price)})</div><div class="rbbid">${A.by>=0?`${kr(A.bid)} <small>${esc(nm(g,A.by))} leder</small>`:'Inget bud än'}</div><div class="rblive">${A.live.map(x=>`<span class="${x===s?'on':''}" style="--c:${TOK[x].c}">${TOK[x].e} ${esc(nm(g,x))}</span>`).join('')}</div>`;
+      main=`<div class="rbmsg">🔨 Auktion: <b>${esc(sp[A.sp].n)}</b> (värde ${kr(sp[A.sp].price)})</div><div class="rbbid">${A.by>=0?`${kr(A.bid)} <small>${esc(nm(g,A.by))} leder</small>`:'Inget bud än'}</div><div class="rblive">${A.live.map(x=>`<span class="${x===s?'on':''}" style="--c:${tokOf(g,x).c}">${tokOf(g,x).e} ${esc(nm(g,x))}</span>`).join('')}</div>`;
       if(my&&me===s){ const base=Math.max(A.bid,0); btns=[100,500,1000].map(st=>{ const v=Math.max(base+st, 10); return `<button class="pri" data-rb="bid" data-v="${v}" ${v>g.cash[me]?'disabled':''}>+${st}</button>`; }).join('')+`<button data-rb="apass">Stå över</button>`; }
       else main+=`<div class="rbwait">${isAI(s)?'🤖 ':''}${esc(nm(g,s))} funderar…</div>`;
     }
@@ -790,12 +814,12 @@
     }
     const hold = !(o&&o.noHold) && (anim || (g.mv && g.mv.t!==mvSeenT));
     // vems tur: tydlig rad överst i panelen med spelarens pjäs och färg
-    const turn = g.over ? '' : `<div class="rbturn ${my&&me===cur?'me':''}" style="--c:${TOK[cur].c}"><span>${TOK[cur].e}</span>${my&&me===cur&&mode==='online'?'Din tur':`${esc(gen(nm(g,cur)))} tur`}${isAI(cur)?' 🤖':''}</div>`;
+    const turn = g.over ? '' : `<div class="rbturn ${my&&me===cur?'me':''}" style="--c:${tokOf(g,cur).c}"><span>${tokOf(g,cur).e}</span>${my&&me===cur&&mode==='online'?'Din tur':`${esc(gen(nm(g,cur)))} tur`}${isAI(cur)?' 🤖':''}</div>`;
     return `${o&&o.noDice?'':diceHTML(g)}<div class="rbpwrap">${turn}<div class="rbpanel ${hold?'rbhold':''} ${turn?'hasturn':''}">${main}${btns?`<div class="rbbtns">${btns}</div>`:''}</div></div>`;
   }
   function headHTML(g){
     const me=viewSeat();
-    return `<div class="rbhead ${g.names.length>3?'many':''}">${g.names.map((n,s)=>{ const t=TOK[s], w=worth(g,s), nP=g.own.filter(o=>o===s).length;
+    return `<div class="rbhead ${g.names.length>3?'many':''}">${g.names.map((n,s)=>{ const t=tokOf(g,s), w=worth(g,s), nP=g.own.filter(o=>o===s).length;
       for(let k=FLOATS.length-1;k>=0;k--) if(Date.now()-FLOATS[k].t>1600) FLOATS.splice(k,1);
     const fl=FLOATS.filter(f=>f.s===s&&Date.now()-f.t<1600).map(f=>`<em class="rbfl ${f.v>0?'up':'dn'}">${f.v>0?'+':'−'}${Math.abs(f.v).toLocaleString('sv-SE')}</em>`).join('');
       return `<button class="rbpl ${g.cur===s&&!g.over?'on':''} ${g.out[s]?'out':''} ${g.over&&g.winner===s?'win':''}" data-rb="who" data-s="${s}" style="--c:${t.c}"><span class="rbtk">${t.e}</span><span class="rbnm">${g.over&&g.winner===s?'👑 ':''}${esc(bare(n))}${isAI(s)?' 🤖':''}${mode==='online'&&s===mySeat?' <em>du</em>':''}${g.jail[s]>=0?' 🔒':''}</span><b>${g.out[s]?'konkurs':kr(g.cash[s])}</b><small>${nP} tomter</small>${fl}</button>`; }).join('')}</div>`;
@@ -863,7 +887,7 @@
     else if(sp.t==='jail') body=`<p>Hamnar du här på vanligt sätt är du bara på besök. Sitter du i häktet kan du betala ${kr(T.bail)}, använda ett frikort eller försöka slå dubbelt i tre turer.</p>`;
     else if(sp.t==='park') body=`<p>${g.opts.pot?`Här samlas skatter och böter. Den som landar här tar potten: ${kr(g.pot)}.`:'Vila benen. Här händer ingenting.'}</p>`;
     else if(sp.t==='gojail') body=`<p>Gå direkt till häktet. Du passerar inte Start.</p>`;
-    const owner = OWNABLE(sp.t) ? `<p class="rbown">${o>=0?`Ägs av <b style="color:${TOK[o].c}">${TOK[o].e} ${esc(nm(g,o))}</b>${g.mort[i]?' · <b>belånad</b>':''}${g.hs[i]?` · ${g.hs[i]===5?'hotell':g.hs[i]+' hus'}`:''}`:'Ingen äger den än'}</p>` : '';
+    const owner = OWNABLE(sp.t) ? `<p class="rbown">${o>=0?`Ägs av <b style="color:${tokOf(g,o).c}">${tokOf(g,o).e} ${esc(nm(g,o))}</b>${g.mort[i]?' · <b>belånad</b>':''}${g.hs[i]?` · ${g.hs[i]===5?'hotell':g.hs[i]+' hus'}`:''}`:'Ingen äger den än'}</p>` : '';
     const mine = o===me && canActG(me) && (g.cur===me && (g.ph==='roll'||g.ph==='end') && !g.trade || g.ph==='debt'&&g.debt&&g.debt.s===me);
     const act = mine ? `<div class="btns">${rowBtns(g,me,i)}</div>` : '';
     return `<div class="rbdeedbig"><div class="rbdh" style="background:${col}">${sp.t==='prop'?'Lagfart':esc(sp.t==='stn'?T.stnName:'')}<b>${esc(sp.n)}</b>${OWNABLE(sp.t)?`<span>${kr(sp.price)}</span>`:''}</div>${body}${owner}${act}</div><div class="btns"><button data-act="close">Stäng</button></div>`;
@@ -898,13 +922,13 @@
     const list=(s,side)=>sp.map((x,i)=>i).filter(i=>tradeable(g,s,i)).map(i=>`<button class="rbpick ${TD[side].p.includes(i)?'sel':''}" data-rbt="p" data-side="${side}" data-i="${i}" style="--c:${sp[i].t==='prop'?GROUPS[sp[i].g]:'#64748b'}">${esc(sp[i].n)}${g.mort[i]?' <small>belånad</small>':''}</button>`).join('')||'<p class="rbsmall">Inga tomter att byta</p>';
     const jc=(s,side)=>g.jc[s].length?`<label class="rbchk"><input type="checkbox" data-rbt="j" data-side="${side}" ${TD[side].j?'checked':''}> 🎟️ Frikort</label>`:'';
     return `<h3>🤝 Föreslå ett byte</h3>
-      <div class="seg">${others.map(s=>`<button data-rbt="to" data-s="${s}" class="${TD.to===s?'sel':''}">${TOK[s].e} ${esc(nm(g,s))}</button>`).join('')}</div>
+      <div class="seg">${others.map(s=>`<button data-rbt="to" data-s="${s}" class="${TD.to===s?'sel':''}">${tokOf(g,s).e} ${esc(nm(g,s))}</button>`).join('')}</div>
       <div class="rbtcols"><div><h4>Du ger</h4>${list(me,'give')}<label>Pengar (du har ${kr(g.cash[me])})</label><input type="number" inputmode="numeric" min="0" step="100" data-rbt="c" data-side="give" value="${TD.give.c||''}" placeholder="0">${jc(me,'give')}</div>
       <div><h4>Du får</h4>${list(TD.to,'get')}<label>Pengar (har ${kr(g.cash[TD.to])})</label><input type="number" inputmode="numeric" min="0" step="100" data-rbt="c" data-side="get" value="${TD.get.c||''}" placeholder="0">${jc(TD.to,'get')}</div></div>
       <div class="btns"><button class="pri" data-rbt="send">Skicka förslaget</button><button data-act="close">Avbryt</button></div>`;
   }
   function whoHTML(s){
-    const g=G, sp=SP(g), mine=sp.map((x,i)=>i).filter(i=>g.own[i]===s), t=TOK[s];
+    const g=G, sp=SP(g), mine=sp.map((x,i)=>i).filter(i=>g.own[i]===s), t=tokOf(g,s);
     return `<h3>${t.e} ${esc(nm(g,s))}</h3><p>Kontanter <b>${kr(g.cash[s])}</b> · förmögenhet <b>${kr(worth(g,s))}</b>${g.jc[s].length?` · 🎟️ ${g.jc[s].length} frikort`:''}${g.jail[s]>=0?' · 🔒 i häktet':''}</p>
       ${mine.length?`<div class="rbtaglist">${mine.map(i=>`<span class="rbtag" style="--c:${sp[i].t==='prop'?GROUPS[sp[i].g]:'#64748b'}">${esc(sp[i].n)}${g.hs[i]?(g.hs[i]===5?' 🏨':' '+'🏠'.repeat(g.hs[i])):''}${g.mort[i]?' (belånad)':''}</span>`).join('')}</div>`:'<p>Inga tomter än.</p>'}
       <div class="btns"><button data-act="close">Stäng</button></div>`;
@@ -924,6 +948,7 @@
     if(a==='who'){ openModal(whoHTML(+b.dataset.s),'rbwho'); return; }
     if(a==='quit'){ if(!confirmQuit) { confirmQuit=true; b.textContent='Säker? Tryck igen'; setTimeout(()=>confirmQuit=false,3000); return; } confirmQuit=false; closeModal(); doAct({type:'quit', seat:me}); return; }
     if(a==='bid'){ doAct({type:'bid', amt:+b.dataset.v, seat:me}); return; }
+    if(a==='tok'){ doAct({type:'tok', t:+b.dataset.t, seat:me}); sfx.bubble(); return; }
     if(a==='bankrupt'){ if(!confirmQuit){ confirmQuit=true; b.textContent='Säker? Tryck igen'; setTimeout(()=>confirmQuit=false,3000); return; } confirmQuit=false; }
     if(['roll','bail','jcard','buy','decline','end','apass','paydebt','bankrupt','accept','reject','cancel'].includes(a)){ doAct({type:a, seat:me}); }
   });
@@ -1025,6 +1050,12 @@
 @keyframes rbpulse{50%{stroke-width:6}}
 .rbmid{position:absolute;left:16.4%;right:16.4%;top:28%;bottom:15.4%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;pointer-events:none}
 .rbmid > *{pointer-events:auto}
+.rbtokpick{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:4px 0 0}
+.rbtokpick button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px 3px;border-radius:12px;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.07);color:#fff;font:inherit}
+.rbtokpick span{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--c);border:2.5px solid #fff;font-size:17px;box-shadow:0 3px 8px rgba(0,0,0,.4)}
+.rbtokpick small{font-size:10.5px;line-height:1.1;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.rbtokpick button:not(:disabled):hover,.rbtokpick button:not(:disabled):active{border-color:var(--c);background:rgba(255,255,255,.16)}
+.rbtokpick button.taken{opacity:.45}.rbtokpick button:disabled:not(.taken){opacity:.8}
 .rbpwrap{position:relative;width:100%;min-height:0;max-height:100%;flex:0 1 auto;display:flex;flex-direction:column}
 .rbpwrap>.rbpanel{max-height:none;min-height:0;flex:0 1 auto}
 .rbturn{position:absolute;z-index:2;left:50%;top:0;transform:translate(-50%,-55%);white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:5px;margin:0;padding:2px 10px 2px 3px;width:max-content;max-width:100%;border-radius:99px;font-weight:700;font-size:13px;line-height:1.2;background:var(--c);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);box-shadow:0 2px 8px rgba(0,0,0,.35)}
@@ -1121,5 +1152,5 @@ body.desk .rbwrap{max-width:min(860px,100%,calc(100vh - 330px))}
   function uiHTML(){ const g=G; if(!g||g.kind!==KEY) return ''; const me=viewSeat(), myTurn=canActG(me)&&g.cur===me&&!g.trade&&(g.ph==='roll'||g.ph==='end');
     const tagD = g.roll ? `<span class="rbfd">🎲 ${g.roll.d[0]} + ${g.roll.d[1]}</span>` : '';
     return headHTML(g)+`<div class="rbfbot">${midHTML(g,{noDice:1,noHold:1})}<div class="rbbar">${tagD}<button data-rb="manage" ${myTurn||(g.ph==='debt'&&g.debt&&g.debt.s===me&&canActG(me))?'':'disabled'}>🏘️ Förvalta</button><button data-rb="trade" ${myTurn&&active(g).length>1?'':'disabled'}>🤝 Byt</button><button data-rb="log">📜</button></div>${g.over?gOverHTML(g.winner>=0?`${esc(nm(g,g.winner))} vann`:'Oavgjort'):''}</div>`; }
-  window.RACK={ui:uiHTML, THEMES, apply, waitingFor, aiAct, worth, rentOf, liquid, boardTexSVG, cellBox, TOK, GROUPS, SP, TH};
+  window.RACK={ui:uiHTML, THEMES, apply, waitingFor, aiAct, worth, rentOf, liquid, boardTexSVG, cellBox, TOK, GROUPS, SP, TH, tokIdx};
 })();

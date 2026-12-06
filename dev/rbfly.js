@@ -443,7 +443,7 @@ const RBFLY = (() => {
         for (let i = 0; i < 40; i++) { const o = g.own[i]; if (o < 0) continue; const b = RACK.cellBox(i), vert = b.side === 'b' || b.side === 't';
           const band = b.side === 'b' ? [b.x + b.w / 2, b.y + 13] : b.side === 't' ? [b.x + b.w / 2, b.y + b.h - 13] : b.side === 'l' ? [b.x + b.w - 13, b.y + b.h / 2] : [b.x + 13, b.y + b.h / 2];
           const outer = b.side === 'b' ? [b.x + b.w - 13, b.y + b.h - 13] : b.side === 't' ? [b.x + 13, b.y + 13] : b.side === 'l' ? [b.x + 13, b.y + b.h - 13] : [b.x + b.w - 13, b.y + 13];
-          const ow = W2(outer[0], outer[1]); M_disc(D, [ow[0], 2.1, ow[1]], 8, g.mort[i] ? '#64748b' : TOKCOL[o]);
+          const ow = W2(outer[0], outer[1]); M_disc(D, [ow[0], 2.1, ow[1]], 8, g.mort[i] ? '#64748b' : (TOKCOL[RACK.tokIdx(g, o)] || '#94a3b8'));
           const hs = g.hs[i]; if (!hs) continue; const bw = W2(band[0], band[1]);
           // nybyggt: det senaste huset/hotellet faller ner från himlen och landar i ett dammoln
           const age = hsT[i] != null ? t - hsT[i] : 9, drop = age < .9 ? (1 - age / .9) ** 2 * 90 : 0;
@@ -454,7 +454,7 @@ const RBFLY = (() => {
         // tärningarna
         if (g.roll) { die(D, 20, 310, 2, g.roll.d[0], 22, .3); die(D, 58, 300, 2, g.roll.d[1], 22, -.25); }
         // pjäserna: går ruta för ruta när de flyttar
-        g.names.forEach((_, s2) => { if (g.out[s2]) return;
+        g.names.forEach((_, s2) => { const tki = RACK.tokIdx(g, s2); if (g.out[s2] || tki < 0) return;
           const here = g.names.map((_, k) => k).filter(k => !g.out[k] && g.pos[k] === g.pos[s2]), k = here.indexOf(s2);
           const A = tokAnim[s2] || (tokAnim[s2] = { cell: g.pos[s2], p: cellPos(g.pos[s2], k, here.length), t: t });
           if (A.cell !== g.pos[s2] && !A.path) { const path = []; let c = A.cell; const fwd = (g.pos[s2] - c + 40) % 40; if (fwd > 0 && fwd <= 12) for (let j = 1; j <= fwd; j++) path.push((c + j) % 40); else path.push(g.pos[s2]); A.path = path; A.pi = 0; A.t = t; A.from = A.p; }
@@ -463,9 +463,9 @@ const RBFLY = (() => {
             pos = V.lerp(A.from, dst, f); hop = Math.sin(PI * f) * 14;
             if (f >= 1) { A.from = dst; A.pi++; A.t = t; if (A.pi >= A.path.length) { A.path = null; A.cell = g.pos[s2]; A.p = dst; } } }
           else A.p = pos = cellPos(g.pos[s2], k, here.length);
-          if (!tokMesh[s2]) tokMesh[s2] = tokenModel(s2, TOKCOL[s2]);
+          if (!tokMesh['k' + tki]) tokMesh['k' + tki] = tokenModel(tki, TOKCOL[tki]);
           const turn = g.cur === s2 && !g.over ? Math.sin(t * 3) * .25 : 0;
-          WGL.parts.put(D, tokMesh[s2], [pos[0], pos[1] + hop + (turn ? 2 + Math.sin(t * 4) * 2 : 0), pos[2]], .6 + turn, 0, 0, 1.45);
+          WGL.parts.put(D, tokMesh['k' + tki], [pos[0], pos[1] + hop + (turn ? 2 + Math.sin(t * 4) * 2 : 0), pos[2]], .6 + turn, 0, 0, 1.45);
           if (g.cur === s2 && !g.over) L.push([[pos[0], 40, pos[2]], [1, .85, .6], 3, .004]); });
       }
     };
