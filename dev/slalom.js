@@ -697,7 +697,7 @@ const SLALOM = (()=>{
   function drawSkier(s){
     const S=suitOf(s), d=R.C.d, t=now(), md = s.done && s.mood ? s.mood : null;
     const E=md?0:clamp(s.lean||0,-1.25,1.25), tk=md?0:(s.tuck||0), air=s.air||0, fl=md?0:clamp((s.flex||0)+Math.min(.5,air*1.2),0,1), slip=clamp(s.slip||0,-.6,.6);
-    const dir=Math.sign(E)||1, aE=Math.abs(E), inc=E*(d.panel?.62:.52), pa=Math.atan(pitchAt(s.z)*Math.cos(s.th));
+    const dir=Math.sign(E)||1, aE=Math.abs(E), inc=d.panel?E*.62:dir*Math.min(1.1,Math.atan(aE*1.55)), pa=Math.atan(pitchAt(s.z)*Math.cos(s.th));
     // åkarens system i världen: framåt längs skidorna och backens lutning, höger vågrätt, upp vinkelrätt mot snön
     const sT=Math.sin(s.th), cT=Math.cos(s.th), fw=[sT*Math.cos(pa),-Math.sin(pa),cT*Math.cos(pa)], rt=[cT,0,-sT], up=[fw[1]*rt[2]-fw[2]*rt[1], fw[2]*rt[0]-fw[0]*rt[2], fw[0]*rt[1]-fw[1]*rt[0]];
     const hop = md==='cheer' ? Math.abs(Math.sin(t*6.5))*.14 : 0, org=[s.x, gy(s.x,s.z)+air+hop, s.z];
@@ -718,9 +718,9 @@ const SLALOM = (()=>{
     const stance=.3+Math.abs(E)*.1+tk*.06, lead=.13*Math.abs(E), tuckA=air>0?Math.min(.18,air*.5):0;
     const feet=[-1,1].map(sd=>{ const inner=sd===dir&&Math.abs(E)>.05; return {sd, inner, r:sd*stance/2-Math.sin(inc)*.06, u:tuckA+(inner?Math.abs(E)*.03:0), f:(inner?lead:-lead)*.5}; });
     // höft, överkropp, axlar och huvud
-    const leg=1.06*(1-.34*tk-.13*fl-.1*trans-(d.panel?0:.03))-(md==='sad'?.05:0), hipR=Math.sin(inc)*leg*.98, hipU=Math.cos(inc)*leg+tuckA*.6, hipF=-.1-tk*.12-fl*.05;
+    const leg=1.06*(1-.34*tk-.13*fl-(d.panel?.1:.26)*trans-(d.panel?0:.11))-(md==='sad'?.05:0), hipR=Math.sin(inc)*leg*.98, hipU=Math.cos(inc)*leg+tuckA*.6, hipF=-.1-tk*.12-fl*.05-(d.panel?0:.08*trans);
     const hip=Wd(hipR,hipU,hipF);
-    const tf=md==='cheer'?.05:md==='sad'?.55:.4+tk*.78+fl*.12+trans*.14+(d.panel?0:.06), ang=inc*(d.panel?.22:.16), tl=.52;
+    const tf=md==='cheer'?.05:md==='sad'?.55:.4+tk*.78+fl*.12+trans*(d.panel?.14:.3)+(d.panel?0:.2), ang=inc*(d.panel?.22:.3), tl=.52;
     const sh=Wd(hipR+Math.sin(ang)*tl*.9, hipU+Math.cos(ang)*Math.cos(tf)*tl, hipF+Math.sin(tf)*tl);
     const hd=V3.add(sh, V3.nrm(V3.sub(Wd(hipR+Math.sin(ang)*(tl+.3), hipU+Math.cos(ang)*Math.cos(tf*.55)*(tl+.3), hipF+Math.sin(tf*.75)*(tl+.3)),sh)), .2+(md==='sad'?-.03:0));
     // skidor och pjäxor
@@ -754,12 +754,17 @@ const SLALOM = (()=>{
       else { const plant=inner?s.plant:0, sw=Math.sin(t*2.2+sd)*.015; blk=!inner&&!d.panel&&aE>.12?(s.block||0):0;
         if(d.panel){ // storslalom: innerhanden sträcks ned mot snön, ytterarmen hålls fram och i höjd med höften
           hr=sd*(.38+aE*.1)+sw; hu=inner?-.3-aE*.22:-.24+aE*.05; hf=inner?.2:.34+aE*.08; }
-        else { // slalom: båda händerna högt och framför kroppen
-          hr=sd*.3+sw; hu=-.2+(inner?-.06*aE:.03); hf=.36+plant*.08; }
+        else { // slalom (efter film från världscupen): mitt i svängen går innerhanden ned mot snön och ytterhanden hålls fram;
+               // i kantbytet är händerna breda och framför kroppen
+          const ap=Math.min(1,aE/.9);
+          hr=sd*(.32+trans*.12+(inner?ap*.08:0))+sw; hu=inner?-.08-ap*.36:-.02+ap*.04; hf=(inner?.36:.5)+plant*.08+trans*.04; }
         // blockning: ytterhanden slås fram tvärs över kroppen och fäller käppen med stavskyddet
         if(blk>0){ const b2=Math.min(1,blk*1.3); hr=lerp(hr,-sd*.04,b2); hu=lerp(hu,.02,b2); hf=lerp(hf,.5,b2); }
         tip=null; }
-      const hand=loc(hr,hu,hf); if(!tip){ const pl=inner?s.plant:0, base=blk>.2?V3.add(V3.add(hand,up,.75),fwT,.5):Wd(hipR+hr*.9+sd*.12, .03, pl>0?.6:-.55); const dl=V3.len(V3.sub(base,hand)); tip=dl>1.2?V3.add(hand,V3.nrm(V3.sub(base,hand)),1.2):base; }
+      const hand=loc(hr,hu,hf); if(!tip){ const pl=inner?s.plant:0;
+        // stavarna: i slalom hålls de bakåt och utåt nästan vågrätt (som i filmen), utom vid stavisättning och blockning
+        const slBack=!d.panel&&pl<=0&&blk<=.2, back=V3.add(V3.add(V3.add(hand,fwT,-.95),rtT,sd*.42),up,-.42-(inner?Math.min(1,aE)*.25:0));
+        const base=blk>.2?V3.add(V3.add(V3.add(hand,fwT,-.7),rtT,sd*.6),up,.05):slBack?back:Wd(hipR+hr*.9+sd*.12, .03, pl>0?.6:-.55); const dl=V3.len(V3.sub(base,hand)); tip=dl>1.2?V3.add(hand,V3.nrm(V3.sub(base,hand)),1.2):base; }
       const el=ik(sj,hand,.3,.27,[rt[0]*sd*.7-fw[0]*.5-up[0]*.6, rt[1]*sd*.7-fw[1]*.5-up[1]*.6, rt[2]*sd*.7-fw[2]*.5-up[2]*.6]);
       line(hand,tip,.022,'#cbd5e1'); ball(V3.mix(tip,hand,.08),.04,'#334155');
       limb(sj,el,.115,.1,S.base,S.acc); limb(el,hand,.1,.085,S.mid); ball(hand,.055,S.glove,.02); if(!d.panel) ball(V3.add(hand,fwT,.045),.048,'#e2e8f0',.03); });
