@@ -8,8 +8,8 @@
 ## Arbetsgång
 1. Nya funktioner byggs och publiceras **bara i `dev/`**.
 2. Testa och utvärdera på `/dev/` (gärna installerad som egen app – ikonen har en gul DEV-banderoll).
-3. När allt är godkänt *släpps* versionen: `dev/index.html`, `dev/app.js`, `dev/peerjs.min.js`, `dev/games.js`, `dev/invaders.js`, `dev/race.js`, `dev/cars3d.js`, `dev/chat.js`, `dev/call.js`, `dev/fr.js`, `dev/kina.js`, `dev/ordfajt.js`, `dev/pong.js`, `dev/kit.js`, `dev/strat.js`, `dev/family.js`, `dev/cards.js`, `dev/puzzle.js`, `dev/drone.js`, `dev/replay.js`, `dev/weather.js`, `dev/slalom.js`, `dev/slalomgl.js`, `dev/mountain.js`, `dev/biathlon.js`, `dev/pins.js`, `dev/dolphin.js`, `dev/today.js`, `dev/welcome.js`, `dev/style.js`, `dev/boot.js`, `dev/backup.js`, `dev/ordfajt-sv.bin`, `dev/ordfajt-nb.bin`, `dev/ordfajt-nn.bin`, `dev/ORDLISTA-LICENS.txt`, `dev/qr.js` och `dev/sw.js` kopieras till roten,
-   `APP_VERSION` och cache-versionen i `sw.js` räknas upp, och ändringen committas som "Release <version>".
+3. När allt är godkänt *släpps* versionen: **alla filer och mappar i `dev/`** (även `fonts/` och `snd/`) kopieras till roten, utom de som nämns i punkt 4. Kontrollera med en jämförelse mellan `dev/` och roten att inget saknas.
+   Sedan sätts `APP_VERSION` i `app.js` och `?v=` på skripten i `index.html` till dev-versionen utan `-dev`, cache-versionen i `sw.js` räknas upp ett steg från förra releasen, och ändringen committas som "Release <version>".
 4. `dev/manifest.webmanifest` och `dev/icon-*.png` är testversionens egna och kopieras **inte**.
 
 ## Vad som skiljer testversionen åt (styrs automatiskt av sökvägen `/dev/`)

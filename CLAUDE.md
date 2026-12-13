@@ -15,9 +15,10 @@ Allt i appen och i commit-meddelandena skrivs på svenska.
 - Bygg och ändra **bara i `dev/`**. Rör aldrig rotens filer utom vid en release.
 - Release sker först när användaren uttryckligen säger att dev är godkänd. Se RELEASE.md.
   - Kopiera alla filer från `dev/` till roten **utom** `dev/manifest.webmanifest` och `dev/icon-*.png`.
-  - Listan i RELEASE.md är inte komplett. Utgå från innehållet i `dev/`.
-  - Räkna upp `APP_VERSION` i `app.js` och `CACHE` i `sw.js`, och committa som "Release <version>".
-- Vid varje ändring i dev: räkna upp `APP_VERSION` i `dev/app.js` (format `ÅÅÅÅ.MM.DD.N-dev`) och `CACHE` i `dev/sw.js`, annars får telefonerna inte den nya versionen.
+  - Sätt `APP_VERSION` i `app.js` och `?v=` på skripten i `index.html` till dev-versionen utan `-dev`.
+  - Räkna upp `CACHE` i rotens `sw.js` ett steg från förra releasen. Release och dev har egna räknare.
+  - Committa som "Release <version>: <kort beskrivning>".
+- Vid varje ändring i dev: räkna upp `APP_VERSION` i `dev/app.js` (format `ÅÅÅÅ.MM.DD.N-dev`), `?v=` i `dev/index.html` och `CACHE` i `dev/sw.js`, annars får telefonerna inte den nya versionen.
 - En ny `.js`-fil eller resurs måste läggas till i `FILES` i `sw.js`, annars fungerar den inte offline.
 - Testversionen skiljs automatiskt från release via sökvägen `/dev/`: prefixet `dev:` i lagringen, egna spelkoder och egen cache. Bryt aldrig den separationen.
 
