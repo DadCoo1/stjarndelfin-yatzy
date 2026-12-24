@@ -59,12 +59,12 @@ const SLGL=(()=>{
 
   /* ---------- ljus och stämning. Färger som de ser ut på skärmen; styrkorna är verkliga förhållanden ---------- */
   const LOOK={
-    sun:   {zen:[.15,.41,.84],hor:[.68,.82,.96],sunC:[1,.945,.855],sunI:3.5,ambI:1.0,exp:.45,cloud:.34,gnd:[.80,.86,.95],fogK:1,shaft:.55,sat:1.10,con:1.07,tint:[1.01,1,1]},
-    cloud: {zen:[.56,.62,.70],hor:[.76,.80,.85],sunC:[1,.97,.92],sunI:.8,ambI:1.75,exp:.55,cloud:.95,gnd:[.8,.84,.9],fogK:1.2,shaft:0,sat:1.02,con:1.08,tint:[.99,1,1.02]},
-    snow:  {zen:[.70,.74,.79],hor:[.83,.86,.90],sunC:[1,.98,.95],sunI:.45,ambI:1.75,exp:.56,cloud:1,gnd:[.85,.88,.92],fogK:1.5,shaft:0,sat:.98,con:1.06,tint:[.99,1,1.02]},
-    cold:  {zen:[.08,.30,.74],hor:[.70,.80,.93],sunC:[1,.87,.70],sunI:3.6,ambI:.85,exp:.5,cloud:.12,gnd:[.76,.84,.96],fogK:.8,shaft:.8,sat:1.12,con:1.09,tint:[1.02,1,.99]},
-    valfog:{zen:[.17,.42,.82],hor:[.80,.87,.94],sunC:[1,.93,.82],sunI:3.4,ambI:1.0,exp:.46,cloud:.3,gnd:[.82,.87,.95],fogK:1.1,shaft:.85,sat:1.08,con:1.06,tint:[1.01,1,1]},
-    dusk:  {zen:[.10,.12,.34],hor:[.92,.52,.44],sunC:[1,.44,.18],sunI:1.7,ambI:.62,exp:.85,cloud:.45,gnd:[.42,.42,.62],fogK:1.1,shaft:.7,sat:1.14,con:1.06,tint:[1.02,.99,1.03],star:.5}
+    sun:   {zen:[.15,.41,.84],hor:[.68,.82,.96],sunC:[1,.945,.855],sunI:3.7,ambI:.95,exp:.55,cloud:.46,vig:.22,gnd:[.80,.86,.95],fogK:1,shaft:.55,sat:1.10,con:1.07,tint:[1.01,1,1]},
+    cloud: {zen:[.56,.62,.70],hor:[.76,.80,.85],sunC:[1,.97,.92],sunI:.8,ambI:1.75,exp:.62,vig:.25,cloud:.95,gnd:[.8,.84,.9],fogK:1.2,shaft:0,sat:1.02,con:1.08,tint:[.99,1,1.02]},
+    snow:  {zen:[.70,.74,.79],hor:[.83,.86,.90],sunC:[1,.98,.95],sunI:.45,ambI:1.75,exp:.60,vig:.22,cloud:1,gnd:[.85,.88,.92],fogK:1.5,shaft:0,sat:.98,con:1.06,tint:[.99,1,1.02]},
+    cold:  {zen:[.08,.30,.74],hor:[.70,.80,.93],sunC:[1,.87,.70],sunI:3.9,ambI:.8,exp:.6,vig:.25,cloud:.18,gnd:[.76,.84,.96],fogK:.8,shaft:.8,sat:1.12,con:1.09,tint:[1.02,1,.99]},
+    valfog:{zen:[.17,.42,.82],hor:[.80,.87,.94],sunC:[1,.93,.82],sunI:3.6,ambI:.95,exp:.55,vig:.22,cloud:.4,gnd:[.82,.87,.95],fogK:1.1,shaft:.85,sat:1.08,con:1.06,tint:[1.01,1,1]},
+    dusk:  {zen:[.13,.17,.42],hor:[.74,.50,.55],sunC:[1,.62,.42],sunI:1.0,ambI:.62,exp:.95,vig:.35,glow:.30,cloud:.55,gnd:[.42,.42,.62],fogK:1.1,shaft:.7,sat:1.14,con:1.06,tint:[1.02,.99,1.03],star:.5}
   };
 
   /* ---------- geometribyggare ---------- */
@@ -198,7 +198,7 @@ vec3 fogIt(vec3 c,out float f){ vec3 d=vW-uCam; float L=length(d); vec3 r=d/L; f
   const FS=HD+FMAIN+`uniform vec4 uVF; uniform vec3 uVFc;
 void main(){ float m=vM; vec3 V=normalize(uCam-vW), N=normalize(vN), c=vC, col; float al=1.;
   if(m>9.5&&m<10.5){ vec4 t=texture(uLf,vC.xy); float a=t.a; a=clamp((a-.42)/max(fwidth(a),.08)+.5,0.,1.); if(uA2C>.5){ if(a<.04) discard; al=a; } else if(a<.5) discard;
-    if(dot(N,V)<0.) N=mix(N,-N,.35); vec3 b=toLin(t.rgb)*vT*(.35+.75*vC.z); float d=dot(N,uL), s=shadow(N,1.5), bk=pow(max(dot(-V,uL),0.),3.);
+    if(dot(N,V)<0.) N=mix(N,-N,.35); vec3 b=toLin(t.rgb)*vT*(.35+.75*vC.z); if(vD>70.) b=mix(b,vec3(dot(b,vec3(.33))),.25); float d=dot(N,uL), s=shadow(N,1.5), bk=pow(max(dot(-V,uL),0.),3.);
     col=b*(ambient(N)*(.45+.6*vC.z)+uSun*s*(max(d*.75+.25,0.)*(.55+.45*vC.z)+bk*.55*vT)+lamps(N)); }
   else if(m>7.5&&m<8.5){ col=toLin(c)*3.2/uExp*.5; }
   else if(m>21.5&&m<22.5){ vec4 t=texture(uAt,vC.xy); if(t.a<.35) discard; if(dot(N,V)<0.) N=-N; vec3 b=toLin(t.rgb); col=b*(ambient(N)+uSun*(max(dot(N,uL),0.)*.85+.06)*shadow(N,1.)+lamps(N))*.85+b*vC.z*3.2/uExp*.5; }
@@ -289,7 +289,7 @@ void main(){ vec2 vQ=uv*2.-1.; float X=vQ.x*uK.x, Y=(vQ.y-uOy)*uK.y, Z0=Y*uR.z+u
 void main(){ vec4 a=uVP*vec4(pA.xyz,1.), b=uVP*vec4(pA.xyz-pC.xyz,1.); q=aQ; cc=pB; kd=pC.w; wp=pA.xyz; if(a.w<.15){ gl_Position=vec4(2.,2.,2.,1.); return; } b.w=max(b.w,.1); vec2 sa=a.xy/a.w, sb=b.xy/b.w, d=(sa-sb)*uAs; float L=length(d); vec2 u=L>1e-5?d/L:vec2(1.,0.), v=vec2(-u.y,u.x); float r=pA.w*uFp/a.w; vec2 o=(u*aQ.x*(r+min(L,r*12.)*.5)+v*aQ.y*r)/uAs; vec2 c=mix(sa,sa-min(L,r*12.)*u/uAs*.5,1.); gl_Position=vec4((c+o)*a.w,a.z,a.w); }`;
   const FPA=HD+`in vec2 q; in vec4 cc; in float kd; in vec3 wp; out vec4 outC; uniform sampler2D uN; uniform vec3 uSun; uniform float uExp; ${SKYF}
 void main(){ float r=dot(q,q); if(r>1.) discard; if(kd>1.5){ float a=exp(-r*3.5)*cc.a; outC=vec4(cc.rgb*a*4./uExp,0.); return; }
-  float n=texture(uN,q*.13+fract(wp.xz*.17+cc.a)).b; float a=kd>.5?smoothstep(1.,.2,r):smoothstep(1.,.0,r+(n-.5)*1.1); a*=cc.a; vec3 l=ambient(vec3(0.,.6,0.))+uSun*(.42+.3*(q.y*uL.y)); outC=vec4(pow(cc.rgb,vec3(2.2))*l*a,a); }`;
+  float n=texture(uN,q*.13+fract(wp.xz*.17+cc.a)).b; float a=kd>.5?smoothstep(1.,.2,r):smoothstep(1.,.0,r+(n-.5)*1.1); a*=cc.a; vec3 l=ambient(vec3(0.,.8,0.))*1.1+uSun*(.62+.3*(q.y*uL.y)); outC=vec4(pow(cc.rgb,vec3(2.2))*l*a,a); }`;
   // väder runt kameran: snöflingor, löv, pollen, regn – kornen ligger still i minnet och flyttas av grafikkortet
   const VWE=HD+`layout(location=0) in vec2 aQ; layout(location=1) in vec4 pA; uniform mat4 uVP; uniform vec2 uAs; uniform float uFp; uniform vec3 uCam,uOff,uBox,uVel; uniform float uSz,uT,uKd; out vec2 q; out float k; out vec4 rn;
 void main(){ vec3 p=mod(pA.xyz*uBox+uOff+vec3(sin(uT*1.1+pA.w*40.),0.,cos(uT*.9+pA.w*70.))*.35*step(uKd,2.5),uBox)-uBox*.5; p.y+=uBox.y*.12; vec3 w=uCam+p; vec4 a=uVP*vec4(w,1.), b=uVP*vec4(w-uVel,1.); q=aQ; rn=pA; k=smoothstep(uBox.x*.5,uBox.x*.32,length(p))*smoothstep(.5,1.6,a.w); if(a.w<.3){ gl_Position=vec4(2.,2.,2.,1.); return; } b.w=max(b.w,.2); vec2 sa=a.xy/a.w, sb=b.xy/b.w, d=(sa-sb)*uAs; float L=length(d); vec2 u=L>1e-5?d/L:vec2(1.,0.), v=vec2(-u.y,u.x); float r=uSz*(.5+pA.w)*uFp/a.w; r=max(r,.0011*uAs.y); k*=clamp(r/(r+L*.35),.25,1.); if(uKd>.5&&uKd<1.5){ float g=uT*(2.+pA.w*3.)+pA.x*50.; v*=.35+.65*abs(sin(g)); }
