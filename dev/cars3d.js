@@ -139,9 +139,9 @@ const CARS3D=(()=>{
     B.sphere([hc[0],hc[1]-.015,hc[2]+r*.98],.02,SKIN,0,5,3);
     B.capsule([hc[0]-.07,hc[1]+.022,hc[2]+r*.84],[hc[0]+.07,hc[1]+.022,hc[2]+r*.84],.027,.027,[.05,.05,.07],6,6);   // solglasögon
     for(const k of [-1,1]) B.capsule([hc[0]+k*.085,hc[1]+.024,hc[2]+r*.78],[hc[0]+k*r*.98,hc[1]+.02,hc[2]+.01],.007,.007,[.05,.05,.07],0,3);
-    if(o.kind==='long'){ for(let i=0;i<9;i++){ const a=(i-4)/4; let p=[hc[0]+a*.095,hc[1]+.035-Math.abs(a)*.05,hc[2]-.09];
-        for(let q=0;q<4;q++){ const wv=Math.sin(t*3.1+i*.9-q*.8)*(.05+.2*sp)*(q+1)*.5, n=[p[0]+a*.02+wv*.11,p[1]-.1*(1-sp*.8)+Math.cos(t*2.3+i+q)*.02*sp,p[2]-.035-sp*.085]; B.capsule(p,n,.036-q*.006,.03-q*.006,hair,0,5); p=n; } }
-      B.capsule([hc[0]-.1,hc[1]+.075,hc[2]+.02],[hc[0]+.1,hc[1]+.075,hc[2]+.02],.022,.022,[.96,.3,.55],0,5); }   // hårband
+    if(o.kind==='long'||o.kind==='girl'){ for(let i=0;i<13;i++){ const a=(i-6)/6; let p=[hc[0]+a*.095,hc[1]+.035-Math.abs(a)*.05,hc[2]-.09];
+        for(let q=0;q<4;q++){ const wv=Math.sin(t*3.1+i*.9-q*.8)*(.05+.2*sp)*(q+1)*.5, n=[p[0]+a*.02+wv*.11,p[1]-.1*(1-sp*.8)+Math.cos(t*2.3+i+q)*.02*sp,p[2]-.035-sp*.085]; B.capsule(p,n,.044-q*.005,.039-q*.006,hair,0,6); p=n; } }
+      B.capsule([hc[0]-.1,hc[1]+.075,hc[2]+.02],[hc[0]+.1,hc[1]+.075,hc[2]+.02],.022,.022,o.kind==='girl'?[.08,.62,.72]:[.96,.3,.55],0,5); }   // hårband
     else { B.sphere([hc[0],hc[1]+.05,hc[2]+.012],r*.93,hair,0,12,7); for(let i=0;i<4;i++){ const a=(i-1.5)*.55, w=Math.sin(t*4+i)*.012*(.4+sp); B.capsule([hc[0]+a*.06,hc[1]+r*.95,hc[2]+.03],[hc[0]+a*.09+w,hc[1]+r*1.02+w*.5,hc[2]-.07-sp*.03],.04,.025,hair,0,5); } }
     // armar
     const arm=(s0,hand,bend,up)=>{ const el=[(s0[0]+hand[0])/2+bend[0],(s0[1]+hand[1])/2+bend[1],(s0[2]+hand[2])/2+bend[2]]; B.capsule(s0,el,.052,.046,up?SKIN:shirt,0,6); B.capsule(el,hand,.042,.036,SKIN,0,6); B.sphere(hand,.042,SKIN,0,6,4); };
@@ -179,7 +179,7 @@ const CARS3D=(()=>{
     const B=G.dyn().reset(), night=o.stage===4;
     for(const [t,w,fr] of [[S.wh[0],S.wr,0],[S.wh[1],S.wf,1]]) for(const sd of [-1,1]) wheel(B,S,sd*(w+.035),zOf(S,t),fr?o.steer*.45:0,o.spin*sd);
     const L=tails(B,S,o.brake,night); steering(B,S,o.steer);
-    person(B,S,-S.sx,{kind:'short',hair:hexc(o.hairD),shirt:[.95,.96,.98],t:o.t,sp:o.sp,lean:o.lean,drv:true,steer:o.steer,wave:o.fin&&o.cheer>0,wt:o.wt});
+    person(B,S,-S.sx,{kind:o.drv==='tjej'?'girl':'short',hair:hexc(o.hairD),shirt:o.drv==='tjej'?[.10,.62,.70]:[.95,.96,.98],t:o.t,sp:o.sp,lean:o.lean,drv:true,steer:o.steer,wave:o.fin&&o.cheer>0,wt:o.wt});
     if(o.pas!=='none') person(B,S,S.sx,{kind:o.pas==='dog'?'dog':'long',hair:hexc(o.hairP),shirt:[.96,.45,.7],t:o.t,sp:o.sp,lean:o.lean,wave:o.pas==='kid'&&o.cheer>0,wt:o.wt});
     const side=o.stage===1||o.stage===3?-1:1;
     G.render({C,W:CW,H:CH,sun:sunFor(side,yaw),look:LOOKS[o.stage]||LOOKS[0],fog:{d:0},snowy:0,tree:1,focus:[0,.5,0],shadowR1:3.4,shadowD:9,glass:S._glass});

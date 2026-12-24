@@ -10,9 +10,10 @@ const RACE=(function(){
   const CARCOL=[['Havsblå','#0ea5e9','#075985'],['Körsbär','#e11d48','#881337'],['Citron','#facc15','#a16207'],['Mint','#34d399','#047857'],['Pärlvit','#f1f5f9','#94a3b8'],['Natt','#334155','#0f172a'],['Lila','#a855f7','#6b21a8']];
   const HAIR=[['Blont','#f4d27a'],['Brunt','#7c4a22'],['Svart','#1f1a17'],['Rött','#c2410c'],['Rosa','#f472b6'],['Blått','#60a5fa']];
   const PAS=[['Ingen','none'],['Kompis','kid'],['Hund','dog']];
-  let cfg={diff:'normal', radio:0, color:0, car:0, dh:1, ph:0, pas:'dog', auto:true, ghost:'me'};
+  let cfg={diff:'normal', radio:0, color:0, car:0, drv:'kille', dh:1, ph:0, pas:'dog', auto:true, ghost:'me'};
   try{ cfg={...cfg, ...JSON.parse(lsGet('race_cfg')||'{}')}; }catch(e){}
   if(!DIFF[cfg.diff]) cfg.diff='normal';
+  if(cfg.drv!=='tjej') cfg.drv='kille';
   const saveCfg=()=>lsSet('race_cfg',JSON.stringify(cfg));
   const stats=()=>{ try{ return {best:0,games:0,fin:0,hs:[], ...JSON.parse(lsGet('race_stats')||'{}')}; }catch(e){ return {best:0,games:0,fin:0,hs:[]}; } };
   const saveStats=s=>lsSet('race_stats',JSON.stringify(s));
@@ -565,7 +566,7 @@ const RACE=(function(){
     const cw=Math.min(W*.66, U*.98), pseg=findSeg(st.pos+PZ), sp=st.speed/MAXS, off=st.x<-1||st.x>1;
     const bounce=(Math.sin(st.wave*24)*(off?3.5:.7)*sp + (st.bump>0?Math.sin(st.bump*40)*4:0))*cw/400;
     const slope=clamp((pseg.p2.w.y-pseg.p1.w.y)/SEG,-.6,.6), brake=((keys.ArrowDown||keys.s||pad.b) && st.speed>0)||st.crash>0;
-    const o=CARS3D.player({car:cfg.car, color:(CARCOL[cfg.color]||CARCOL[0])[1], yaw:(st.yaw||0)*.5, pitch:-slope*.12, steer:clamp(st.steer||0,-1,1), spin:st.pos*.004, brake, stage:st.stage, pas:cfg.pas,
+    const o=CARS3D.player({drv:cfg.drv, car:cfg.car, color:(CARCOL[cfg.color]||CARCOL[0])[1], yaw:(st.yaw||0)*.5, pitch:-slope*.12, steer:clamp(st.steer||0,-1,1), spin:st.pos*.004, brake, stage:st.stage, pas:cfg.pas,
       hairD:(HAIR[cfg.dh]||HAIR[1])[1], hairP:(HAIR[cfg.ph]||HAIR[0])[1], t:st.hair*.45, sp, lean:st.lean, cheer:st.cheer, fin:st.fin, wt:st.wave, px:Math.round(cw*.84)});
     if(!o) return false;
     ctx.save(); ctx.translate(W/2, H-cw*.075+bounce); ctx.rotate(st.lean*.05 + Math.sin(st.spin)*(st.crash>0?.25:0)); if(st.crash>0) ctx.translate(Math.sin(st.spin*1.3)*cw*.06,0);
@@ -591,7 +592,7 @@ const RACE=(function(){
     const DX=(rx+(260-66)*sx)*s+hx, PX=(rx+(260+66)*sx)*s+hx;
     if(cfg.pas==='kid' && st.cheer>0){ ctx.strokeStyle='#e8b48f'; ctx.lineWidth=11*s; ctx.lineCap='round'; const wv=Math.sin(st.wave*12)*10*s; ctx.beginPath(); ctx.moveTo(PX+24*s,40*s); ctx.quadraticCurveTo(PX+44*s,10*s,PX+40*s+wv,-30*s); ctx.stroke(); ctx.fillStyle='#e8b48f'; ctx.beginPath(); ctx.arc(PX+40*s+wv,-32*s,8*s,0,7); ctx.fill(); }
     if(cfg.pas!=='none') head(ctx,PX,cfg.pas==='dog'?22*s:12*s,s*1.25,ph[1],cfg.pas==='dog'?'dog':'long',st.hair,'#f472b6');
-    head(ctx,DX,10*s,s*1.3,dh[1],'short',st.hair,'#f8fafc');
+    head(ctx,DX,10*s,s*1.3,dh[1],cfg.drv==='tjej'?'long':'short',st.hair,cfg.drv==='tjej'?'#22d3ee':'#f8fafc');
     if(st.cheer>0 && st.fin){ ctx.strokeStyle='#e8b48f'; ctx.lineWidth=11*s; ctx.lineCap='round'; const wv=Math.sin(st.wave*10)*8*s; ctx.beginPath(); ctx.moveTo(DX-24*s,40*s); ctx.quadraticCurveTo(DX-44*s,10*s,DX-40*s+wv,-30*s); ctx.stroke(); }
     ctx.drawImage(b,0,0,640*s,ch);
     const LX=px=>(rx+px*sx)*s;
@@ -743,6 +744,9 @@ const RACE=(function(){
       <div id="rcOv" class="rc-ov"></div></div>`;
   }
   const sw=(k,v,lab,on,style)=>`<button class="rc-ch ${on?'on':''}" data-rc="set" data-k="${k}" data-v="${v}" ${style?`style="${style}"`:''}>${lab}</button>`;
+  // vem som kör: porträtt i vald hårfärg
+  function face(girl){ const h=(HAIR[cfg.dh]||HAIR[1])[1]; return `<svg viewBox="0 0 64 64" aria-hidden="true">${girl?`<path d="M11 32C9 8 55 8 53 32c0 9 3 15 5 22-8 4-14 1-15-4H21c-1 5-7 8-15 4 2-7 5-13 5-22z" fill="${h}"/>`:''}<path d="M12 64c1-12 9-15 20-15s19 3 20 15z" fill="${girl?'#22b8c9':'#f1f5f9'}"/><path d="M27 42h10v9c-3 3-7 3-10 0z" fill="#d99f7c"/><ellipse cx="32" cy="32" rx="14" ry="16" fill="#edbd9b"/>${girl?`<path d="M17 31c0-15 30-15 30 0-4-3-8-7-10-10-4 5-12 8-20 10z" fill="${h}"/><path d="M16 21c8-9 24-9 32 0" stroke="#22b8c9" stroke-width="4" fill="none"/>`:`<path d="M16 31c-3-22 10-22 17-21 13 0 17 8 15 21-2-3-3-6-4-9-8 2-16 1-23-1-2 3-4 6-5 10z" fill="${h}"/>`}<path d="M19 29h11v4c0 5-9 5-10 0zM34 29h11l-1 4c-1 5-10 5-10 0zM29 29h6v2h-6z" fill="#10131c"/><path d="M27 41c3 3 7 3 10 0" stroke="#a5503f" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`; }
+  const whoHTML=()=>`<div class="rc-who" role="group" aria-label="Vem kör?"><span>Vem kör?</span>${[['tjej','Tjej'],['kille','Kille']].map(([v,n])=>`<button class="${cfg.drv===v?'on':''}" data-rc="set" data-k="drv" data-v="${v}" aria-pressed="${cfg.drv===v}">${face(v==='tjej')}<b>${n}</b></button>`).join('')}</div>`;
   function hsHTML(hl){ const s=stats(); if(!s.hs || !s.hs.length) return '<p class="rc-dim">Ingen har kört än – bli först på topplistan!</p>';
     return `<ol class="rc-hs">${s.hs.map((e,i)=>`<li class="${i===hl?'me':''}"><span>${i+1}.</span><b>${esc(e.n)}</b><em>${e.st>5?'🏁':'Etapp '+e.st}</em><i>${fmt(e.s)}</i></li>`).join('')}</ol>`; }
   function garHTML(s){ if(nCar()<2) return ''; const three=use3d();
@@ -757,6 +761,7 @@ const RACE=(function(){
     const s=stats();
     if(overlay==='menu'){
       o.innerHTML=`<div class="rc-card"><div class="rc-logo">SOMMAR<span>VÄGEN</span></div><div class="rc-sub">En roadtrip genom Sverige · 5 etapper</div>
+        ${whoHTML()}
         <button class="rc-go" data-rc="go">🏁 KÖR!</button><button class="rc-alt rc-duel" data-duel="names" data-k="race">👥 Turas om på samma enhet</button>
         ${garHTML(s)}
         <div class="rc-row"><label>Lack</label><div>${CARCOL.map(([n,c],i)=>sw('color',i,'',cfg.color===i,`background:${c}`)).join('')}</div></div>
@@ -838,7 +843,7 @@ const RACE=(function(){
     else if(a==='radio'){ cfg.radio = cfg.radio+1>=STATIONS.length ? -1 : cfg.radio+1; saveCfg(); if(!overlay) radio.play(cfg.radio); radio.cur=cfg.radio; radio.showT=3; if(cfg.radio<0) toast('📻 Radion är av'); if(overlay==='menu') showOverlay(); }
     else if(a==='car'){ const i=+b.dataset.v; if(unlocked(i)){ cfg.car=i; garMsg=''; saveCfg(); } else garMsg=`${carDef(i).name}: ${GAR[i].t}`; showOverlay(); }
     else if(a==='set'&&b.dataset.k==='gl'){ lsSet('race_gl',b.dataset.v); showOverlay(); }
-    else if(a==='set'){ const k=b.dataset.k, v=b.dataset.v; cfg[k]= k==='diff'||k==='pas'||k==='ghost' ? v : k==='auto' ? v==='1' : +v; saveCfg();
+    else if(a==='set'){ const k=b.dataset.k, v=b.dataset.v; cfg[k]= k==='diff'||k==='pas'||k==='ghost'||k==='drv' ? v : k==='auto' ? v==='1' : +v; saveCfg();
       if(k==='radio' && overlay==='menu'){ radio.play(cfg.radio); setTimeout(()=>{ if(overlay==='menu') radio.stop(); },6000); }
       if(k==='auto') root.querySelector('.gs')?.classList.toggle('hide',cfg.auto);
       showOverlay(); }
@@ -890,6 +895,11 @@ const RACE=(function(){
 .rc-car b{display:block;font-size:13.5px;margin-top:2px}.rc-car small{display:block;font-size:10.5px;color:#c7d2fe;line-height:1.25;min-height:26px}
 .rc-car.on{border-color:#fde047;background:rgba(253,224,71,.2)}.rc-car.lock b{color:#c7d2fe}
 .rc-garmsg{font-size:12.5px;color:#fde68a;margin:0 0 6px}.rc-unl{margin:10px 0;padding:10px;border-radius:14px;background:rgba(253,224,71,.2);border:1px solid rgba(253,224,71,.6);font-size:15px}
+.rc-who{display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0}
+.rc-who span{width:70px;font-size:14px;font-weight:600;text-align:left}
+.rc-who button{flex:1;max-width:140px;display:flex;align-items:center;justify-content:center;gap:8px;min-height:62px;padding:4px 10px;border-radius:16px;color:#fff;font-size:16px;background:rgba(255,255,255,.12);border:2px solid transparent}
+.rc-who button.on{border-color:#fde047;background:rgba(253,224,71,.25)}
+.rc-who svg{width:50px;height:50px;flex:none}
 .rc-duel{display:block;margin:8px auto 0}
 .rc-det{margin-top:8px;text-align:left;font-size:14px}
 .rc-det summary{cursor:pointer;color:#fde68a}
