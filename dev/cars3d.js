@@ -111,7 +111,7 @@ const CARS3D=(()=>{
     B.cone(A(-hw),A(hw),r,r,[.045,.045,.05],0,16); B.cone(A(hw),A(hw+.012),r,r*.72,[.06,.06,.065],0,16); B.cone(A(hw+.012),A(hw+.004),r*.72,r*.66,ALLOY,7,16);
     B.cone(A(hw+.003),A(hw+.0031),r*.68,0,[.03,.03,.035],0,16); B.cone(A(hw+.006),A(hw+.02),r*.16,r*.1,ALLOY,7,8);
     const v=[ax[2],0,-ax[0]], n=S.rim; for(let k=0;k<n;k++){ const a=spin+k/n*6.2831853, cs=Math.cos(a), sn=Math.sin(a), h=A(hw+.012); B.capsule(h,[h[0]+v[0]*cs*r*.66,r+sn*r*.66,h[2]+v[2]*cs*r*.66],.03,.022,ALLOY,7,4); } }
-  function tails(B,S,brake,night){ const k=S.w0, w=k[1], z=zOf(S,0)-.012, y=k[2]+(k[3]-k[2])*.6, c=brake?[3.2,.3,.22]:night?[1.5,.12,.1]:[.62,.04,.04], L=[];
+  function tails(B,S,brake,night){ const k=S.w0, w=k[1], z=zOf(S,0)-.012, y=k[2]+(k[3]-k[2])*.6, c=brake?[1.55,.10,.05]:night?[.95,.05,.03]:[.50,.025,.02], L=[];
     const dot=(x,yy,r)=>{ B.sphere([x,yy,z+r*.5],r,c,8,9,5); B.cone([x,yy,z+.012],[x,yy,z-.004],r*1.15,r*1.08,S.chromeBumper||S.chromeTrim?CHROME:DARK,S.chromeBumper||S.chromeTrim?7:0,10); L.push([x,yy,z]); };
     for(const sd of [-1,1]){
       if(S.tail==='round2'){ dot(sd*w*.42,y,.07); dot(sd*w*.72,y,.07); }
@@ -163,11 +163,7 @@ const CARS3D=(()=>{
   function proj(C,W,H,p){ const cy=Math.cos(C.yaw), sy=Math.sin(C.yaw), cp=Math.cos(C.pitch), sp=Math.sin(C.pitch), dx=p[0]-C.x, dy=p[1]-C.y, dz=p[2]-C.z;
     const X=cy*dx-sy*dz, Y=sy*sp*dx+cp*dy+cy*sp*dz, Z=sy*cp*dx-sp*dy+cy*cp*dz; return [W/2+C.f*X/Z,(C.cy==null?H/2:C.cy)-C.f*Y/Z,Z]; }
   const hexc=h=>SLGL.hex(h);
-  const LOOKS=[ {zen:[.12,.4,.86],hor:[.86,.94,1],sunC:[1,1,1],sun:[1.05,.95,.78],amb:[.42,.5,.66],shK:.75},
-    {zen:[.14,.38,.9],hor:[1,.97,.84],sunC:[1,1,1],sun:[1.08,.96,.74],amb:[.42,.5,.62],shK:.75},
-    {zen:[.32,.14,.62],hor:[1,.72,.5],sunC:[1,1,1],sun:[1.1,.7,.42],amb:[.44,.34,.46],shK:.7},
-    {zen:[.1,.24,.56],hor:[.9,.96,1],sunC:[1,1,1],sun:[1,.97,.9],amb:[.52,.58,.72],shK:.65},
-    {zen:[.03,.02,.12],hor:[.75,.12,.4],sunC:[1,1,1],sun:[.42,.38,.62],amb:[.2,.17,.3],shK:.5} ];
+  const LOOKS=[[.16,.42,.86,.80,.90,.98],[.18,.44,.86,.90,.92,.88],[.32,.26,.56,.98,.70,.50],[.18,.36,.68,.84,.91,.97],[.05,.04,.16,.55,.20,.42]].map((v,i)=>({zen:v.slice(0,3),hor:v.slice(3),sunC:[[1,.95,.86],[1,.92,.76],[1,.72,.44],[1,.95,.88],[.7,.7,1]][i],sunI:i===4?.8:3.2,ambI:i===4?1.4:1.1,exp:i===4?.9:.62,gnd:[[.46,.48,.51],[.45,.46,.49],[.38,.36,.38],[.75,.8,.86],[.21,.21,.26]][i],shK:.85}));
   const GND=[[.46,.48,.51],[.45,.46,.49],[.38,.36,.38],[.75,.8,.86],[.21,.21,.26]];
   function sunFor(side,yaw){ const w=[side*.5,.74,-.46], l=Math.hypot(...w), x=w[0]/l, z=w[2]/l, c=Math.cos(yaw), s=Math.sin(yaw); return [x*c-z*s,w[1]/l,x*s+z*c]; }
 
@@ -186,7 +182,7 @@ const CARS3D=(()=>{
     person(B,S,-S.sx,{kind:'short',hair:hexc(o.hairD),shirt:[.95,.96,.98],t:o.t,sp:o.sp,lean:o.lean,drv:true,steer:o.steer,wave:o.fin&&o.cheer>0,wt:o.wt});
     if(o.pas!=='none') person(B,S,S.sx,{kind:o.pas==='dog'?'dog':'long',hair:hexc(o.hairP),shirt:[.96,.45,.7],t:o.t,sp:o.sp,lean:o.lean,wave:o.pas==='kid'&&o.cheer>0,wt:o.wt});
     const side=o.stage===1||o.stage===3?-1:1;
-    G.render({C,W:CW,H:CH,sun:sunFor(side,yaw),look:LOOKS[o.stage]||LOOKS[0],ground:GND[o.stage]||GND[0],clear:true,fogD:0,focus:[0,.5,0],shadowR:3.4,shadowD:9,glass:S._glass});
+    G.render({C,W:CW,H:CH,sun:sunFor(side,yaw),look:LOOKS[o.stage]||LOOKS[0],fog:{d:0},snowy:0,tree:1,focus:[0,.5,0],shadowR1:3.4,shadowD:9,glass:S._glass});
     OUT.c=cv; OUT.w=CW; OUT.h=CH; OUT.ax=g0[0]; OUT.ay=CH*.92; OUT.m=f/d; OUT.lamps.length=0; for(const p of L){ const q=proj(C,CW,CH,p); OUT.lamps.push([q[0],q[1]]); }
     return OUT; }
 
@@ -201,7 +197,7 @@ const CARS3D=(()=>{
     if(S.box) S.box(B,hexc(color)); }
     const d=v.dist, a=v.yaw, f=v.w*d/v.wm, s=v.front?-1:1, C={x:d*Math.sin(a)*s,y:v.height,z:-d*Math.cos(a)*s,yaw:v.front?Math.PI-a:-a,pitch:Math.atan2(v.height-(v.ty||.55),d),f};
     const g0=proj(C,v.w,v.h,[0,0,v.front?zOf(S,1)*.2:zOf(S,0)]); C.cy=v.h/2+(v.h*(v.base||.95)-g0[1]);
-    G.render({C,W:v.w,H:v.h,sun:v.front?[-.45,.75,.48]:sunFor(1,a),look:LOOKS[v.stage||0],ground:GND[v.stage||0],clear:true,fogD:0,focus:[0,.6,0],shadowR:Math.max(3.4,S.L*.62),shadowD:14,glass:Gb});
+    G.render({C,W:v.w,H:v.h,sun:v.front?[-.45,.75,.48]:sunFor(1,a),look:LOOKS[v.stage||0],fog:{d:0},snowy:0,tree:1,focus:[0,.6,0],shadowR1:Math.max(3.4,S.L*.62),shadowD:14,glass:Gb});
     const c=document.createElement('canvas'); c.width=v.w; c.height=v.h; c.getContext('2d').drawImage(cv,0,0); return c; }
 
   // lastbil: hytt och skåp av lådor
@@ -217,5 +213,5 @@ const CARS3D=(()=>{
   // garagebild snett framifrån; låst bil visas som siluett
   function thumb(i,color,locked,w,h){ const S=CARS[i], c=still(S,color,{w,h,yaw:.66,dist:9.5,height:1.6,wm:S.L+1.1,front:true,ty:.5,base:.9}); if(!c) return null;
     if(locked){ const g=c.getContext('2d'); g.globalCompositeOperation='source-in'; g.fillStyle='rgba(20,18,50,.82)'; g.fillRect(0,0,w,h); g.globalCompositeOperation='source-over'; } return c; }
-  return {CARS, init, ok, free, player, still, traffic, thumb};
+  return {CARS, TRAFFIC, TRUCK, geo:{prep,body,wheel,tails,steering,person,zOf}, init, ok, free, player, still, traffic, thumb};
 })();

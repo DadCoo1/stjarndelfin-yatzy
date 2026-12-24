@@ -59,7 +59,7 @@ const SLGL=(()=>{
 
   /* ---------- ljus och stämning. Färger som de ser ut på skärmen; styrkorna är verkliga förhållanden ---------- */
   const LOOK={
-    sun:   {zen:[.22,.47,.84],hor:[.74,.85,.96],sunC:[1,.945,.855],sunI:3.7,ambI:.95,exp:.55,cloud:.46,vig:.22,gnd:[.80,.86,.95],fogK:1,shaft:.55,sat:1.10,con:1.07,tint:[1.01,1,1]},
+    sun:   {zen:[.22,.47,.84],hor:[.74,.85,.96],sunC:[1,.945,.855],sunI:3.7,ambI:.95,exp:.51,cloud:.46,vig:.22,gnd:[.80,.86,.95],fogK:1,shaft:.55,sat:1.10,con:1.07,tint:[1.01,1,1]},
     cloud: {zen:[.56,.62,.70],hor:[.76,.80,.85],sunC:[1,.97,.92],sunI:.8,ambI:1.75,exp:.62,vig:.25,cloud:.95,gnd:[.8,.84,.9],fogK:1.2,shaft:0,sat:1.02,con:1.08,tint:[.99,1,1.02]},
     snow:  {zen:[.70,.74,.79],hor:[.83,.86,.90],sunC:[1,.98,.95],sunI:.45,ambI:1.75,exp:.60,vig:.22,cloud:1,gnd:[.85,.88,.92],fogK:1.5,shaft:0,sat:.98,con:1.06,tint:[.99,1,1.02]},
     cold:  {zen:[.13,.36,.76],hor:[.74,.83,.94],sunC:[1,.87,.70],sunI:3.9,ambI:.8,exp:.6,vig:.25,cloud:.18,gnd:[.76,.84,.96],fogK:.8,shaft:.8,sat:1.12,con:1.09,tint:[1.02,1,.99]},
@@ -368,7 +368,7 @@ void main(){ vec4 s=texture(uC,uv); vec3 c=s.rgb; float d=texture(uZ,uv).r; bool
     for(const b of bins.values()){ const g=new Float32Array(b.length*3*FL); b.forEach((i,j)=>g.set(f.subarray(i*FL,(i+3)*FL),j*3*FL)); put(g,b.length*3); } return out; }
   // rutnät med delade hörn: fn(i,j,o) fyller o.x,o.y,o.z,o.r,o.g,o.b,o.m; skip(i,j) hoppar över en ruta
   function addGrid(nx,nz,fn,skip,op){ op=op||{}; const f=new Float32Array(nx*nz*FL), o={};
-    for(let j=0;j<nz;j++) for(let i=0;i<nx;i++){ fn(i,j,o); const k=(j*nx+i)*FL; f[k]=o.x; f[k+1]=o.y; f[k+2]=o.z; f[k+6]=o.r; f[k+7]=o.g; f[k+8]=o.b; f[k+9]=o.m; }
+    for(let j=0;j<nz;j++) for(let i=0;i<nx;i++){ fn(i,j,o); const k=(j*nx+i)*FL; f[k]=o.x; f[k+1]=o.y; f[k+2]=o.z; f[k+6]=o.r; f[k+7]=o.g; f[k+8]=o.b; f[k+9]=o.m; if(op.normals){ f[k+3]=o.nx; f[k+4]=o.ny; f[k+5]=o.nz; } }
     if(!op.normals) for(let j=0;j<nz;j++) for(let i=0;i<nx;i++){ const k=(j*nx+i)*FL, a=(j*nx+Math.max(0,i-1))*FL, b=(j*nx+Math.min(nx-1,i+1))*FL, c=(Math.max(0,j-1)*nx+i)*FL, d=(Math.min(nz-1,j+1)*nx+i)*FL;
       const ax=f[b]-f[a], ay=f[b+1]-f[a+1], az=f[b+2]-f[a+2], bx=f[d]-f[c], by=f[d+1]-f[c+1], bz=f[d+2]-f[c+2]; let x=ay*bz-az*by, y=az*bx-ax*bz, z=ax*by-ay*bx; if(y<0){ x=-x; y=-y; z=-z; } const l=Math.hypot(x,y,z)||1; f[k+3]=x/l; f[k+4]=y/l; f[k+5]=z/l; }
     const ix=[], cut=[0], band=op.band||24; for(let j=0;j<nz-1;j++){ for(let i=0;i<nx-1;i++){ if(skip&&skip(i,j)) continue; const a=j*nx+i, b=a+1, c=a+nx, d=c+1; ix.push(a,c,b,b,c,d); } if((j+1)%band===0||j===nz-2) cut.push(ix.length); }
