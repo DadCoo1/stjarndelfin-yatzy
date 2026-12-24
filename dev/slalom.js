@@ -197,7 +197,7 @@ const SLALOM = (()=>{
   const meSk = () => R.sk[R.me];
   // efter målgång: jubel eller deppighet beroende på hur det gick
   function moodOf(s){ if(s.dsq) return null;                              // diskad: varken jubel eller depp
-    const n=R.C.gates[s.lane].length; return s.missed>=n*.5 ? 'sad' : 'cheer'; }   // grunden är jubel – depp bara om minst hälften av portarna missats
+    return s.missed>3 ? 'sad' : 'cheer'; }                                // fler än tre missade portar: hänger med huvudet
 
   /* ---------- inspelning, repris och höjdpunkter ---------- */
   function recEv(s,g,pass,hit){ if(R&&R.rec&&!R.play) R.rec.ev.push({t:R.rec.t, lane:s.lane, i:R.C.gates[s.lane].indexOf(g), pass, hit}); }
@@ -322,7 +322,7 @@ const SLALOM = (()=>{
       if(s===meSk() && s.gi===Math.floor(gs.length/2) && !R.split) R.split=s.t;
       g=gs[s.gi];
     }
-    if(!s.done && s.z>=R.C.L){ s.done=true; s.finish=s.t+s.pen; s.mood=moodOf(s); if(s===meSk()) finishSfx(); }
+    if(!s.done && s.z>=R.C.L){ s.done=true; s.finish=s.t+s.pen; s.mood=moodOf(s); if(s===meSk()) finishSfx(s.mood); }
     s.trail.push(s.x, s.z); if(s.trail.length>400) s.trail.splice(0,2);
   }
   function miss(s,g){ g.pass=false; s.missed++; recEv(s,g,false,false);
@@ -366,7 +366,7 @@ const SLALOM = (()=>{
   function cheer(vol){ burst(1.3,'bandpass',950,vol,.5); burst(1.1,'bandpass',1900,vol*.5,.7); if(Math.random()<.6) [0,.18,.42].forEach(w=>tone(1180+Math.random()*80,.35,'triangle',vol*.35,w));
     // koskällor: oharmoniska deltoner som klingar kort, flera klockor i otakt
     const nb=1+Math.floor(Math.random()*3); for(let b=0;b<nb;b++){ const f=620+Math.random()*420; for(let k=0;k<4+Math.floor(Math.random()*4);k++){ const w=b*.07+k*(.11+Math.random()*.05); tone(f,.22,'sine',vol*.32,w); tone(f*2.76,.12,'sine',vol*.16,w); tone(f*5.4,.06,'sine',vol*.08,w); } } }
-  function finishSfx(){ [523,659,784,1047].forEach((f,i)=>tone(f,.25,'triangle',.09,i*.1)); cheer(.3); }
+  function finishSfx(md){ if(md==='sad'){ [440,392,330].forEach((f,i)=>tone(f,.38,'triangle',.07,i*.24)); cheer(.05); return; } [523,659,784,1047].forEach((f,i)=>tone(f,.25,'triangle',.09,i*.1)); cheer(.3); }
 
   /* ---------- förritade bilder (fjäll, dal, träd, publik) ---------- */
   const SPR={};
@@ -730,6 +730,7 @@ const SLALOM = (()=>{
     const dir=Math.sign(E)||1, aE=Math.abs(E), inc=d.panel?dir*Math.min(1.0,Math.atan(aE*1.45)):dir*Math.min(1.1,Math.atan(aE*1.55)), pa=Math.atan(pitchAt(s.z)*Math.cos(s.th));
     // åkarens system i världen: framåt längs skidorna och backens lutning, höger vågrätt, upp vinkelrätt mot snön
     const sT=Math.sin(s.th), cT=Math.cos(s.th), fw=[sT*Math.cos(pa),-Math.sin(pa),cT*Math.cos(pa)], rt=[cT,0,-sT], up=[fw[1]*rt[2]-fw[2]*rt[1], fw[2]*rt[0]-fw[0]*rt[2], fw[0]*rt[1]-fw[1]*rt[0]];
+    const sd01=md==='sad'?clamp((s.z-R.C.L)/7,0,1):0, sag=sd01*sd01*(3-2*sd01), shk=sag*Math.sin(t*2.1)*.16;   // deppig: sjunker ihop efter mållinjen och skakar sakta på huvudet
     const hop = md==='cheer' ? Math.abs(Math.sin(t*6.5))*.14 : 0, org=[s.x, gy(s.x,s.z)+air+hop, s.z];
     const Wd=(r,u,f)=>[org[0]+rt[0]*r+up[0]*u+fw[0]*f, org[1]+rt[1]*r+up[1]*u+fw[1]*f, org[2]+rt[2]*r+up[2]*u+fw[2]*f];
     // överkroppen är lugn och vänd utför medan benen och skidorna svänger under den (separation)
@@ -748,11 +749,11 @@ const SLALOM = (()=>{
     const stance=.3+Math.abs(E)*(d.panel?.16:.1)+tk*.06+(d.panel?.04:0), lead=.13*Math.abs(E), tuckA=air>0?Math.min(.18,air*.5):0;
     const feet=[-1,1].map(sd=>{ const inner=sd===dir&&Math.abs(E)>.05; return {sd, inner, r:sd*stance/2-Math.sin(inc)*.06, u:tuckA+(inner?Math.abs(E)*.03:0), f:(inner?lead:-lead)*.5}; });
     // höft, överkropp, axlar och huvud
-    const leg=1.06*(1-.34*tk-.13*fl-(d.panel?.2:.26)*trans-(d.panel?.04:.11))-(md==='sad'?.05:0), hipR=Math.sin(inc)*leg*.98, hipU=Math.cos(inc)*leg+tuckA*.6, hipF=-.1-tk*.12-fl*.05-(d.panel?.05:.08)*trans;
+    const leg=1.06*(1-.34*tk-.13*fl-(d.panel?.2:.26)*trans-(d.panel?.04:.11))-sag*.1, hipR=Math.sin(inc)*leg*.98, hipU=Math.cos(inc)*leg+tuckA*.6, hipF=-.1-tk*.12-fl*.05-(d.panel?.05:.08)*trans;
     const hip=Wd(hipR,hipU,hipF);
-    const tf=md==='cheer'?.05:md==='sad'?.55:.4+tk*.78+fl*.12+trans*(d.panel?.22:.3)+(d.panel?.08:.2), ang=inc*(d.panel?.27:.3), tl=.52;
+    const tf=md==='cheer'?.05:md==='sad'?.3+sag*.42:.4+tk*.78+fl*.12+trans*(d.panel?.22:.3)+(d.panel?.08:.2), ang=inc*(d.panel?.27:.3), tl=.52;
     const sh=Wd(hipR+Math.sin(ang)*tl*.9, hipU+Math.cos(ang)*Math.cos(tf)*tl, hipF+Math.sin(tf)*tl);
-    const hd=V3.add(sh, V3.nrm(V3.sub(Wd(hipR+Math.sin(ang)*(tl+.3), hipU+Math.cos(ang)*Math.cos(tf*.55)*(tl+.3), hipF+Math.sin(tf*.75)*(tl+.3)),sh)), .2+(md==='sad'?-.03:0));
+    const hd=md==='sad'?V3.add(V3.add(sh,up,.2-sag*.09),fw,.05+sag*.13):V3.add(sh, V3.nrm(V3.sub(Wd(hipR+Math.sin(ang)*(tl+.3), hipU+Math.cos(ang)*Math.cos(tf*.55)*(tl+.3), hipF+Math.sin(tf*.75)*(tl+.3)),sh)), .2);
     // skidor och pjäxor
     const skiL=d.ski, edge=inc*1.12;
     const JF=[], JA=[]; feet.forEach(f=>{ const base=Wd(f.r,f.u,f.f), lat=V3.add(V3.add([0,0,0],rt,Math.cos(edge)),up,-Math.sin(edge)), fwS=fw;   // skidans tväraxel kantad
@@ -804,8 +805,8 @@ const SLALOM = (()=>{
     ball(sh,.17,S.vest?S.bib:S.mid);
     // nacke, hjälm, glasögon
     limb(sh,hd,.11,.1,S.base);
-    if(CAP){ CAP.J={hip,sh,head:hd,fw:V3.nrm(V3.add(V3.add([0,0,0],fwT,Math.cos(tf)),up,-Math.sin(tf))),rt:rtT,rtH,hf:V3.nrm(V3.add(V3.add([0,0,0],fwT,1),up,md==='sad'?-.45:-.12-tk*.05)),up,feet:JF,arms:JA}; CAP.S=S; CAP.flex=aE*(1-trans); return; }
-    { const p=PJ(hd), pf=PJ(V3.add(hd,V3.nrm(V3.add(V3.add([0,0,0],fwT,Math.cos(tf*.5)),up,-Math.sin(tf*.5)*.6)),.13)); if(p&&pf) prims.push({z:p[3]-.12, f:()=>{ const r=Math.max(1.5,.128*p[2]);
+    if(CAP){ CAP.J={hip,sh,head:hd,fw:V3.nrm(V3.add(V3.add([0,0,0],fwT,Math.cos(tf)),up,-Math.sin(tf))),rt:rtT,rtH,hf:V3.nrm(V3.add(V3.add(V3.add([0,0,0],fwT,1),rtT,shk),up,md==='sad'?-.12-sag*1.5:-.12-tk*.05)),up,feet:JF,arms:JA}; CAP.S=S; CAP.flex=aE*(1-trans); return; }
+    { const p=PJ(hd), pf=PJ(V3.add(hd,V3.nrm(md==='sad'?V3.add(V3.add(V3.add([0,0,0],fwT,1),rtT,shk),up,-.12-sag*1.5):V3.add(V3.add([0,0,0],fwT,Math.cos(tf*.5)),up,-Math.sin(tf*.5)*.6)),.13)); if(p&&pf) prims.push({z:p[3]-.12, f:()=>{ const r=Math.max(1.5,.128*p[2]);
         ctx.fillStyle=S.helm; ctx.beginPath(); ctx.arc(p[0],p[1],r,0,7); ctx.fill();
         const fx=pf[0]-p[0], fy=pf[1]-p[1], fl2=Math.hypot(fx,fy)/(.13*p[2]+1e-6), toward=pf[3]<p[3], a=Math.atan2(fy,fx);
         ctx.save(); ctx.translate(p[0],p[1]); ctx.rotate(a); ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.clip();
