@@ -73,13 +73,13 @@ const CARS3D=(()=>{
     if(S.wing){ const k=sec(S,.06), y=topY(k,.5), wy=y+.34, w=k[1]*.98; for(const sd of [-1,1]){ B.box(sd*.5-.02,sd*.5+.02,y-.02,wy,zr+.2,zr+.34,DARK,0); B.box(sd*w-.015,sd*w+.015,wy-.06,wy+.1,zr+.02,zr+.4,paint,5); }
       B.quad([-w,wy+.03,zr+.38],[w,wy+.03,zr+.38],[w,wy+.07,zr+.04],[-w,wy+.07,zr+.04],DARK,0); B.quad([-w,wy,zr+.38],[w,wy,zr+.38],[w,wy+.03,zr+.04],[-w,wy+.03,zr+.04],DARK,4); }
     // fram: strålkastare och grill (syns i garaget)
-    const hl=(x,y,z,r)=>{ B.sphere([x,y,z],r,[1.5,1.5,1.4],8,10,6); B.cone([x,y,z-.02],[x,y,z+.01],r*1.12,r*1.06,CHROME,7,12); };
+    const hl=(x,y,z,r)=>{ B.sphere([x,y,z],r,[.92,.93,.95],7,10,6); B.cone([x,y,z-.02],[x,y,z+.01],r*1.12,r*1.06,CHROME,7,12); };
     { const kf=sec(S,.95), x=kf[1]*.66, y=topY(kf,x)-.01, z=zOf(S,.95);
       if(S.head==='round'){ for(const sd of [-1,1]) hl(sd*x,y+.01,z+.02,.095); }
       else if(S.head==='oval'){ for(const sd of [-1,1]){ hl(sd*x,y-.02,z+.06,.1); hl(sd*x*.55,y-.05,z+.12,.07); } }
-      else if(S.head==='slim'){ for(const sd of [-1,1]) B.capsule([sd*x*.62,y+.012,z+.05],[sd*x*1.12,y+.012,z-.12],.028,.022,[1.5,1.5,1.4],8,6); }
-      else if(S.head==='slash'){ for(const sd of [-1,1]){ B.capsule([sd*x*.5,y+.01,z+.08],[sd*x*1.15,y+.02,z-.14],.02,.02,[1.5,1.5,1.4],8,5); B.capsule([sd*x*.8,y+.008,z+.1],[sd*x*1.2,y+.014,z-.02],.014,.014,[1.4,1.2,.5],8,5); } }
-      else if(S.head==='blade'){ for(const sd of [-1,1]){ B.capsule([sd*x*.7,y+.012,z+.1],[sd*x*1.1,y+.012,z-.25],.024,.016,[1.5,1.5,1.4],8,6); } }
+      else if(S.head==='slim'){ for(const sd of [-1,1]) B.capsule([sd*x*.62,y+.012,z+.05],[sd*x*1.12,y+.012,z-.12],.028,.022,[.92,.93,.95],7,6); }
+      else if(S.head==='slash'){ for(const sd of [-1,1]){ B.capsule([sd*x*.5,y+.01,z+.08],[sd*x*1.15,y+.02,z-.14],.02,.02,[.92,.93,.95],7,5); B.capsule([sd*x*.8,y+.008,z+.1],[sd*x*1.2,y+.014,z-.02],.014,.014,[1.4,1.2,.5],8,5); } }
+      else if(S.head==='blade'){ for(const sd of [-1,1]){ B.capsule([sd*x*.7,y+.012,z+.1],[sd*x*1.1,y+.012,z-.25],.024,.016,[.92,.93,.95],7,6); } }
       const gy0=k1[2]+.03, gy1=k1[2]+(k1[3]-k1[2])*.62, gw=k1[1];
       if(S.grille==='big'){ B.box(-gw*.42,gw*.42,gy0+.04,gy1+.16,zn-.02,zn+.03,CHROME,7); B.box(-gw*.37,gw*.37,gy0+.08,gy1+.12,zn+.03,zn+.036,[.03,.03,.035],0); for(let q=-3;q<=3;q++) B.box(q*gw*.1-.008,q*gw*.1+.008,gy0+.08,gy1+.12,zn+.03,zn+.042,CHROME,7); }
       else if(S.grille==='smile'){ B.capsule([-gw*.4,gy0+.07,zn+.012],[gw*.4,gy0+.07,zn+.012],.04,.04,[.03,.03,.035],0,6); }

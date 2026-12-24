@@ -170,11 +170,11 @@ const RACE=(function(){
     sprite('van',230,220,680,true,car('#f8fafc','#94a3b8','van')); sprite('van2',230,220,680,true,car('#fde68a','#b45309','van'));
     sprite('truck',260,330,800,true,car('#dc2626','#7f1d1d','truck')); sprite('truck2',260,330,800,true,car('#2563eb','#1e3a8a','truck'));
     // samma fordon som 3D-modeller i fem vinklar; görs ett i taget i bakgrunden så att starten inte hackar
-    if(use3d()){ const Q=[...TC.map((c,i)=>['car'+i,'car',c[0]]),['van','van','#f8fafc'],['van2','van','#fde68a'],['truck','truck','#dc2626'],['truck2','truck','#2563eb']];
+    if((typeof RACE3D==='undefined'||lsGet('race_gl')==='0')&&use3d()){ const Q=[...TC.map((c,i)=>['car'+i,'car',c[0]]),['van','van','#f8fafc'],['van2','van','#fde68a'],['truck','truck','#dc2626'],['truck2','truck','#2563eb']];
       const next=()=>{ const q=Q.shift(); if(!q) return; try{ const r=CARS3D.traffic(q[1],q[2],(weak()?70:105)*SS); if(r) SP[q[0]].f3=r.f.map(c=>({c,ww:r.wm*333})); }catch(e){} setTimeout(next,overlay?30:400); }; setTimeout(next,200); }
   }
   const POOL=[
-    {near:[['rock',3],['rock2',2],['grass',4],['hut',1.4],['lighthouse',.4]], far:[['boat',1]], farSide:-1},
+    {near:[['rock',3],['rock2',2],['grass',4],['hut',1.4],['lighthouse',.13]], far:[['boat',1]], farSide:-1},
     {near:[['birch',3],['stuga',1.2],['hay',2],['flowers',3],['stang',.4],['flag',.7]], far:[['field',1.2],['birch',1]]},
     {near:[['birchA',3],['pine',3],['barn',.8],['moose',.6],['mush',1.5]], far:[['pine',2],['birchA',1]]},
     {near:[['pineS',4],['snowbank',3],['reindeer',.8],['cabin',.8],['pole',2.5]], far:[['pineS',2]]},
@@ -766,6 +766,7 @@ const RACE=(function(){
         <div class="rc-row"><label>Bilradion</label><div>${STATIONS.map((x,i)=>sw('radio',i,x.name,cfg.radio===i)).join('')}${sw('radio',-1,'Av',cfg.radio===-1)}</div></div>
         <div class="rc-row"><label>Svårighet</label><div>${Object.entries(DIFF).map(([k,d])=>sw('diff',k,d.lab,cfg.diff===k)).join('')}</div></div>
         <div class="rc-row"><label>Gas</label><div>${sw('auto',1,'Automatisk',cfg.auto)}${sw('auto',0,'Själv',!cfg.auto)}</div></div>
+        <div class="rc-row"><label>Grafik</label><div>${sw('gl',1,'3D-värld',lsGet('race_gl')!=='0')}${sw('gl',0,'Enkel',lsGet('race_gl')==='0')}</div></div>
         <div class="rc-row"><label>👻 Spöke</label><div>${sw('ghost','off','Av',cfg.ghost==='off')}${(()=>{ const m=myGhost(cfg.diff); return sw('ghost','me', m?'Mitt bästa · '+gTime(m):'Mitt bästa', cfg.ghost==='me'); })()}${friendGhosts(cfg.diff).map(f=>sw('ghost',f.id,esc(f.name)+' · '+gTime(f.g),cfg.ghost===f.id)).join('')}</div></div>
         <details class="rc-det"><summary>🏆 Topplista${s.best?` · rekord ${fmt(s.best)}`:''}</summary>${hsHTML(-1)}</details>
         <div class="rc-help">${nCar()>1?'🔑 Nya bilar låses upp när du kör – alla bilar kör lika fort, det är utseendet som skiljer. ':''}${TOUCH?'◀ ▶ styr · BROMS bromsar':'← → styr · ↑ gas · ↓ broms · P paus'} · Hinn till nästa checkpoint innan tiden tar slut. Kör nära andra bilar för bonus!</div></div>`;
@@ -836,6 +837,7 @@ const RACE=(function(){
     else if(a==='menu'){ overlay='menu'; engine.stop(); radio.stop(); showOverlay(); }
     else if(a==='radio'){ cfg.radio = cfg.radio+1>=STATIONS.length ? -1 : cfg.radio+1; saveCfg(); if(!overlay) radio.play(cfg.radio); radio.cur=cfg.radio; radio.showT=3; if(cfg.radio<0) toast('📻 Radion är av'); if(overlay==='menu') showOverlay(); }
     else if(a==='car'){ const i=+b.dataset.v; if(unlocked(i)){ cfg.car=i; garMsg=''; saveCfg(); } else garMsg=`${carDef(i).name}: ${GAR[i].t}`; showOverlay(); }
+    else if(a==='set'&&b.dataset.k==='gl'){ lsSet('race_gl',b.dataset.v); showOverlay(); }
     else if(a==='set'){ const k=b.dataset.k, v=b.dataset.v; cfg[k]= k==='diff'||k==='pas'||k==='ghost' ? v : k==='auto' ? v==='1' : +v; saveCfg();
       if(k==='radio' && overlay==='menu'){ radio.play(cfg.radio); setTimeout(()=>{ if(overlay==='menu') radio.stop(); },6000); }
       if(k==='auto') root.querySelector('.gs')?.classList.toggle('hide',cfg.auto);

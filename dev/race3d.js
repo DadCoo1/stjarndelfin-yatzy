@@ -11,11 +11,11 @@ const RACE3D=(()=>{
 
   /* ---------- ljuset i varje etapp ---------- */
   const LOOK=[
-    {zen:[.17,.43,.84],hor:[.74,.87,.96],sunC:[1,.95,.85],sunI:4.0,ambI:1.0,exp:.60,cloud:.44,gnd:[.46,.45,.38],glow:.13,shaft:.45,sat:1.16,con:1.10,vig:.40,az:-.62,el:.62,fog:.0011},
-    {zen:[.20,.46,.84],hor:[.86,.91,.90],sunC:[1,.90,.70],sunI:4.0,ambI:.95,exp:.62,cloud:.46,gnd:[.32,.38,.18],glow:.16,shaft:.60,sat:1.17,con:1.10,vig:.42,az:.70,el:.50,fog:.0013},
-    {zen:[.29,.30,.55],hor:[.98,.70,.46],sunC:[1,.62,.30],sunI:4.6,ambI:.85,exp:.70,cloud:.50,gnd:[.36,.26,.14],glow:.20,shaft:1.05,sat:1.16,con:1.10,vig:.50,tint:[1.03,1,.96],az:.20,el:.20,fog:.0021},
-    {zen:[.15,.36,.76],hor:[.76,.86,.95],sunC:[1,.93,.82],sunI:3.7,ambI:.95,exp:.52,cloud:.40,gnd:[.80,.86,.95],glow:.14,shaft:.55,sat:1.10,con:1.08,vig:.28,az:-.75,el:.38,fog:.0014},
-    {zen:[.045,.045,.15],hor:[.42,.16,.36],sunC:[.60,.70,1],sunI:.30,ambI:1.0,exp:1.15,cloud:.45,gnd:[.10,.09,.14],glow:.3,shaft:0,sat:1.20,con:1.14,vig:.50,bloom:.13,tint:[1.02,.98,1.05],star:.7,moon:1,az:.42,el:.42,fog:.0026} ];
+    {zen:[.20,.48,.88],hor:[.80,.91,.98],sunC:[1,.95,.85],sunI:4.2,ambI:1.15,exp:.74,cloud:.50,gnd:[.50,.49,.40],glow:.14,shaft:.45,sat:1.16,con:1.08,vig:.32,az:-.62,el:.70,fog:.0013},
+    {zen:[.24,.51,.88],hor:[.90,.95,.95],sunC:[1,.91,.72],sunI:4.2,ambI:1.1,exp:.76,cloud:.52,gnd:[.36,.42,.20],glow:.16,shaft:.60,sat:1.17,con:1.08,vig:.34,az:.70,el:.58,fog:.0015},
+    {zen:[.34,.38,.62],hor:[.98,.80,.62],sunC:[1,.72,.42],sunI:4.6,ambI:1.0,exp:.74,cloud:.52,gnd:[.40,.30,.18],glow:.15,shaft:.95,sat:1.12,con:1.08,vig:.42,tint:[1.01,1,.99],az:.24,el:.26,fog:.0018},
+    {zen:[.22,.45,.82],hor:[.82,.90,.97],sunC:[1,.94,.84],sunI:4.0,ambI:1.0,exp:.60,cloud:.44,gnd:[.84,.88,.95],glow:.14,shaft:.55,sat:1.10,con:1.08,vig:.24,az:-.62,el:.50,fog:.0017},
+    {zen:[.05,.055,.17],hor:[.40,.19,.40],sunC:[.60,.70,1],sunI:.45,ambI:1.35,exp:1.35,cloud:.45,gnd:[.14,.13,.20],glow:.3,shaft:0,sat:1.18,con:1.10,vig:.42,bloom:.12,tint:[1.0,.99,1.04],star:.7,moon:1,az:.42,el:.42,fog:.0024} ];
   const WET=[0,0,.0,.12,1], SNOW=[0,0,0,1,0];
 
   /* ---------- vägens form ---------- */
@@ -43,7 +43,7 @@ const RACE3D=(()=>{
   /* ---------- modeller och textbild ---------- */
   function models(){ const M=SLGL.MODELS, m=(k,f)=>G.model(k,f); for(let v=0;v<2;v++) for(let l=0;l<3;l++){ m('sp'+v+l,B=>M.spruce(B,l,false,v)); m('ss'+v+l,B=>M.spruce(B,l,true,v)); m('pi'+v+l,B=>M.pine(B,l,false,v)); m('ps'+v+l,B=>M.pine(B,l,true,v)); m('bi'+v+l,B=>M.birch(B,l,2,v)); m('ba'+v+l,B=>M.birch(B,l,3,v)); m('bf'+v+l,B=>M.birch(B,l,8,v)); m('tc'+v+l,B=>M.birch(B,l,4,v)); }
     m('gr0',B=>M.tuft(B,5,.42,.62,3)); m('gr1',B=>M.tuft(B,5,.60,.85,2)); m('fl0',B=>M.tuft(B,6,.45,.72,3)); m('dr0',B=>M.tuft(B,7,.42,.66,3)); m('bu0',B=>{ const r=rng(4); for(let k=0;k<6;k++) M.puff(B,[(r()-.5)*1.1,.45+r()*.4,(r()-.5)*1.1],.62,4,.85,r,3); }); m('bg0',B=>{ const r=rng(6); for(let k=0;k<6;k++) M.puff(B,[(r()-.5)*1.1,.45+r()*.4,(r()-.5)*1.1],.62,2,.85,r,3); });
-    for(let v=0;v<3;v++) m('ro'+v,B=>{ const r=rng(60+v), P=[], nj=9, ni=14, ax=.5, ph=r()*9; for(let j=0;j<=nj;j++){ const t=j/nj*Math.PI*.62, row=[]; for(let i=0;i<=ni;i++){ const a=(i%ni)/ni*6.2832, c=Math.cos(a), s=Math.sin(a), k=(.78+.44*ns(c*1.5+ph+3,s*1.5+t*1.6+ph))*(1-.10*Math.cos(a*2+ph)); row.push([c*Math.sin(t)*ax*k*1.02,Math.max(-.12,(Math.cos(t)*.44+.02)*k*(v===2?.62:1)),s*Math.sin(t)*ax*k*.86]); } P.push(row); } B.loft(P,()=>[.56,.50,.46],()=>13,true); });
+    for(let v=0;v<3;v++) m('ro'+v,B=>{ const r=rng(60+v), P=[], nj=9, ni=14, ax=.5, ph=r()*9; for(let j=0;j<=nj;j++){ const t=j/nj*Math.PI*.62, row=[]; for(let i=0;i<=ni;i++){ const a=(i%ni)/ni*6.2832, c=Math.cos(a), s=Math.sin(a), k=(.78+.44*ns(c*1.5+ph+3,s*1.5+t*1.6+ph))*(1-.10*Math.cos(a*2+ph)); row.push([c*Math.sin(t)*ax*k*1.02,Math.max(-.12,(Math.cos(t)*.44+.02)*k*(v===2?.62:1)),s*Math.sin(t)*ax*k*.86]); } P.push(row); } B.loft(P,()=>[.60,.54,.50],()=>13); });
     for(let p=0;p<3;p++) for(let l=0;l<2;l++) m('fan'+p+l,B=>M.fan(B,p,l));
     m('post',B=>{ B.box(-.055,.055,-.2,.98,-.03,.03,[.93,.93,.93],0); B.box(-.058,.058,.72,.86,-.033,.033,[.03,.03,.03],0); B.box(-.03,.03,.75,.83,-.037,-.034,[.55,.42,.20],8); });
     m('pole',B=>{ for(let k=0;k<6;k++) B.cone([0,k*.4-.2,0],[0,k*.4+.2,0],.035,.035,k%2?[.05,.05,.05]:[.95,.32,.04],19,7); });
@@ -61,7 +61,7 @@ const RACE3D=(()=>{
     if(s1<=s0) return items;
     // vägbanan och marken på båda sidor
     { const X=[-7.7,-6,-3,0,3,6,7.7]; own(G.addGrid(X.length,rows,(i,j,o)=>{ o.x=X[i]; o.z=s0+j*ds; o.y=.0; o.r=o.g=o.b=1; o.m=11; o.nx=0; o.ny=1; o.nz=0; },null,{normals:1,bend:1,band:999}),{road:1}); }
-    for(const sd of [-1,1]){ const n=LAT.length; own(G.addGrid(n,rows,(i,j,o)=>{ const l=LAT[i]*sd, s=s0+j*ds, h=height(l,s), e=Math.max(.6,LAT[i]*.06), dx=(height(l+e,s)-height(l-e,s))/(2*e), dz=(height(l,s+1.5)-height(l,s-1.5))/3, L=Math.hypot(dx,1,dz), q=seg(s), v=ns(l*.08+20,s*.08), d=LAT[i]-7.2, a=COL[q.t](d,sd>0,v), k=q.k; o.x=l; o.y=h; o.z=s; o.nx=-dx/L; o.ny=1/L; o.nz=-dz/L; if(k<1){ const b=COL[q.t-1](d,sd>0,v); o.r=lerp(b[0],a[0],k); o.g=lerp(b[1],a[1],k); o.b=lerp(b[2],a[2],k); } else { o.r=a[0]; o.g=a[1]; o.b=a[2]; } o.m=k>.5||q.t===0?MAT[q.t]:MAT[q.t-1]; },null,{normals:1,bend:1,band:999,cast:t===3||t===0})); }
+    for(const sd of [-1,1]){ const n=LAT.length; own(G.addGrid(n,rows,(i,j,o)=>{ const l=LAT[i]*sd, s=s0+j*ds, h=height(l,s), e=Math.max(.6,LAT[i]*.06), dx=(height(l+e,s)-height(l-e,s))/(2*e), dz=(height(l,s+1.5)-height(l,s-1.5))/3, L=Math.hypot(dx,1,dz), q=seg(s), v=ns(l*.08+20,s*.08), d=LAT[i]-7.2, a=COL[q.t](d,sd>0,v), k=q.k; o.x=l; o.y=h; o.z=s; o.nx=-dx/L; o.ny=1/L; o.nz=-dz/L; if(k<1){ const b=COL[q.t-1](d,sd>0,v); o.r=lerp(b[0],a[0],k); o.g=lerp(b[1],a[1],k); o.b=lerp(b[2],a[2],k); } else { o.r=a[0]; o.g=a[1]; o.b=a[2]; } o.m=k>.5||q.t===0?MAT[q.t]:MAT[q.t-1]; },null,{normals:1,bend:1,band:999,cast:t===0})); }
     // havet på vänster sida längs kusten
     if(t===0||(t===1&&q0.k<1)){ const X=[-19,-24,-30,-40,-60,-100,-180,-320,-520]; own(G.addGrid(X.length,rows,(i,j,o)=>{ o.x=X[i]; o.z=s0+j*ds; o.y=sea-yAt(o.z); const k=sm(22,70,-X[i]); o.r=lerp(.16,.03,k); o.g=lerp(.46,.20,k); o.b=lerp(.46,.30,k); o.m=14; o.nx=0; o.ny=1; o.nz=0; },null,{normals:1,bend:1,band:999})); }
     const H=(l,s)=>height(l,s), tone=(a,b)=>{ const v=a+r()*(b-a); return [v*(.94+r()*.12),v,v*(.92+r()*.12)]; }, busy=[];
@@ -87,7 +87,7 @@ const RACE3D=(()=>{
     // skylt mot nästa etapp
     for(let k=1;k<5;k++){ const s=T.stageStart[k]-420; if(s>=s0&&s<s1){ const u=A['sg'+(k-1)]; for(const x of [7.9,10.1]) B.cone([x,-.5,s],[x,4.0,s],.05,.05,[.6,.62,.65],7,8); B.card([7.5,4.1,s-.06],[10.5,4.1,s-.06],[10.5,2.5,s-.06],[7.5,2.5,s-.06],[0,0,-1],...u,k===4?.0:0,22); } }
     if(B.n) own(G.addMesh(B,true,{split:0,bend:1}),{refl:t===4}); if(Rf.n) own(G.addMesh(Rf,false,{split:0,bend:1}),{refl:1});
-    for(const k in I){ const a=I[k], k2=k.slice(0,2); if(k==='gr0'||k==='fl0'||k==='dr0') own(G.addInst([k],[],a,{split:0,bend:1,far:78})); else if(k2==='fa') own(G.addInst([k+'0',k+'1'],[22],a,{split:0,bend:1,crowd:true,far:220})); else if(k==='lamp') own(G.addInst([k],[],a,{split:0,bend:1,refl:1,cast:true})); else if(/^(sp|ss|pi|ps|bi|ba|bf|tc)/.test(k)) own(G.addInst([k+'0',k+'1',k+'2'],[34,95],a,{split:0,bend:1,cast:true,castLod:1})); else own(G.addInst([k],[],a,{split:0,bend:1,cast:k2==='ro'||k2==='bu'||k2==='bg',far:k==='post'?170:1e9})); }
+    for(const k in I){ const a=I[k], k2=k.slice(0,2); if(k==='gr0'||k==='fl0'||k==='dr0') own(G.addInst([k],[],a,{split:0,bend:1,far:78})); else if(k2==='fa') own(G.addInst([k+'0',k+'1'],[22],a,{split:0,bend:1,crowd:true,far:220})); else if(k==='lamp') own(G.addInst([k],[],a,{split:0,bend:1,refl:1,cast:true})); else if(/^(sp|ss|pi|ps|bi|ba|bf|tc)/.test(k)) own(G.addInst([k+'0',k+'1',k+'2'],[34,120],a,{split:0,bend:1,cast:true,castLod:1})); else own(G.addInst([k],[],a,{split:0,bend:1,cast:k2==='ro'||k2==='bu'||k2==='bg',far:k==='post'?170:1e9})); }
     return items; }
 
   function gate(B,A,k,s){ const u=A[k==='gStart'?'start':k==='gCheck'?'check':'goal'], w=8.4, c=k==='gStart'?[.05,.45,.18]:k==='gCheck'?[.07,.18,.62]:[.70,.05,.16]; for(const S of [-1,1]){ const x=S*w; for(const [a,b] of [[-.32,-.32],[.32,-.32],[-.32,.32],[.32,.32]]) B.cone([x+a,-.3,s+b],[x+a,7.6,s+b],.05,.05,[.82,.84,.87],7,6); for(let q=0;q<9;q++) for(const e of [-.32,.32]){ B.cone([x-.32,q*.85,s+e],[x+.32,q*.85+.85,s+e],.024,.024,[.82,.84,.87],7,4); B.cone([x+e,q*.85,s-.32],[x+e,q*.85+.85,s+.32],.024,.024,[.82,.84,.87],7,4); } B.box(x-.6,x+.6,-.3,.5,s-.6,s+.6,c,19); }
@@ -192,7 +192,7 @@ const RACE3D=(()=>{
     // föremålens läge i världen för att kunna hoppa över det som inte syns
     const bnd=m=>{ if(m.wf===frameNo) return; m.wf=frameNo; const b=m.b, w=m.w||(m.w={}), c=W3(b.x,b.y,clamp(b.z,rb+1,rb+WN-3)); w.x=c[0]; w.y=c[1]; w.z=c[2]; w.r=b.r*1.12+4; m.hide=b.z+b.r<s0-34; }; frameNo++;
     G.render({C,prev,W:o.W,H:o.H,sun,look:L,focus:[P[0],P[1],P[2]+5],focus2:[W3(0,0,s0+44)[0],W3(0,0,s0+44)[1],P[2]+48],fresh:true,shadowR:14,shadowR2:92,time:tn,dt,real:o.real,models:ms,glass:gl,decals:dec,parts:GP,weather,road:{base:rb,seg:1,n:WN,hw:HW,lanes:3,mark:t===4?[.95,.80,.36]:[.92,.92,.90]},bounds:bnd,wet,snowy:snow,refl:wetN,style:t,wind:[.9,.35],crowd:1,tree:t===4?.0:.8,
-      fog:{d:L.fog,h:t===2?45:130,y:-6,max:1},lamp:night>.02?{sp:24,x:6.4,h:7.6,i:1.5*night,c:[1,.80,.52]}:null,head:night>.05||t===2?{p:hd,d:fw.map(q2=>q2/fl),i:night*3.2+(t===2?.35:0)}:null,mb:sp>.1?1:0,ao:t===3?.6:.9});
+      fog:{d:L.fog,h:t===2?45:130,y:-6,max:1},lamp:night>.02?{sp:24,x:6.4,h:7.6,i:4.6*night,c:[1,.80,.52]}:null,head:night>.05||t===2?{p:hd,d:fw.map(q2=>q2/fl),i:night*3.2+(t===2?.35:0)}:null,mb:sp>.1?1:0,ao:t===3?.6:.9});
     draw.C=C; draw.TL=TL; }
   let frameNo=0;
   const project=(p,W,H)=>draw.C?SLGL.project(draw.C,W,H,p):null;
