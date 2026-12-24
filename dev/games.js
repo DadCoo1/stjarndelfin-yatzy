@@ -71,7 +71,7 @@ function gOnChange(prev,d){
   if(!prev) return;
   if(prev.id!==d.id){ if(M().classList.contains('show')) closeModal(); resetDrafts(); toast(`Ny match! ${pname(d.cur)} börjar 🚀`); }
   else KIND[d.kind].effects && KIND[d.kind].effects(prev,d);
-  if(d.over && !(prev.over && prev.id===d.id)) gFinish(d);
+  if(d.over && !(prev.over && prev.id===d.id) && !(KIND[d.kind].pause && KIND[d.kind].pause(d))) gFinish(d);
   const me=meSeat();
   if(mode==='online' && !d.over && ready() && d.cur===me && (prev.cur!==me || prev.id!==d.id || prev.started===false) && (!KIND[d.kind].waitingFor || KIND[d.kind].waitingFor(d)===me))
     setTimeout(()=>notifyTurn(`Din tur, ${pname(me)}!`),500);

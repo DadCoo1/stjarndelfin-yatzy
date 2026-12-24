@@ -21,7 +21,7 @@
   if(!same || !/[?&]bot=1/.test(location.search)){ document.documentElement.innerHTML=''; throw new Error('Inramning blockerad'); }
 })();
 /* ================= Version & utvecklingsläge ================= */
-const APP_VERSION='2026.12.24.5-dev';
+const APP_VERSION='2026.12.25.1-dev';
 const DEV = /\/dev(\/|$)/.test(location.pathname);      // testversionen ligger i mappen /dev/
 const BOT = /[?&]bot=1/.test(location.search) && window.parent!==window;   // osynlig ekokompis i en ram
 const LSP = DEV ? (BOT ? 'dev:bot:' : 'dev:') : (BOT ? 'bot:' : '');    // egen sparad data i testversionen
@@ -2536,6 +2536,7 @@ function renderInner(){
   if(!G){ app.innerHTML=topbar()+`<div class="loading">${DOLPHIN('ld')}<p>Simmar till spelet <b>${esc(gameId||'')}</b>…</p><p style="font-size:14px">${netText()}</p><button class="bigbtn alt" data-act="lobby" style="max-width:260px;margin:20px auto">Avbryt</button></div>`; dock.innerHTML=''; return; }
   if(isKind()){
     if(HOT.sync()){ app.innerHTML = topbar() + HOT.curtainHTML(); dock.innerHTML=''; fitDock(); return; }
+    if(ready() && KIND[G.kind].patch && app.querySelector('.topbar') && KIND[G.kind].patch()){ const tb=topbar(), o=app.querySelector('.topbar'); if(o._h!==tb){ o.outerHTML=tb; app.querySelector('.topbar')._h=tb; } return; }   // spelet uppdaterar sig självt
     app.innerHTML = topbar() + (ready() ? KIND[G.kind].html() : waitingHTML());
     dock.innerHTML = ready() && G.kind!=='pong' && G.kind!=='slalom' && G.kind!=='skidskytte' && G.names.length>1 ? reactDockHTML() : '';
     if(ready() && KIND[G.kind].mounted) KIND[G.kind].mounted();
