@@ -822,7 +822,7 @@ const SLALOM = (()=>{
       B2.quad([x1-nx,gy(x1-nx,z1-nz)+.02,z1-nz],[x1+nx,gy(x1+nx,z1+nz)+.02,z1+nz],[x2+nx,gy(x2+nx,z2+nz)+.02,z2+nz],[x2-nx,gy(x2-nx,z2-nz)+.02,z2-nz],[.12,.34,.92],3); } };
     const tone=()=>{ const v=.82+rr()*.36; return [v*(.94+rr()*.1),v,v*(.92+rr()*.12)]; };
     const tree=(x,z,s,k)=>{ const y=gy(x,z)-.1; if(k==='pine') put('pi'+(rr()<.5?0:1),x,y,z,s*.95,null,tone()); else if(k==='birch') put('bi'+(rr()<.5?0:1),x,y,z,s*.92,null,[1,1,1]); else put('sp'+Math.floor(rr()*3),x,y,z,s*(.92+rr()*.2),null,tone()); };
-    const fan=(x,y,z,v,face)=>put('fan'+(v%7===3?2:v%3===1?1:0),x,y,z,.93+((v*37)%10)*.015,face,JK3[v%JK3.length]);
+    const fan=(x,y,z,v,face)=>put('fan'+(v%7===3?2:v%3===1?1:0),x,y,z,.93+((v*37)%10)*.015,face,JK3[v%JK3.length].map((c,i,a)=>(c*.75+(a[0]+a[1]+a[2])/3*.25)*.9));
     for(const o of objs){
       if(o.t==='tree') tree(o.x,o.z,o.s*1.08,o.k==='pine'?'pine':o.k==='asp'||o.v===2?'birch':'');
       else if(o.t==='fan') fan(o.x,gy(o.x,o.z),o.z,o.v,(o.x<mid(o.z)?1.3:-1.3)+(rr()-.5)*.7+Math.PI*(rr()<.0?1:0));

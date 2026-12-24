@@ -447,6 +447,7 @@ const BIATHLON = (()=>{
     const line=(p,q,w,col,bias=0)=>{ if(CAP){ CAP.push(['c',W3(p),W3(q),w/2,w/2,col]); return; } const A=J(p), B=J(q); if(!A||!B) return; list.push({z:(dep(A)+dep(B))/2+bias, f:()=>{ ctx.strokeStyle=col; ctx.lineWidth=Math.max(1,w*(A[2]+B[2])/2); ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(A[0],A[1]); ctx.lineTo(B[0],B[1]); ctx.stroke(); }}); };
     // skugga på snön
     if(!CAP){ ctx.fillStyle=WEATHER.shadow(R.wx,.24); ctx.beginPath(); let ok=true; const ox=R.wx.kind==='sun'?.28:0; for(let i=0;i<12;i++){ const t=i/12*Math.PI*2, p=J([hip[0]+ox+Math.cos(t)*.42,0,hip[2]-.05+Math.sin(t)*.8]); if(!p){ ok=false; break; } i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]); } if(ok) ctx.fill(); }
+    const JF=[], JA=[], D3=v=>[v[0]*ch+v[2]*sh,v[1],-v[0]*sh+v[2]*ch];
     for(const k of [-1,1]){
       const f=k===sd?pF:gF, ang=k*(tk>.5?.03:.24), d=[Math.sin(ang),0,Math.cos(ang)], ankle=[f[0],f[1]+.1,f[2]-.02], hj=[hip[0]+k*.1,hip[1],hip[2]];
       // skidan med färgad mittrand, bindning och pjäxa
@@ -454,6 +455,7 @@ const BIATHLON = (()=>{
       line(tail,tip,.052,'#f8fafc',.06); line(add3(f,d,-.7),add3(f,d,.95),.018,S.m,.055); line(tail,tip,.06,'rgba(15,23,42,.25)',.07);
       seg(add3(f,d,-.1),add3(f,d,.2),.085,.075,'#111827',.02); seg([f[0],f[1]+.03,f[2]],ankle,.085,.08,'#111827');
       const knee=ik(hj,ankle,.45,.45,[k*.22,0,1]);
+      if(CAP){ const eg=k===sd?-k*.45*e*nt:0; JF.push({sd:k,hj:W3(hj),kn:W3(knee),an:W3(ankle),c:W3([f[0],f[1]+.012,f[2]]),fw:D3(d),lat:D3([Math.cos(ang)*Math.cos(eg),Math.sin(eg),-Math.sin(ang)*Math.cos(eg)])}); }
       seg(ankle,knee,.085,.115,S.b); seg(knee,hj,.12,.165,S.b); line(add3(ankle,[k*.045,0,0]),add3(knee,[k*.06,0,0]),.02,S.a,-.01);
       // armar och stavar
       const sp=[chest[0]+k*.19,chest[1]-.02,chest[2]-k*sd*.04*e];
@@ -465,6 +467,7 @@ const BIATHLON = (()=>{
         if(u<.5 && st>0){ const dz=Math.sqrt(Math.max(.04,L*L-hand[1]*hand[1])); tipP=[hand[0]+k*.1,0,hand[2]-dz]; }
         else { const A=1+.22*Math.sin(Math.PI*r1); tipP=add3(hand,[k*.07,-Math.cos(A)*L,-Math.sin(A)*L]); if(tipP[1]<0) tipP[1]=0; } }
       const elbow=ik(sp,hand,.3,.28,md==='cheer'?[k,0,-.3]:[k*.6,-.5,-.6]);
+      if(CAP) JA.push({sd:k,sj:W3(sp),el:W3(elbow),hand:W3(hand),tip:W3(tipP)});
       line(hand,tipP,.02,'#cbd5e1'); if(CAP) CAP.push(['s',W3(add3(tipP,[hand[0]-tipP[0],hand[1]-tipP[1],hand[2]-tipP[2]],.06)),.035,'#334155']); else { const bk=add3(tipP,[hand[0]-tipP[0],hand[1]-tipP[1],hand[2]-tipP[2]],.06), bp=J(bk); if(bp&&bp[2]>14) list.push({z:dep(bp), f:()=>{ ctx.strokeStyle='#334155'; ctx.lineWidth=Math.max(1,bp[2]*.012); ctx.beginPath(); ctx.ellipse(bp[0],bp[1],bp[2]*.045,bp[2]*.02,0,0,7); ctx.stroke(); }}); }
       seg(sp,elbow,.105,.09,S.b); seg(elbow,hand,.085,.075,S.m); seg(hand,add3(hand,[0,.03,0]),.085,.085,'#0f172a',-.01);
     }
@@ -472,6 +475,7 @@ const BIATHLON = (()=>{
     seg([hip[0]-.1,hip[1],hip[2]],[hip[0]+.1,hip[1],hip[2]],.19,.19,S.b,.01);
     seg(add3(hip,tdir,.04),add3(chest,tdir,-.06),.3,.36,S.b); seg(add3(hip,tdir,.1),add3(chest,tdir,-.1),.17,.22,S.m,-.005);
     seg([chest[0]-.17,chest[1]-.02,chest[2]+sd*.04*e],[chest[0]+.17,chest[1]-.02,chest[2]-sd*.04*e],.15,.15,S.b);
+    if(CAP){ const h2=Math.cos(lean); CAP.J={hip:W3(hip),sh:W3(chest),head:W3(add3(head,[0,.03,0])),fw:D3([0,-Math.sin(lean),h2]),rt:D3([1,0,0]),rtH:D3([1,0,0]),hf:D3([0,md==='sad'?-.4:-.10,1]),feet:JF,arms:JA}; CAP.S={base:S.b,mid:S.m,acc:S.a,boot:'#0f172a',bootAcc:S.a,helm:S.b,helmAcc:S.a,ski:'#f8fafc',skiAcc:S.m,glove:'#0f172a'}; return; }
     // nummerlapp fram och bak
     for(const s of [1,-1]){ const b0=add3(add3(hip,tdir,.2),back,s*.105), b1=add3(add3(hip,tdir,.43),back,s*.125); seg(b0,b1,.24,.27,'#fff',.0);
       const m=J(add3(add3(hip,tdir,.33),back,s*.2)), cc=J(add3(hip,tdir,.33)); if(m&&cc&&m[2]>22&&dep(m)<dep(cc)) list.push({z:dep(m)-.05, f:()=>{ ctx.fillStyle='#111827'; ctx.font=`900 ${Math.max(6,m[2]*.15)}px system-ui`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(String(a.lane),m[0],m[1]); }}); }
@@ -501,7 +505,7 @@ const BIATHLON = (()=>{
   const glLabelB=()=>GLON?'🖼️ Enkel grafik':'✨ 3D-grafik';
   function glSyncB(explicit){ if(!glcv) return; if(GLON){ if(typeof SLGL==='undefined') GLON=false; else { if(!GLB) GLB=SLGL.create(); if(!GLB.init(glcv)){ GLON=false; if(explicit){ lsSet('bs_gl','0'); try{ toast('3D-grafiken går inte att starta på den här enheten'); }catch(e){} } } } }
     if(!GLON) glShow(false); const b=document.querySelector('.bs-glb'); if(b) b.textContent=glLabelB(); }
-  function glFreeB(){ if(!glcv) return; try{ GLB&&GLB.dispose(); }catch(e){} glcv.remove(); glcv=null; glVis=false; }   // grafikminnet tillbaka när man lämnar skidskyttet
+  function glFreeB(){ if(!glcv) return; try{ GLB&&GLB.dispose(); }catch(e){} glcv.remove(); glcv=null; glVis=false; GTR={}; GSTAT={}; if(R) R.gkey=null; }   // grafikminnet tillbaka när man lämnar skidskyttet
   setInterval(()=>{ if(glcv && (!G||G.kind!=='skidskytte'||view!=='game')) glFreeB(); }, 1000);
   function glShow(on){ if(glcv && glVis!==on){ glVis=on; glcv.style.display=on?'block':'none'; } }
   // mark utanför spåret: plant närmast (stadion, publik), sedan kullar och skogsåsar; Storsjön till höger med fjällen bortom
@@ -517,73 +521,88 @@ const BIATHLON = (()=>{
     let f=d<40 ? dens*clamp((d-1)/8,0,1)*.6 : clamp((.55+.45*Math.sin(w*5*z+s*.013)*Math.sin(s*.004+1))*(s<0?1:.75),0,1);
     if(y-T.lake>130) f*=clamp(1-(y-T.lake-130)/60,0,1);
     o.r=.93-.55*f; o.g=.95-.45*f; o.b=.985-.53*f; }
-  function glBuildB(pen){
-    const A=T, N=A.N, Z0=-180, Z1=N+210, B=new SLGL.Builder(120000), B2=new SLGL.Builder(20000), RR=rng(4242);
-    // spåret och marken närmast: tätt rutnät som följer spårets mittlinje
-    const OUT=[.7,1.6,3,5,8,12,17,24,33,45,60,80,105,140,190,260], IN=[-1,-.75,-.5,-.25,0,.25,.5,.75,1], NO=OUT.length, NX=NO*2+IN.length, DZ=2, NZ=Math.floor((Z1-Z0)/DZ)+1;
+  let GA=null, GP=null, GTR={}, GSTAT={}, GFL={}, GLIT=[]; const GDEC={}, GJK=JACK.concat(['#1f2937','#e5e7eb','#475569','#7f1d1d']).map(h=>{ const c=SLGL.hex(h), l=(c[0]+c[1]+c[2])/3; return c.map(v=>(v*.68+l*.32)*.86); });
+  function glAtlasB(){ if(GA) return GA; const A=GFXKIT.atlas(1024); A.bib=[]; for(let l=1;l<=12;l++) A.bib[l]=A.put('b'+l,160,176,(g,w,h)=>GFXKIT.bib(g,w,h,l,'#f8fafc','#111827','#0b2e7a','ÖSTERSUND')); A.arch=A.put('arch',1000,84,(g,w,h)=>GFXKIT.board(g,w,h,'ÖSTERSUND · SKIDSKYTTE','#0b2e7a','#facc15','#facc15'));
+    A.ban=[['ÖSTERSUND','#0b2e7a','#fff'],['HEJA HEJA!','#facc15','#0b2e7a'],['VINTERSTADEN','#f8fafc','#0b2e7a'],['FRAULEINS','#b91c1c','#fff']].map(([t,b,f],i)=>A.put('n'+i,480,72,(g,w,h)=>GFXKIT.board(g,w,h,t,b,f))); A.lane=[]; for(let l=1;l<=12;l++) A.lane[l]=A.put('l'+l,64,64,(g,w,h)=>GFXKIT.board(g,w,h,String(l),'#f8fafc','#111827')); return GA=A; }
+  function glModelsB(){ const M=SLGL.MODELS; for(let v=0;v<3;v++) for(let l=0;l<3;l++) GLB.model('sp'+v+l,B=>M.spruce(B,l,true,v)); for(let v=0;v<2;v++) for(let l=0;l<3;l++){ GLB.model('pi'+v+l,B=>M.pine(B,l,true,v)); GLB.model('bi'+v+l,B=>M.birch(B,l,8,v)); } for(let p=0;p<3;p++) for(let l=0;l<2;l++) GLB.model('fan'+p+l,B=>M.fan(B,p,l)); }
+  function glBuildB(pen){ GLB.clear(); glModelsB(); const Aa=glAtlasB(); GLB.atlas(Aa.c); if(!GP) GP=GFXKIT.parts(320);
+    const A=T, N=A.N, Z0=-180, Z1=N+210, B=new SLGL.Builder(120000), B2=new SLGL.Builder(20000), RR=rng(4242), I={}, fl=GFL[pen?'pen':'lap']=[], put=(k,x,y,z,s,ry,c)=>{ (I[k]||(I[k]=[])).push(x,y,z,s,ry,c?c[0]:1,c?c[1]:1,c?c[2]:1); }; GLIT=[];
+    // spåret och marken närmast: tätt rutnät som följer spårets mittlinje, med plogvallar
+    const OUT=[.5,1.2,2.2,3.5,5,8,12,17,24,33,45,60,80,105,140,190,260], IN=[-1,-.8,-.55,-.28,0,.28,.55,.8,1], NO=OUT.length, NX=NO*2+IN.length, DZ=2, NZ=Math.floor((Z1-Z0)/DZ)+1, nz2=(x,z)=>Math.sin(x*.41+z*.19)*Math.sin(z*.27-x*.13);
     const offs=(i,hw)=> i<NO ? -hw-OUT[NO-1-i] : i<NO+IN.length ? IN[i-NO]*hw : hw+OUT[i-NO-IN.length];
-    GLB.addGrid(NX,NZ,(i,j,o)=>{ const z=Z0+j*DZ, m=mid(z), hw=halfAt(z), dx=offs(i,hw), x=m+dx; o.x=x; o.z=z; o.y=gyB(x,z);
-      if(Math.abs(dx)<=hw+.01){ o.r=.955; o.g=.965; o.b=.985; o.m=1; } else if(Math.abs(dx)<hw+.8){ o.r=.84; o.g=.88; o.b=.95; o.m=2; o.y+=.12; } else tintB(x,z,o.y,o); });
+    GLB.addGrid(NX,NZ,(i,j,o)=>{ const z=Z0+j*DZ, m=mid(z), hw=halfAt(z), dx=offs(i,hw), x=m+dx, e=Math.abs(dx)-hw; o.x=x; o.z=z; o.y=gyB(x,z);
+      if(e<=.01){ o.r=.965; o.g=.972; o.b=.985; o.m=1; } else { tintB(x,z,o.y,o); if(e<30){ o.r=.95; o.g=.96; o.b=.985; } o.y+=e<1?.10+.06*nz2(x,z):e<3?.24+.12*nz2(x,z):e<40?.16+.16*nz2(x,z):0; } },null,{band:24});
     // landskapet runt omkring: glest rutnät
-    const FS=70, X0=-1500, FNX=Math.ceil(4300/FS)+1, ZF=Z0-1400, FNZ=Math.ceil((Z1-Z0+2800)/FS)+1;
+    const FS=60, X0=-1500, FNX=Math.ceil(4300/FS)+1, ZF=Z0-1400, FNZ=Math.ceil((Z1-Z0+2800)/FS)+1;
     const inNear=(x,z)=> z>Z0+FS && z<Z1-FS && Math.abs(x-mid(z))<halfAt(z)+260-FS*1.2;
     GLB.addGrid(FNX,FNZ,(i,j,o)=>{ const x=X0+i*FS, z=ZF+j*FS; o.x=x; o.z=z; o.y=gyB(x,z)-(inNear(x,z)?6:0); tintB(x,z,o.y+(inNear(x,z)?6:0),o); },
-      (i,j)=>{ const x=X0+i*FS, z=ZF+j*FS; return inNear(x,z)&&inNear(x+FS,z)&&inNear(x,z+FS)&&inNear(x+FS,z+FS); });
-    // klassiska spår, startlinjen
-    if(!pen){ for(let z=Z0;z<Z1;z+=DZ){ const z2=z+DZ, h1=halfAt(z), h2=halfAt(z2); if(h1<3) continue; for(const o of [.55,.78,1.25,1.48]){ const x1=mid(z)+h1-o, x2=mid(z2)+h2-o, w=.045;
-        B2.quad([x1-w,elev(z)+.012,z],[x1+w,elev(z)+.012,z],[x2+w,elev(z2)+.012,z2],[x2-w,elev(z2)+.012,z2],[.7,.76,.88],3); } }
-      for(let b=-LP;b<=LP;b+=LP){ const z=b+LINE; if(z<Z0||z>Z1) continue; const m=mid(z), hw=halfAt(z); B2.quad([m-hw,elev(z)+.02,z-.25],[m+hw,elev(z)+.02,z-.25],[m+hw,elev(z+.25)+.02,z+.25],[m-hw,elev(z+.25)+.02,z+.25],[.94,.27,.27],3); } }
-    // träd, publik, stängsel, flaggor – samma placering som i den enkla grafiken
-    const fan=(x,y,z,v,sc)=>{ sc=sc||1; const c=SLGL.hex(JACK[v%JACK.length]); B.box(x-.2*sc,x+.2*sc,y,y+.8*sc,z-.13*sc,z+.13*sc,[.13,.16,.24],0); B.box(x-.25*sc,x+.25*sc,y+.8*sc,y+1.42*sc,z-.16*sc,z+.16*sc,c,0); B.sphere([x,y+1.57*sc,z],.13*sc,[.95,.8,.68],0,4,3); B.sphere([x,y+1.66*sc,z],.12*sc,SLGL.hex(JACK[(v*5+3)%JACK.length]),0,4,3); };
-    const tree=(x,z,v,s)=>{ const y=gyB(x,z), h=8*s;
-      if(v===2){ B.cone([x,y-.2,z],[x+.15,y+h*.82,z],.13*s,.035,[.9,.89,.86],0,5); for(let k=0;k<6;k++){ const a=RR()*6.28, hh=h*(.34+k*.08), l=h*(.34-k*.03); B.cone([x+.08,y+hh,z],[x+Math.cos(a)*l*.6,y+hh+l*.75,z+Math.sin(a)*l*.6],.05*s,.008,[.5,.44,.42],0,3,[.88,.89,.93]); } }
-      else { const r=(v?1.5:1.9)*s, g=v?[.10,.27,.20]:[.08,.23,.165]; B.cone([x,y-.3,z],[x,y+h*.2,z],.2*s,.15*s,[.28,.2,.14],0,4); for(let k=0;k<4;k++) B.cone([x,y+h*(.1+.2*k),z],[x,y+Math.min(h,h*(.47+.2*k)),z],r*(1-.23*k),0,g,0,6,[.80,.86,.90]); } };
+      (i,j)=>{ const x=X0+i*FS, z=ZF+j*FS; return inNear(x,z)&&inNear(x+FS,z)&&inNear(x,z+FS)&&inNear(x+FS,z+FS); },{band:12});
+    // klassiska spår längs högerkanten och spår efter skejtande åkare, startlinjen
+    const DB=new SLGL.Builder(20000), rib=(f,w,a)=>{ let l=null; for(let z=Z0;z<Z1;z+=1.5){ const x=f(z), c=[x,gyB(x,z)+.014,z]; if(l&&Math.abs(l[0]-x)<1.2){ DB.need(6); const v=(e,s)=>DB.v(e[0]+w*s,e[1],e[2],0,1,0,[s,a,0],25); v(l,-1); v(l,1); v(c,1); v(l,-1); v(c,1); v(c,-1); } l=c; } };
+    if(!pen){ for(const o of [.55,.78,1.25,1.48]) rib(z=>mid(z)+halfAt(z)-o,.05,.95);
+      for(let b=-LP;b<=LP;b+=LP){ const z=b+LINE; if(z<Z0||z>Z1) continue; const m=mid(z), hw=halfAt(z); B2.quad([m-hw,elev(z)+.02,z-.25],[m+hw,elev(z)+.02,z-.25],[m+hw,elev(z+.25)+.02,z+.25],[m-hw,elev(z+.25)+.02,z+.25],[.86,.05,.08],3); } }
+    for(let q=0;q<4;q++) for(let z=Z0+q*1.3;z<Z1-6;z+=5.2){ const sd=(Math.round(z/5.2)+q)%2?1:-1, x0=mid(z)+(q-1.7)*.55+Math.sin(z*.03+q)*.5; let l=null; for(let k=0;k<=5;k++){ const f=k/5, zz=z+f*4.6, x=x0+(mid(zz)-mid(z))+sd*(.15+f*1.25), c=[x,gyB(x,zz)+.013,zz], a=.42*Math.sin(Math.PI*(f*.85+.1)); if(l){ DB.need(6); const v=(e,s)=>DB.v(e[0]+.035*s,e[1],e[2],0,1,0,[s,e[3],0],25); c[3]=a; v(l,-1); v(l,1); v(c,1); v(l,-1); v(c,1); v(c,-1); } c[3]=a; l=c; } }
+    GSTAT[pen?'pen':'lap']=GLB.mesh(DB);
+    const tone=()=>{ const v=.82+RR()*.36; return [v*(.94+RR()*.1),v,v*(.92+RR()*.12)]; };
+    const fan=(x,y,z,v,face,sc)=>put('fan'+(v%6===2?2:v%3===1?1:0),x,y,z,(sc||1)*(.92+((v*37)%10)*.016),face,GJK[v%GJK.length]);
+    const tree=(x,z,v,s,far)=>{ const kd=v===2?'bi':RR()<.22?'pi':'sp'; put(far?'F'+kd:kd+Math.floor(RR()*(kd==='sp'?3:2)),x,gyB(x,z)-.1,z,s*1.08,RR()*6.283,tone()); };
     for(let zz=Math.ceil(Z0/5)*5; zz<Z1; zz+=5){ const qi=Math.round(wrap(zz,N)), m=mid(zz), hw=halfAt(zz), r=rng(qi*7+(pen?999:1)), dens=A.trees[qi]||0, cr=A.crowd[qi];
       for(const sd of [-1,1]){
-        if(cr){ const z2=zz+5, x1=m+sd*(hw+1.3), x2=mid(z2)+sd*(halfAt(z2)+1.3), y1=elev(zz), y2=elev(z2); B.quad([x1,y1+.05,zz],[x2,y2+.05,z2],[x2,y2+1,z2],[x1,y1+1,zz],[.19,.33,.75],4); B.quad([x1-sd*.01,y1+.48,zz],[x2-sd*.01,y2+.48,z2],[x2-sd*.01,y2+.62,z2],[x1-sd*.01,y1+.62,zz],[.98,.8,.08],4); B.cone([x1,y1,zz],[x1,y1+1.1,zz],.03,.03,[.12,.16,.3],0,4); }
+        if(cr){ const z2=zz+5, x1=m+sd*(hw+1.3), x2=mid(z2)+sd*(halfAt(z2)+1.3), y1=gyB(x1,zz)+.1, y2=gyB(x2,z2)+.1, u=Aa.ban[(qi/5+(sd>0?1:0)|0)%4], n=[-sd,0,0], fl2=sd<0; B.card([x1,y1+.98,zz],[x2,y2+.98,z2],[x2,y2+.10,z2],[x1,y1+.10,zz],n,fl2?u[0]:u[2],u[1],fl2?u[2]:u[0],u[3],0,22); B.cone([x1,y1-.2,zz],[x1,y1+1.1,zz],.035,.035,[.75,.78,.82],7,6); B.cone([x1,y1+1.04,zz],[x2,y2+1.04,z2],.025,.025,[.75,.78,.82],7,5); }
         const n=Math.round(dens*4+r()*1.2);
         for(let k=0;k<n;k++){ const dist=dens>.8?2.5+r()*6+k*5:9+r()*28+k*9; if(!pen && wrap(zz,LP)<100 && sd>0) continue; const tz=zz+r()*5, v=r()<(dens>.8?.1:.3)?2:(r()<.5?0:1), s=.8+r()*.7; tree(m+sd*(hw+dist),tz,v,s); }
-        if(cr && !(sd<0 && !pen && wrap(zz,LP)<92)){ const nn=cr>1?4:2; for(let k=0;k<nn;k++){ const fx=m+sd*(hw+2.3+r()*3), v=Math.floor(r()*16), fz=zz+k*1.2; fan(fx,elev(fz),fz,v); r(); } }
+        if(cr && !(sd<0 && !pen && wrap(zz,LP)<92)) for(let row=0;row<3;row++) for(let k=0;k<5;k++){ if(r()<.22) continue; const fx=m+sd*(hw+2.1+row*.85+r()*.3), fz=zz+k+r()*.4; fan(fx,gyB(fx,fz)+.12+row*.16,fz,Math.floor(r()*60),-sd*1.45+(r()-.5)*.6); }
       }
-      if(dens>.2 && !pen) for(let k=0;k<2;k++){ if(r()<.35) continue; const sd=r()<.5?-1:1, dist=45+r()*90; tree(m+sd*(hw+dist),zz+r()*5,r()<.25?2:(r()<.5?0:1),.9+r()*.6); }   // glesare skog längre ut
+      // skogen längre ut, i glesare steg
+      for(const sd of [-1,1]) for(let d=34;d<420;d+=d<120?13:26){ if(!pen&&sd>0&&wrap(zz,LP)<140&&d<150) continue; const x=m+sd*(hw+d+RR()*12), y=gyB(x,zz); if(sd>0&&y<A.lake+1.2) continue; if(RR()<(dens>.2?.42:.72)) continue; tree(x,zz+RR()*5,RR()<.18?2:0,.85+RR()*.7,d>62); }
     }
     if(!pen){ for(let b=-LP;b<=LP;b+=LP) for(const s of STATIC){ const z=b+s.q; if(z<Z0||z>Z1) continue; const m=mid(z), hw=halfAt(z), y=elev(z);
-      if(s.t==='arch'){ const x1=m-hw-1, x2=m+hw+1; for(const x of [x1,x2]) B.box(x-.25,x+.25,y,y+5.2,z-.25,z+.25,[.04,.18,.48],0); B.box(x1-.25,x2+.25,y+4.1,y+5.2,z-.3,z+.3,[.04,.18,.48],0); B.box(x1+1,x2-1,y+4.45,y+4.85,z-.33,z+.33,[.98,.8,.08],0); }
-      else if(s.t==='stand'){ const x0=m-hw-3; for(let row=0;row<7;row++){ const x=x0-row*1.6, hg=row*1.1; B.box(x-1.6,x,y+hg,y+hg+1.1,z,z+7,row%2?[.28,.33,.41]:[.32,.38,.48],0); for(let k=0;k<5;k++) fan(x-.5,y+hg+1.1,z+(k+.5)*7/5,row*5+k+Math.round(z),.85); } }
-      else if(s.t==='screen'){ const x=m-hw-16; B.cone([x,y-.2,z],[x,y+6,z],.12,.12,[.2,.25,.33],0,5); B.box(x-4,x+4,y+6,y+11,z-.2,z+.2,[.07,.09,.15],0); B.wall([x-3.8,y+6.2,z-.22],[x+3.8,y+6.2,z-.22],[x+3.8,y+10.8,z-.22],[x-3.8,y+10.8,z-.22],[0,0,-1],[.14,.25,.62],3); }
-      else if(s.t==='tower'){ const x=m-48; B.cone([x,y-1,z],[x,y+58,z],1.5,.5,[.88,.91,.95],0,8); for(let k=0;k<6;k++){ const t=.35+k*.11; B.cone([x,y+58*t-.3,z],[x,y+58*t+.3,z],1.5+(.5-1.5)*t+.06,1.5+(.5-1.5)*t+.05,[1.5,1.9,2.1],3,8); } B.sphere([x,y+58.6,z],.7,[1.8,2.2,2.4],3,8,5); }
-      else if(s.t==='mat'){ const x0=m+hw+2; for(let L=0;L<12;L++){ const x=x0+L*2.6; B.box(x,x+1.6,y,y+.05,z,z+1.1,L%2?[.12,.16,.22]:[.15,.2,.29],0); } }
-      else if(s.t==='targets'){ const x0=m+hw+2; for(let L=0;L<12;L++){ const x=x0+L*2.6+.8; B.box(x-.55,x+.55,y,y+1,z,z+.4,[.9,.91,.93],0); for(let k=0;k<5;k++) B.wall([x-.5+.14*1+k*.18-.05,y+.67,z-.01],[x-.5+.14+k*.18+.05,y+.67,z-.01],[x-.5+.14+k*.18+.05,y+.77,z-.01],[x-.5+.14+k*.18-.05,y+.77,z-.01],[0,0,-1],[.05,.05,.06],3);
-          B.box(x-.25,x+.25,y+1.25,y+1.65,z,z+.05,[.97,.97,.97],0); } }
-      else if(s.t==='flag'){ const x=m+s.sd*(hw+3.5); B.cone([x,y-.2,z],[x,y+5,z],.05,.04,[.8,.84,.88],0,4); B.quad([x,y+4,z],[x,y+4,z+1.6],[x,y+5,z+1.6],[x,y+5,z],[0,.42,.65],4); B.quad([x+.01,y+4,z+.48],[x+.01,y+4,z+.69],[x+.01,y+5,z+.69],[x+.01,y+5,z+.48],[1,.8,0],4); B.quad([x+.02,y+4.42,z],[x+.02,y+4.42,z+1.6],[x+.02,y+4.58,z+1.6],[x+.02,y+4.58,z],[1,.8,0],4); } } }
-    else for(let zz=Math.ceil(Z0/30)*30; zz<Z1; zz+=30){ const x=mid(zz)+halfAt(zz)+6, y=elev(zz); B.box(x,x+22,y,y+3,zz-.15,zz+.15,[.89,.91,.94],0); B.box(x,x+22,y+2.25,y+3,zz-.17,zz+.17,[.12,.25,.69],0); }
-    GLB.addMesh(B,true); GLB.addMesh(B2,false);
+      if(s.t==='arch'){ const x1=m-hw-1, x2=m+hw+1, u=Aa.arch; for(const x of [x1,x2]){ for(const [a,b2] of [[-.3,-.3],[.3,-.3],[-.3,.3],[.3,.3]]) B.cone([x+a,y-.3,z+b2],[x+a,y+6.2,z+b2],.035,.035,[.8,.82,.86],7,6); for(let k=0;k<7;k++) for(const q of [-.3,.3]){ B.cone([x-.3,y+k*.85,z+q],[x+.3,y+k*.85+.85,z+q],.018,.018,[.8,.82,.86],7,4); B.cone([x+q,y+k*.85,z-.3],[x+q,y+k*.85+.85,z+.3],.018,.018,[.8,.82,.86],7,4); } }
+        B.box(x1-.3,x2+.3,y+4.2,y+5.7,z-.24,z+.24,[.04,.14,.42],19); for(const q of [-1,1]) B.card([x1,y+5.6,z+q*.26],[x2,y+5.6,z+q*.26],[x2,y+4.3,z+q*.26],[x1,y+4.3,z+q*.26],[0,0,q],q<0?u[0]:u[2],u[1],q<0?u[2]:u[0],u[3],.12,22); }
+      else if(s.t==='stand'){ const x0=m-hw-3; for(let row=0;row<8;row++){ const x=x0-row*1.25, hg=.4+row*.72; B.box(x-1.25,x,y-1,y+hg,z,z+7,[.46,.49,.54],0); B.box(x-1.0,x-.6,y+hg,y+hg+.42,z,z+7,row%2?[.06,.16,.46]:[.9,.7,.06],19); for(let k=0;k<9;k++){ if(RR()<.13) continue; fan(x-.62,y+hg+.02,z+(k+.5)*7/9+(RR()-.5)*.25,Math.floor(RR()*80),1.57+(RR()-.5)*.5,.96); } }
+        const xr=x0-10.4; B.cone([xr,y-1,z+.2],[xr,y+11.2,z+.2],.12,.10,[.7,.73,.78],7,8); B.quad([xr-.4,y+10.6,z],[xr-.4,y+10.6,z+7],[x0+1.4,y+11.9,z+7],[x0+1.4,y+11.9,z],[.92,.95,.99],2); B.wall([x0+1.4,y+11.3,z],[x0+1.4,y+11.3,z+7],[x0+1.4,y+11.95,z+7],[x0+1.4,y+11.95,z],[1,0,0],[.04,.14,.42],19); B.wall([xr-.2,y,z],[xr-.2,y,z+7],[xr-.2,y+10.6,z+7],[xr-.2,y+10.6,z],[1,0,0],[.30,.33,.38],0); }
+      else if(s.t==='screen'){ const x=m-hw-16; for(const q of [-3,3]) B.cone([x+q,y-.6,z],[x+q,y+6.2,z],.14,.14,[.35,.38,.44],7,8); B.box(x-4.2,x+4.2,y+6,y+11.2,z-.25,z+.25,[.05,.06,.09],0); B.wall([x-3.95,y+6.2,z-.27],[x+3.95,y+6.2,z-.27],[x+3.95,y+11,z-.27],[x-3.95,y+11,z-.27],[0,0,-1],[.10,.22,.62],8); }
+      else if(s.t==='tower'){ const x=m-48; B.cone([x,y-1,z],[x,y+58,z],1.7,.55,[.86,.88,.92],19,16); for(let k=0;k<7;k++){ const t=.3+k*.10; B.cone([x,y+58*t-.35,z],[x,y+58*t+.35,z],1.7+(.55-1.7)*t+.06,1.7+(.55-1.7)*t+.05,[.55,.85,1.05],8,16); } B.sphere([x,y+58.6,z],.8,[.9,1.1,1.2],8,12,8); }
+      else if(s.t==='mat'){ const x0=m+hw+2; for(let L=0;L<12;L++){ const x=x0+L*2.6; B.box(x,x+1.6,y-.2,y+.06,z,z+1.6,L%2?[.10,.14,.20]:[.13,.17,.26],18); const u=Aa.lane[L+1]; B.card([x+.5,y+.9,z+1.9],[x+1.1,y+.9,z+1.9],[x+1.1,y+.35,z+1.9],[x+.5,y+.35,z+1.9],[0,0,-1],...u,0,22); } }
+      else if(s.t==='targets'){ const x0=m+hw+2; B.loft([0,1,2,3].map(j=>Array.from({length:18},(_,i)=>[x0-6+i*2.6,y+[0,2.6,3.4,0][j]*Math.min(1,i/2.5,(17-i)/2.5)+Math.sin(i*1.7+j)*.18-.2,z+2+j*2.2])),()=>[.95,.965,.985],()=>2); for(let L=0;L<12;L++){ const x=x0+L*2.6+.8, u=Aa.lane[L+1]; B.box(x-.62,x+.62,y-.2,y+1.06,z,z+.35,[.90,.92,.94],19); B.box(x-.55,x+.55,y+.56,y+.90,z-.03,z,[.97,.97,.97],19); for(let k=0;k<5;k++){ const cx=x+(k-2)*.2; B.cone([cx,y+.73,z-.035],[cx,y+.73,z-.05],.075,.075,[.01,.01,.012],0,14); B.cone([cx,y+.73,z-.05],[cx,y+.73,z-.051],.075,0,[.012,.012,.014],0,14); } B.card([x-.28,y+1.75,z],[x+.28,y+1.75,z],[x+.28,y+1.2,z],[x-.28,y+1.2,z],[0,0,-1],...u,0,22); B.cone([x,y+1,z+.1],[x,y+1.25,z+.1],.02,.02,[.5,.5,.5],7,5); } }
+      else if(s.t==='flag'){ const x=m+s.sd*(hw+3.5); B.cone([x,y-.4,z],[x,y+7,z],.05,.035,[.85,.87,.9],7,8); B.sphere([x,y+7.05,z],.07,[.95,.75,.2],7,8,5); fl.push([x,y+6.9,z]); } } }
+    else for(let zz=Math.ceil(Z0/30)*30; zz<Z1; zz+=30){ const x=mid(zz)+halfAt(zz)+6, y=gyB(x+8,zz), u=Aa.ban[Math.abs(zz/30)%4|0]; B.box(x,x+22,y-1,y+3,zz-.15,zz+.15,[.90,.92,.95],0); for(let q=0;q<2;q++) B.card([x+1+q*10.5,y+2.6,zz-.17],[x+10+q*10.5,y+2.6,zz-.17],[x+10+q*10.5,y+1.2,zz-.17],[x+1+q*10.5,y+1.2,zz-.17],[0,0,-1],...u,0,22); }
+    for(const k in I){ const a=I[k]; if(k[0]==='F') GLB.addInst([k.slice(1)+'02'],[],a,{split:130,splitX:240}); else if(k.slice(0,3)==='fan') GLB.addInst([k+'0',k+'1'],[15],a,{cast:true,castLod:1,split:22,splitX:30,far:230,crowd:true}); else GLB.addInst([k+'0',k+'1',k+'2'],[22,70],a,{cast:true,castLod:1,split:44,splitX:56}); }
+    GLB.addMesh(B,true,{split:36}); GLB.addMesh(B2,false,{split:80});
   }
+  const GSN={kind:0,box:[28,16,28]};
   function glSki(dt,a,pen,z){
-    T=pen?TP:TL; const N=T.N, base=Math.floor(z/N)*N;
-    if(!GLB.use(pen?'pen':'lap')) glBuildB(pen);
+    T=pen?TP:TL; const N=T.N, base=Math.floor(z/N)*N, sk=pen?'pen':'lap', tn=now();
+    if(!GLB.use(sk)) glBuildB(pen);
+    if(R.gkey!==sk+base){ R.gkey=sk+base; GP.clear(); GTR={}; GLB.cut(); }
     const DD=R.camO?DSO:DS.on?DS:null; let C;
     if(DD){ DCUR=DD; const fx=mid(z+3)-mid(z-3), Cc=DRONE.solve(DD,{x:mid(z),y:elev(z)+1,z},fx/6,1,dt,W,H,zz=>elev(zz)); C={x:Cc.x,y:Cc.y,z:Cc.z-base,yaw:Cc.yaw,pitch:Cc.pitch,f:Cc.f}; GCB.init=0; }
-    else { // bakom åkaren, som i den enkla grafiken: åkaren nere i bild, spåret framåt
-      const k=GCB.init?1:0, sway=Math.sin(a.t*2.6)*.35*(1-a.tuck), tx=mid(z)+sway, ez=z-BACK, f=Math.min(W,H)*1.05;
-      GCB.x=k?GCB.x+(tx-GCB.x)*Math.min(1,dt*5):tx;
-      const head=Math.atan((mid(z+8)-mid(z))/8); GCB.yaw=k?GCB.yaw+(head*.8-GCB.yaw)*Math.min(1,dt*3):head*.8;
-      const ey=Math.max(elev(ez)+CAMH,elev(z)+1.6), ahead=Math.atan(-(elev(z+10)-elev(z))/10)*.85, want=ahead-Math.atan((ey-(elev(z)+.9))/BACK)*0;
-      GCB.pitch=k?GCB.pitch+(want-GCB.pitch)*Math.min(1,dt*2.4):want; GCB.init=1;
-      const cy=H*.8-f*((ey-elev(z))/BACK-Math.tan(GCB.pitch));   // samma bildutsnitt som den enkla grafiken: åkaren nere i bild
-      C={x:GCB.x,y:ey,z:ez-base,yaw:GCB.yaw,pitch:GCB.pitch,f,cy}; }
+    else { // bakom åkaren: kameran gungar mjukt med skejten, dras isär i utförsbackarna och lutar i svängarna
+      const k=GCB.init?1:0, e=r=>k?1-Math.exp(-dt*r):1, vk=clamp((a.v-5)/9,0,1), sway=Math.sin(a.t*2.6)*.22*(1-a.tuck), tx=mid(z-BACK*.6)*.75+mid(z)*.25+sway, back=BACK+vk*.7, ez=z-back; GCB.f=k?GCB.f+((1.12-.16*vk)-GCB.f)*e(2.5):1.12; const f=Math.min(W,H)*GCB.f;
+      GCB.x=k?GCB.x+(tx-GCB.x)*e(6):tx;
+      const head=Math.atan((mid(z+10)-mid(z))/10); GCB.yaw=k?GCB.yaw+(head*.85-GCB.yaw)*e(3.5):head*.85; GCB.roll=k?GCB.roll+(clamp((mid(z+8)-2*mid(z)+mid(z-8))*.05*a.v*.06,-.06,.06)-GCB.roll)*e(3):0;
+      const ey=Math.max(elev(ez)+CAMH*.86,elev(z)+1.5), want=Math.atan(-(elev(z+10)-elev(z))/10)*.85;
+      GCB.pitch=k?GCB.pitch+(want-GCB.pitch)*e(2.8):want; GCB.init=1;
+      const cy=H*.8-f*((ey-elev(z))/back-Math.tan(GCB.pitch));
+      C={x:GCB.x,y:ey+Math.sin(tn*29)*.006*vk,z:ez-base,yaw:GCB.yaw,pitch:GCB.pitch,roll:GCB.roll,f,cy}; }
     lastYH=(C.cy==null?H/2:C.cy)-C.f*Math.tan(C.pitch);
-    const B=GLB.dyn().reset(), put=q=>[q[0],q[1],q[2]-base];
-    const cap=(o,wx,wz)=>{ CAP=[]; let L; try{ skier3(o,wx,wz,o===a); } finally { L=CAP; CAP=null; }
-      for(const q of L){ if(q[0]==='c') B.capsule(put(q[1]),put(q[2]),q[3],q[4],q[5],0,6); else if(q[0]==='s') B.sphere(put(q[1]),q[2],q[3],0,8,5); } };
+    const B=GLB.dyn().reset(), sh3=q=>[q[0],q[1],q[2]-base], dec=GDEC.b||(GDEC.b=new SLGL.Builder(6000)), g0=(x,zz)=>gyB(x,zz+base); dec.reset();
+    const cap=(o,wx,wz)=>{ CAP=[]; let L; try{ skier3(o,wx,wz,o===a); } finally { L=CAP; CAP=null; } const J=L.J; if(!J) return; for(const q of ['hip','sh','head']) J[q]=sh3(J[q]); for(const f of J.feet) for(const q of ['hj','kn','an','c']) f[q]=sh3(f[q]); for(const f of J.arms) for(const q of ['sj','el','hand','tip']) f[q]=sh3(f[q]);
+      const dist=Math.hypot(J.hip[0]-C.x,J.hip[2]-C.z); GFXKIT.athlete(B,J,L.S,{kind:'xc',num:GA.bib[((o.lane||o.k+1)-1)%12+1],len:1.86,lod:dist>30?1:0,rifle:true});
+      const T2=GTR[o.k]||(GTR[o.k]=[GFXKIT.trail(130,.24),GFXKIT.trail(130,.24)]); J.feet.forEach((f,i)=>{ const up=f.c[1]-g0(f.c[0],f.c[2])>.05; T2[i].push(f.c[0],g0(f.c[0],f.c[2]),f.c[2],.032,up?0:.8,f.lat[0],f.lat[2]); }); for(const t of T2) t.build(dec,0,C.z-30,C.z+90);
+      const st=o.stride||0; if(st>.82&&o.v>2&&!o.tuck){ const f=J.feet[o.lastSide==='L'?0:1], sd=f.sd; for(let i=0;i<dt*70;i++){ const q=GFXKIT.V.add(f.c,f.fw,Math.random()*1.2-.7); GP.add(q[0],q[1]+.03,q[2],sd*(.6+Math.random()*2.2),.4+Math.random()*1.1,o.v*.45,.04+Math.random()*.06,.55,.35+Math.random()*.35,[1,1,1],.26,0,2.4,2.2); if(Math.random()<.4) GP.add(q[0],q[1]+.04,q[2],sd*(1+Math.random()*2),.8+Math.random()*1.5,o.v*.5,.010+Math.random()*.012,0,.5,[1,1,1],.9,1,.5,9.8); } }
+      // andedräkt i kylan
+      if(!o.done&&dist<14&&Math.random()<dt*(3+clamp(((o.hr||120)-110)/70,0,1)*9)){ const h=GFXKIT.V.add(J.head,J.hf,.16); GP.add(h[0],h[1]-.05,h[2],(Math.random()-.5)*.2,.15,o.v*.72,.05,.45,.7,[.96,.97,1],.13,0,1.2,-.2); } };
     cap(a,mid(z),z);
     for(const o of R.A){ if(o===a||o.ph==='range'||o.done&&o.ph==='done') continue; const az=pen?(o.ph==='pen'?o.pz:null):(o.ph==='ski'?o.z:null); if(az==null||az<z-150||az>z+260) continue; cap(o,mid(az)+(o.k%3-1)*1.4,az); }
-    R.parts=R.parts.filter(p=>(p.t-=dt)>0); for(const p of R.parts){ p.x+=p.vx*dt; p.z+=p.vz*dt; p.y+=p.vy*dt; p.vy-=9*dt; B.sphere([p.x,elev(p.z)+Math.max(.02,p.y),p.z-base],.035*(p.r||1),[1,1,1],2,4,3); }
-    GLB.render({C,W,H,sun:SUNB,wx:R.wx,focus:[mid(z),elev(z),z-base+(DD?0:14)],shadowR:DD?80:55,time:now()});
-    // text på startportalen och storbildsskärmen, ritad ovanpå 3D-bilden
-    if(!pen) for(let bq=Math.floor(z/LP)*LP-LP; bq<=z+LP; bq+=LP) for(const o of STATIC){ const zz=bq+o.q; if(zz<z-30||zz>z+220) continue; const m=mid(zz), hw=halfAt(zz), y=elev(zz);
-      if(o.t==='arch'){ const q=GLB.project(C,W,H,[m,y+4.65,zz-base-.31]); if(!q||q[2]<3) continue; const w=(2*hw+2.5)*q[2]; ctx.fillStyle='#facc15'; ctx.font=`900 ${Math.max(6,q[2]*.62)}px system-ui`; ctx.textAlign='center'; ctx.textBaseline='middle'; if(ctx.measureText('ÖSTERSUND · SKIDSKYTTE').width<w*.9) ctx.fillText('ÖSTERSUND · SKIDSKYTTE',q[0],q[1]); }
-      else if(o.t==='screen'){ const q=GLB.project(C,W,H,[m-hw-16,y+8.5,zz-base-.23]); if(!q||q[2]*8<30) continue; const me=meA(); ctx.fillStyle='#fff'; ctx.font=`700 ${q[2]*1}px system-ui`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(`${Math.round(me.hr)} ♥  ${fmtT(me.t)}`,q[0],q[1]); } }
+    // flaggorna i vinden
+    const wd=R.wx.wind||0, aw=Math.abs(wd); for(const p of GFL[sk]||[]){ if(Math.abs(p[2]-(z-base))>170) continue; const P=[], dir=wd>=0?1:-1; for(let j=0;j<=5;j++){ const row=[]; for(let i=0;i<=10;i++){ const u=i/10; row.push([p[0]+dir*u*.5,p[1]-j*.2-u*u*.28,p[2]+u*1.55+Math.sin(tn*(5+aw*2)+u*6)*u*.16]); } P.push(row); } for(let q=0;q<P.length;q++) for(let i=0;i<=10;i++){ const u=i/10; P[q][i][0]+=Math.sin(tn*(4+aw*3)+u*7+p[2])*u*.22; } B.loft(P,(j,i)=>(j===2||i===3)?[.98,.76,.03]:[.02,.26,.58],()=>4); }
+    const vv=DD?[0,0,0]:[(mid(z+1)-mid(z))*a.v,(elev(z+1)-elev(z))*a.v,a.v]; vv.pos=[C.x,C.y,C.z]; GP.step(dt,g0,[wd*.6,0],vv);
+    if(R.wx.snow>0) Object.assign(GSN,{n:Math.round(2400*R.wx.snow),size:.020,fall:1.1,wind:wd,vel:vv});
+    const lk=SLGL.LOOK[R.wx.kind]||SLGL.LOOK.sun;
+    GLB.render({C,W,H,sun:SUNB,look:lk,wx:R.wx,focus:[mid(z),elev(z),z-base+(DD?0:6)],focus2:[mid(z+36),elev(z+36),z-base+(DD?0:40)],shadowR:DD?24:13,shadowR2:DD?110:85,time:tn,dt,snowy:1,wind:[wd*.7,.3],crowd:a.done?1:.45,parts:GP,decals:[GSTAT[sk],dec],weather:R.wx.snow>0?GSN:null,mb:.9});
+    // siffrorna på storbildsskärmen, ritade ovanpå 3D-bilden
+    if(!pen) for(let bq=Math.floor(z/LP)*LP-LP; bq<=z+LP; bq+=LP) for(const o of STATIC){ if(o.t!=='screen') continue; const zz=bq+o.q; if(zz<z-30||zz>z+220) continue; const m=mid(zz), hw=halfAt(zz), y=elev(zz), q=GLB.project(C,W,H,[m-hw-16,y+8.6,zz-base-.28]); if(!q||q[2]*8<30) continue; const me=meA(); ctx.fillStyle='#fff'; ctx.font=`700 ${q[2]*1}px system-ui`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(`${Math.round(me.hr)} ♥  ${fmtT(me.t)}`,q[0],q[1]); }
   }
 
   /* ---------- siktbilden ---------- */
@@ -1012,7 +1031,7 @@ const BIATHLON = (()=>{
     const a=meA(), p=R.play;
     drawMain(dt,a);
     const scope = a.ph==='range' && R.sc && !R.cine;
-    WEATHER.post(ctx,W,H,scope?null:lastYH,R.g3?{...R.wx,fog:0,flat:0,kind:R.wx.kind==='sun'?'gl':R.wx.kind}:R.wx,R.wxs,dt,scope?0:a.v,scope?{scope:true,cy:H*.44}:null);
+    WEATHER.post(ctx,W,H,scope?null:lastYH,R.g3?{...R.wx,fog:0,flat:0,snow:0,kind:'gl'}:R.wx,R.wxs,dt,scope?0:a.v,scope?{scope:true,cy:H*.44}:null);
     if(p) REPLAY.overlay(ctx,W,H,{mode:p.mode, speed:p.speed, flash:p.flash, title:p.mode==='hl'?Math.max(0,1.8-p.rt):0, sub:`${FMT[G.fmt].name} · ${bare(pname(a.k))}`, cap:p.cap, capA:p.capA, slow:p.slow&&p.playing});
   }
   function drawMain(dt,a){
