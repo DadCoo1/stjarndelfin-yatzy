@@ -246,7 +246,7 @@ const SLALOM = (()=>{
     if(p.mode==='hl' && p.playing){ let c=p.clips[p.ci];
       if(!c || p.t>=c.t1-1e-3){ p.ci++; c=p.clips[p.ci]; if(!c){ p.playing=false; p.done=true; p.ci=p.clips.length-1; c=p.clips[p.ci]; REPLAY.refresh('sl',p); } else { p.t=c.t0; p.flash=.9; DSO.cut=true; tone(880,.06,'sine',.05); } }
       if(c){ const u=clamp((p.t-c.t0)/Math.max(.01,c.t1-c.t0),0,1); rate=c.rate; DSO.view=c.view; DSO.zoom=lerp(c.z0,c.z1,smooth(u)); DSO.ang=lerp(c.a0||0,c.a1||0,u); DSO.k=u; DSO.fast=6; p.cap=c.cap; p.capA=Math.min(u*5,(1-u)*5,1); p.slow=!!c.slow; } }
-    if(p.playing){ p.t=Math.min(p.T,p.t+dt*p.speed*rate); if(p.mode==='replay'&&p.t>=p.T){ p.playing=false; REPLAY.refresh('sl',p); } }
+    p.simDt=0; if(p.playing){ const t0=p.t; p.t=Math.min(p.T,p.t+dt*p.speed*rate); p.simDt=p.t-t0; if(p.mode==='replay'&&p.t>=p.T){ p.playing=false; REPLAY.refresh('sl',p); } }
     applyFrame(p.t);
     const s=meSk(); if(p.playing && !s.done && Math.abs(s.om)>.45 && s.v>5){ R.parts.push({x:s.x-Math.sign(s.om)*.5, z:s.z+.3, y:.05, vx:-Math.sign(s.om)*(2+Math.random()*4)*Math.min(1,s.v/14), vz:s.v*.25, vy:1+Math.random()*2.6, t:.55, r:.7+Math.random()*.8}); }
     if(R.parts.length>180) R.parts.splice(0,R.parts.length-180);
@@ -646,20 +646,50 @@ const SLALOM = (()=>{
     box(x0,x1,z0,z1,y0,y0+h,col||'#9b2c20','#7a2219',h*.55);
     if(o.tower){ const tx=x0-2.2; box(tx-2,tx+2,z-2,z+2,y0,y0+h+5.5,'#9b2c20','#7a2219',2.2); const zf=cz<z?z-2:z+2; Q([tx-1.7,y0+h+3,zf],[tx+1.7,y0+h+3,zf],[tx+1.7,y0+h+4.8,zf],[tx-1.7,y0+h+4.8,zf],'#bfe3ff'); }
     if(o.sign){ const zf=cz<z?z0:z1, a=P3(x,y0+h*.78,zf); if(a&&a[2]>3){ ctx.fillStyle='#fff'; ctx.font=`800 ${a[2]*1.1}px system-ui`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(o.sign,a[0],a[1]); } } }
+  /* ---------- käpparna: fjädrande leder i snön ----------
+     Varje käpp har en lutning (qx,qz) och en fart. Kroppen (ben, bål, armar – med åkarens lutning) trycker undan den käpp den når,
+     käppen fälls framför åkaren, glider under och fjädrar sedan upp, svänger förbi lodrätt och dämpas. I storslalom sitter två
+     käppar ihop med en duk och rör sig tillsammans. Räknas ur åkarnas lägen, så det blir likadant i repriser och mot andra. */
+  function polesOf(g){ if(g.po) return g.po; const m=(x,z,pr)=>({x,z,pr:pr==null?-1:pr,qx:0,qz:0,wx:0,wz:0,c:null});
+    return g.po = g.type==='gs' ? [m(g.a.x-.75,g.a.z,1),m(g.a.x,g.a.z,0),m(g.b.x,g.a.z,3),m(g.b.x+.75,g.a.z,2)] : g.type==='single' ? [m(g.turn.x,g.turn.z)] : [m(g.a.x,g.a.z),m(g.b.x,g.b.z)]; }
+  const POLEL=1.72;
+  function polesStep(dt){
+    const gs3=R.C.d.panel, K=gs3?95:150, D=gs3?3.0:3.4;
+    for(const sk of R.sk){ const px=sk.pz0; sk.jump = px==null || Math.abs(sk.z-px)>3 || sk.z<px-.2; sk.pz0=sk.z; }
+    for(const gs of R.C.gates) for(const g of gs){ let near=false; for(const sk of R.sk) if(g.zmin-sk.z<4&&sk.z-g.zmax<6){ near=true; if(sk.jump&&g.po) for(const p of g.po){ p.qx=p.qz=p.wx=p.wz=0; p.c=null; } } if(!near&&!(g.po&&g.po.live)) continue;
+      const P=polesOf(g); if(!(dt>0)) continue;
+      if(near) for(const sk of R.sk){ if(sk.jump||(sk.air||0)>1.2) continue; const th=sk.vd!=null&&!R.play?sk.vd:sk.th, dx=Math.sin(th), dz=Math.cos(th), E=clamp(sk.lean||0,-1.25,1.25), inc=Math.sign(E)*Math.min(1,Math.atan(Math.abs(E)*1.5)), hr=Math.sin(inc)*.95, hu=Math.cos(inc)*.95, tk=sk.tuck||0;
+        // kroppens mitt i sidled på höjden h, och halva bredden där
+        const cen=h=>h<hu?hr*h/hu:hr+(h-hu)*Math.tan(inc*.28), wid=h=>(h<.5?.30:h<.95?.33:h<1.3?(tk>.5?.30:.42):.30), top=1.72-.55*tk-.25*Math.abs(inc);
+        P.forEach((p,i)=>{ const ox=p.x-sk.x, oz=p.z-sk.z, r=ox*dz-oz*dx, adv=.34-(ox*dx+oz*dz);
+          if(p.c&&p.c.sk===sk){ if(adv>1.55||adv<-.3){ p.c=null; p.wx*=.15; p.wz*=.15; } }
+          else if(!p.c&&adv>0&&adv<.34+Math.max(.5,sk.v*dt*1.6)){ let hc=0; for(const h of [.3,.55,.8,1.05,1.3,1.55]) if(h<top&&Math.abs(r-cen(h))<wid(h)){ hc=h; break; }
+            let k=1, dk=0, sg=0; if(!hc&&p.pr>=0){ const q=P[p.pr], r2=(q.x-sk.x)*dz-(q.z-sk.z)*dx, lo=Math.min(r,r2), hi=Math.max(r,r2), c=cen(1.2); if(c+.36>lo&&c-.36<hi){ hc=.72; dk=1; sg=c<lo?.5:c>hi?-.5:clamp(((lo+hi)/2-c)*.9,-.3,.3); k=1-.2*clamp(Math.abs(r-c)/.75,0,1); } }   // rakt in i duken: båda käpparna dras med
+            if(hc){ p.c={sk,hc,k,sd:dk?sg:clamp((r-cen(hc))*1.1,-.45,.45)}; P.live=1; if(sk===meSk()&&!(g.sfxT&&performance.now()-g.sfxT<260)&&!R.play){ g.sfxT=performance.now(); if(performance.now()-(g.hitT||0)>120) poleSfx(); }
+              if(GP&&!R.play) for(let n=0;n<5;n++) GP.add(p.x,gy(p.x,p.z)+.06,p.z,(Math.random()-.5)*2+dx*sk.v*.25,.6+Math.random()*1.4,dz*sk.v*.3,.05,.5,.4,[1,1,1],.35,0,2,3); }
+            else if(Math.abs(r-cen(1))<1.0){ const w=sk.v*.030*dt*60*(1.05-Math.abs(r-cen(1))); p.wx+=(dx*.5+Math.sign(r-cen(1))*dz)*w; p.wz+=dz*.5*w; P.live=1; } }   // luftdraget från åkaren
+          if(p.c&&p.c.sk===sk){ const a=Math.min(1.42+Math.atan(pitchAt(p.z))*.5,Math.atan2(Math.max(0,adv),p.c.hc*.92))*p.c.k, sd=p.c.sd*Math.min(1,adv*1.4), tx=dx*a+dz*sd, tz=dz*a-dx*sd, al=p.qx*dx+p.qz*dz; if(al<a){ p.wx=clamp((tx-p.qx)/dt,-26,26)*.5; p.wz=clamp((tz-p.qz)/dt,-26,26)*.5; p.qx=tx; p.qz=tz; } p.hold=1; } }); }
+      if(!P.live) continue;
+      const n=Math.max(1,Math.ceil(dt*240)), h=dt/n; let e=0; for(let i=0;i<n;i++){ for(const p of P){ if(p.c&&p.hold){ p.ax=p.az=0; continue; } const o=p.pr>=0?P[p.pr]:null, kc=o?210:0; p.ax=-K*p.qx-D*p.wx+(o?kc*(o.qx-p.qx)+9*(o.wx-p.wx):0); p.az=-K*p.qz-D*p.wz+(o?kc*(o.qz-p.qz)+9*(o.wz-p.wz):0); } for(const p of P){ if(p.c&&p.hold) continue; p.wx+=p.ax*h; p.wz+=p.az*h; p.qx+=p.wx*h; p.qz+=p.wz*h; const m=Math.hypot(p.qx,p.qz); if(m>1.5){ p.qx*=1.5/m; p.qz*=1.5/m; p.wx*=-.2; p.wz*=-.2; } } }
+      for(const p of P){ p.hold=0; e+=Math.abs(p.qx)+Math.abs(p.qz)+(Math.abs(p.wx)+Math.abs(p.wz))*.1+(p.c?1:0); } if(e<.004){ P.live=0; for(const p of P) p.qx=p.qz=p.wx=p.wz=0; } } }
+  // punkt på käppen, f = 0 vid snön … 1 i toppen: leden viker sig vid marken och skaftet böjs efter
+  function polePt(p,f){ const m=Math.hypot(p.qx,p.qz), y=gy(p.x,p.z)+.10; if(m<.002) return [p.x,y+POLEL*f,p.z]; const wh=clamp((p.wx*p.qx+p.wz*p.qz)/m*-.022,-.35,.35), ux=p.qx/m, uz=p.qz/m; let X=0, Y=0; const N=6; for(let i=0;i<N;i++){ const t=(i+.5)/N; if(t>f) break; const a=clamp(m*(.86+.20*t)+wh*t,-1.62,1.62), l=POLEL/N; X+=Math.sin(a)*l; Y+=Math.cos(a)*l; } const px=p.x+ux*X, pz=p.z+uz*X; return [px,Math.max(y+Y,gy(px,pz)+.04),pz]; }
   function drawGate(g,i){
     const C=R.C, a=P(g.a.x,g.a.z), b=P(g.b.x,g.b.z), only=arguments[2];
     if(g.type==='closed'){ if(only==='a'&&!a || only==='b'&&!b) return; } else if(!a||!b) return;
     const col = g.col==='r' ? '#ef4444' : '#2563eb', dark = g.col==='r' ? '#991b1b' : '#1e3a8a', t=now();
-    const bend = g.hit ? Math.max(0,1-(performance.now()-(g.hitT||0))/600)*.55 : 0;
+    const PO=polesOf(g), poleOf=(wx,wz)=>PO.find(q=>Math.abs(q.x-wx)<.02&&Math.abs(q.z-wz)<.02), bend=0;
     // käppen står lodrätt i världen: i drönarvyn räknas toppen ut i 3D, annars rakt upp i bild
     const up=(p,wx,wz)=>{ const q=DM&&wx!=null?P(wx,wz,1.8):null; return q?[q[0]-p[0],q[1]-p[1]]:[0,-p[2]*1.8]; };
-    const pole=(p,bnd,wx,wz)=>{ const v=up(p,wx,wz), h=Math.hypot(v[0],v[1]), pw=Math.max(1,p[2]*.045); ctx.strokeStyle=col; ctx.lineWidth=pw*2; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(p[0],p[1]); ctx.quadraticCurveTo(p[0]+v[0]*.5+bnd*h*.3,p[1]+v[1]*.5,p[0]+v[0]*.95+bnd*h*.6,p[1]+v[1]*.95); ctx.stroke();
+    const pole=(p,bnd,wx,wz)=>{ const pq=poleOf(wx,wz); if(pq&&Math.hypot(pq.qx,pq.qz)>.03){ ctx.strokeStyle=col; ctx.lineWidth=Math.max(2,p[2]*.09); ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(p[0],p[1]); for(let k=1;k<=6;k++){ const w=polePt(pq,k/6), q=P3(w[0],w[1],w[2]); if(q) ctx.lineTo(q[0],q[1]); } ctx.stroke(); return; }
+      const v=up(p,wx,wz), h=Math.hypot(v[0],v[1]), pw=Math.max(1,p[2]*.045); ctx.strokeStyle=col; ctx.lineWidth=pw*2; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(p[0],p[1]); ctx.quadraticCurveTo(p[0]+v[0]*.5+bnd*h*.3,p[1]+v[1]*.5,p[0]+v[0]*.95+bnd*h*.6,p[1]+v[1]*.95); ctx.stroke();
       ctx.strokeStyle='rgba(255,255,255,.6)'; ctx.lineWidth=pw*.6; ctx.beginPath(); ctx.moveTo(p[0]-pw*.4+v[0]*.1,p[1]+v[1]*.1); ctx.lineTo(p[0]-pw*.4+v[0]*.85+bnd*h*.5,p[1]+v[1]*.85); ctx.stroke();
       ctx.fillStyle='rgba(80,110,160,.18)'; ctx.beginPath(); ctx.ellipse(p[0]+p[2]*.4,p[1]+1,p[2]*.35,p[2]*.08,0,0,7); ctx.fill(); };
     if(g.type==='gs'){ // ett stångpar med flagga på var sida om porten
       const wv=Math.sin(t*3+i)*a[2]*.05;
       [[g.a.x-.75,g.a.x],[g.b.x,g.b.x+.75]].forEach(([xa,xb])=>{ const pa0=P(xa,g.a.z), pb0=P(xb,g.a.z); if(!pa0||!pb0) return;
         pole(pa0,0,xa,g.a.z); pole(pb0,0,xb,g.a.z);
+        const qa=poleOf(xa,g.a.z), qb=poleOf(xb,g.a.z); if(qa&&qb&&Math.hypot(qa.qx,qa.qz)+Math.hypot(qb.qx,qb.qz)>.05){ const c4=[polePt(qa,.95),polePt(qb,.95),polePt(qb,.5),polePt(qa,.5)].map(w=>P3(w[0],w[1],w[2])); if(c4.every(Boolean)){ ctx.fillStyle=col; ctx.beginPath(); c4.forEach((q,k)=>k?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])); ctx.closePath(); ctx.fill(); } return; }
         // flaggan mellan käpparna: i drönarvyn följer den käpparnas riktning, annars som förut
         const va=up(pa0,xa,g.a.z), vb=up(pb0,xb,g.a.z), h=Math.hypot(va[0],va[1]), k=-va[1]/(h||1);
         const pa=[pa0[0]+va[0]-0,pa0[1]+va[1]+h,pa0[2]], pb=[pb0[0]+vb[0],pb0[1]+vb[1]+Math.hypot(vb[0],vb[1]),pb0[2]];
@@ -867,15 +897,10 @@ const SLALOM = (()=>{
     const far=k=>({cast:true,castLod:1,split:44,splitX:56,far:k}); for(const k in I){ const a=I[k], q=k.slice(0,3); if(k[0]==='F') SLGL.addInst([k.slice(1)+'02'],[],a,{split:130,splitX:260}); else if(q==='fan') SLGL.addInst([k+'0',k+'1'],[26],a,{cast:true,castLod:1,split:26,splitX:30,far:240,crowd:true}); else SLGL.addInst([k+'0',k+'1',k+'2'],[22,70],a,far(1400)); }
     SLGL.addMesh(B,true,{split:40}); SLGL.addMesh(B2,false,{split:80}); GLT.build=Math.round(performance.now()-tb); GLT.n=(GLT.n||0)+1; GLT.db=null;
   }
-  function glGate(B,g){ const c=g.col==='r'?[.86,.05,.06]:[.04,.16,.80], tt=(performance.now()-(g.hitT||0))/1000, bend=g.hit&&tt<2.2?.95*Math.exp(-tt*3.2)*Math.cos(tt*14):0;   // käppen fjädrar tillbaka och svänger förbi lodrätt
-    const pole=(x,z,bn)=>{ const y=gy(x,z); B.cone([x,y+.0,z],[x,y+.02,z],.10,.07,[.55,.62,.75],3,8); B.cone([x,y-.05,z],[x,y+.10,z],.024,.024,[.06,.06,.07],0,8); let p=[x,y+.10,z]; const n=bn?6:2; for(let k=1;k<=n;k++){ const f=k/n, a=bn*(.55+.45*f), q=[x+Math.sin(a)*1.72*f,y+.10+Math.cos(a)*1.72*f,z+Math.abs(Math.sin(a))*.35*f]; B.cone(p,q,.0155,.0155,c,19,8); p=q; } B.sphere(p,.0175,c,19,6,4); };
-    if(g.type==='gs'){ for(const [xa,xb] of [[g.a.x-.75,g.a.x],[g.b.x,g.b.x+.75]]){ pole(xa,g.a.z,0); pole(xb,g.a.z,0); const ya=gy(xa,g.a.z), yb=gy(xb,g.a.z);
-        // storslalomflaggan buktar och fladdrar i vinden
-        const tw=performance.now()/1000, wd=(R.wx.wind||0), P=[], K=8; for(let j=0;j<=3;j++){ const row=[]; for(let k=0;k<=K;k++){ const f=k/K, v=j/3, sg=Math.sin(f*Math.PI); row.push([xa+(xb-xa)*f,ya+(yb-ya)*f+1.0+v*.52+(v>.9?-.05*sg:v<.1?.03*sg:0),g.a.z+sg*(.05+Math.abs(wd)*.07)*Math.sign(wd||1)*(1.2-v*.4)+Math.sin(tw*8+f*6+v*2+g.a.z)*.022*sg*(.4+Math.abs(wd))]); } P.push(row); } B.loft(P,()=>c,()=>4); } }
-    else { const away=g.type==='closed'?(g.aim.x>g.a.x?-1:1):(g.side||1)*-1;
-      if(g.type==='single') pole(g.turn.x,g.turn.z,bend*away);
-      else if(g.type==='closed'){ pole(g.a.x,g.a.z,bend*away); pole(g.b.x,g.b.z,0); }
-      else { const tA=Math.abs(g.a.x-g.turn.x)<.01; pole(g.a.x,g.a.z,tA?bend*away:0); pole(g.b.x,g.b.z,!tA?bend*away:0); } } }
+  function glGate(B,g){ const c=g.col==='r'?[.86,.05,.06]:[.04,.16,.80], PO=polesOf(g), tw=performance.now()/1000, wd=(R.wx.wind||0);
+    for(const p of PO){ const y=gy(p.x,p.z), mv=Math.hypot(p.qx,p.qz)>.01; B.cone([p.x,y,p.z],[p.x,y+.02,p.z],.10,.07,[.55,.62,.75],3,8); const b0=polePt(p,0); B.cone([p.x,y-.05,p.z],b0,.024,.024,[.06,.06,.07],0,8); let a=b0; const n=mv?6:1; for(let k=1;k<=n;k++){ const q=polePt(p,k/n); B.cone(a,q,.0155,.0155,c,19,8); a=q; } B.sphere(a,.0175,c,19,6,4); }
+    if(g.type==='gs') for(const [i,k] of [[0,1],[2,3]]){ // duken spänns mellan käpparna, följer med när de fälls, buktar i vinden och fladdrar av farten
+      const a=PO[i], b=PO[k], w=Math.min(1,(Math.abs(a.wx)+Math.abs(a.wz)+Math.abs(b.wx)+Math.abs(b.wz))*.05), fx=(a.wx+b.wx)*.5, fz=(a.wz+b.wz)*.5, G=[], N=8; for(let j=0;j<=4;j++){ const v=j/4, f=.52+v*.31, pa=polePt(a,f), pb=polePt(b,f), row=[]; for(let q=0;q<=N;q++){ const u=q/N, sg=Math.sin(u*Math.PI), bow=sg*((.05+Math.abs(wd)*.07)*Math.sign(wd||1)*(1.2-v*.4)+Math.sin(tw*8+u*6+v*2+g.a.z)*.022*(.4+Math.abs(wd))+Math.sin(tw*34+u*9+v*5)*.05*w); row.push([pa[0]+(pb[0]-pa[0])*u-fx*.018*sg,pa[1]+(pb[1]-pa[1])*u+(v>.9?-.05:v<.1?.03:0)*sg+Math.abs(bow)*w*.4,pa[2]+(pb[2]-pa[2])*u+bow-fz*.018*sg]); } G.push(row); } B.loft(G,()=>c,()=>4); } }
   // det som rör sig: banderoller och flaggor i vinden, liftbyglar, rök ur skorstenar, snödrev längs marken
   function glDyn(B,s,zA,zB,dt){ const t=performance.now()/1000, wd=R.wx.wind||0, aw=Math.abs(wd);
     for(const o of GLDYN){
@@ -1018,7 +1043,7 @@ const SLALOM = (()=>{
     doAct({type:'finish', run:G.run, ms});
   }
   let scaleDpr=1;
-  function draw(dt){ ctx.setTransform(scaleDpr,0,0,scaleDpr,0,0); ctx.save(); let g3=false; if(glActive()){ try{ ctx.clearRect(0,0,W,H); glFrame(dt); g3=true; }catch(e){ GLON=false; glSync(); try{ console.warn('3D-provet stängdes av:',e); }catch(_){} } } if(!g3) drawScene(dt); ctx.restore(); WEATHER.post(ctx,W,H,lastYH,g3?{...R.wx,fog:0,flat:0,snow:0,dust:0,kind:'gl'}:R.wx,R.wxs,dt,meSk().v); const p=R.play; if(!p||p.mode!=='hl') hud();
+  function draw(dt){ polesStep(R.play?(R.play.simDt||0):dt); ctx.setTransform(scaleDpr,0,0,scaleDpr,0,0); ctx.save(); let g3=false; if(glActive()){ try{ ctx.clearRect(0,0,W,H); glFrame(dt); g3=true; }catch(e){ GLON=false; glSync(); try{ console.warn('3D-provet stängdes av:',e); }catch(_){} } } if(!g3) drawScene(dt); ctx.restore(); WEATHER.post(ctx,W,H,lastYH,g3?{...R.wx,fog:0,flat:0,snow:0,dust:0,kind:'gl'}:R.wx,R.wxs,dt,meSk().v); const p=R.play; if(!p||p.mode!=='hl') hud();
     if(p&&p.mode==='hl'&&PHOTO){ const sk=meSk(), who=bare(pname(sk.k));
       if(p.rt<2.6){ drawPhoto(p.rt/2.6,'🎬 Höjdpunkter',`${who} · ${G.disc==='gs'?'storslalom':'slalom'} · ${R.wx.icon} ${R.wx.name}`,Math.min(1,(2.6-p.rt)*3)); return; }
       if(p.done&&p.outro>.6){ drawPhoto(Math.min(1,(p.outro-.6)/4),sk.dsq?'Nästa gång! 💪':`${sk.mood==='cheer'?'🏆 ':''}${fmt(sk.finish??0)}`,`${who} · åk ${G.run||1} · ${sk.missed?sk.missed+' missad'+(sk.missed>1?'e':'')+' port':'alla portar'}`,Math.min(1,(p.outro-.6)*2)); return; } }
@@ -1182,5 +1207,5 @@ const SLALOM = (()=>{
 .sl-mt{display:block;width:100%;height:auto;border-radius:14px;margin:8px 0 2px;background:#4f86d4}
 .sl-cam{position:absolute;right:12px;bottom:48px;padding:7px 11px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:rgba(15,23,42,.6);color:#fff;font-size:12.5px;font-weight:700;z-index:2}`; document.head.appendChild(st);
 
-  return { net:onNet, __test:(typeof DEV!=='undefined'&&DEV)?{glt:()=>GLT,setCourse,checkCourse,physics,aiInput,DISC,RULES,run:()=>R,newRun,mid,AILV,terrain:()=>T,gy}:undefined };
+  return { net:onNet, __test:(typeof DEV!=='undefined'&&DEV)?{glt:()=>GLT,setCourse,checkCourse,physics,aiInput,DISC,RULES,run:()=>R,newRun,mid,AILV,terrain:()=>T,gy,polesOf}:undefined };
 })();
