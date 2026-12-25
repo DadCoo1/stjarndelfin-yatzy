@@ -21,7 +21,7 @@
   if(!same || !/[?&]bot=1/.test(location.search)){ document.documentElement.innerHTML=''; throw new Error('Inramning blockerad'); }
 })();
 /* ================= Version & utvecklingsläge ================= */
-const APP_VERSION='2026.12.25.3-dev';
+const APP_VERSION='2026.12.25.4-dev';
 const DEV = /\/dev(\/|$)/.test(location.pathname);      // testversionen ligger i mappen /dev/
 const BOT = /[?&]bot=1/.test(location.search) && window.parent!==window;   // osynlig ekokompis i en ram
 const LSP = DEV ? (BOT ? 'dev:bot:' : 'dev:') : (BOT ? 'bot:' : '');    // egen sparad data i testversionen
@@ -1813,6 +1813,8 @@ const cSuit=id=>Math.floor(id/13), cRank=id=>id%13+1, cRed=id=>cSuit(id)===1||cS
 const VS='︎';   // tvinga text-varianten av ♥ ♦ ♠ ♣ (inte emoji)
 const SOL_MODES={'1':{label:'Ta 1',sub:'ett kort i taget'},'3':{label:'Ta 3',sub:'tre kort, det sista överst'},'3r':{label:'Ta 3 omvänd',sub:'tre kort, det första överst'}};
 const SOL_THEMES={
+  klassisk:{label:'🃏 Klassisk blå', court:['J','Q','K'], accent:'#7aa2e8', art:true},
+  klassiskr:{label:'🃏 Klassisk röd', court:['J','Q','K'], accent:'#f0a0a8', art:true},
   space:{label:'🚀 Rymd', court:['👨‍🚀','👩‍🚀','🪐'], accent:'#a78bfa'},
   ocean:{label:'🐬 Delfin & hav', court:['🐠','🐬','🐳'], accent:'#2dd4bf'},
   cool:{label:'💎 Blått & coolt', court:['🧊','💎','👑'], accent:'#60a5fa'},
@@ -1820,7 +1822,7 @@ const SOL_THEMES={
   pink:{label:'💖 Rosa', court:['🦄','👸','💖'], accent:'#f472b6'},
   leopard:{label:'🐆 Leopard', court:['🐾','🐆','👑'], accent:'#e3b064'}
 };
-let S=null, solHist=[], solTheme=lsGet('ry_soltheme')||'ocean', solMode=lsGet('ry_solmode')||'1', solDrag=null, solHintT=null, solAutoT=null, solSaveN=0;
+let S=null, solHist=[], solTheme=lsGet('ry_soltheme')||'klassisk', solMode=lsGet('ry_solmode')||'1', solDrag=null, solHintT=null, solAutoT=null, solSaveN=0;
 function rint(n){ const c=window.crypto; if(!c||!c.getRandomValues) return Math.floor(Math.random()*n); const lim=Math.floor(4294967296/n)*n, b=new Uint32Array(1); for(;;){ c.getRandomValues(b); if(b[0]<lim) return b[0]%n; } }
 function solShuffle(){ const d=[...Array(52).keys()]; for(let i=51;i>0;i--){ const j=rint(i+1); [d[i],d[j]]=[d[j],d[i]]; } return d; }
 function solNew(mode){
@@ -1996,7 +1998,8 @@ function backSVG(theme){
   if(BACK_CACHE[theme]) return BACK_CACHE[theme];
   let inner='';
   const frame=c=>`<rect x="5" y="5" width="90" height="130" rx="9" fill="none" stroke="${c}" stroke-width="2" opacity=".85"/><rect x="9" y="9" width="82" height="122" rx="6" fill="none" stroke="${c}" stroke-width=".8" opacity=".5"/>`;
-  if(theme==='space'){
+  if(theme==='klassisk'||theme==='klassiskr') inner=KORT.back(theme==='klassiskr'?'rod':'bla');
+  else if(theme==='space'){
     let st=''; for(let i=0;i<34;i++){ const x=(i*37%86)+7, y=(i*53%126)+7, r=(i%5===0)?1.3:.6; st+=`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity="${.4+(i%3)*.2}"/>`; }
     inner=`<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b1d8f"/><stop offset=".55" stop-color="#14205e"/><stop offset="1" stop-color="#050b2b"/></linearGradient><radialGradient id="p" cx="35%" cy="30%"><stop offset="0" stop-color="#d5f8ff"/><stop offset=".45" stop-color="#5cc4ff"/><stop offset="1" stop-color="#3a3fbf"/></radialGradient></defs>
       <rect width="100" height="140" rx="10" fill="url(#g)"/>${st}<circle cx="50" cy="70" r="17" fill="url(#p)"/><ellipse cx="50" cy="71" rx="31" ry="7" fill="none" stroke="#ffd36e" stroke-width="2.2" transform="rotate(-18 50 71)"/>
@@ -2039,7 +2042,7 @@ function backSVG(theme){
 }
 function faceHTML(id){
   const r=RANKS[cRank(id)-1], s=SUITS[cSuit(id)]+VS, rk=cRank(id), th=SOL_THEMES[solTheme]||SOL_THEMES.ocean;
-  const center = rk>10 ? `<span class="court">${th.court[rk-11]}</span>` : rk===1 ? `<span class="ace">${s}</span>` : `<span class="pip">${s}</span>`;
+  const center = th.art ? `<span class="cart" style="background-image:${KORT.art(cSuit(id),rk===1?14:rk).replace(/"/g,'&quot;')}"></span>` : rk>10 ? `<span class="court">${th.court[rk-11]}</span>` : rk===1 ? `<span class="ace">${s}</span>` : `<span class="pip">${s}</span>`;
   return `<div class="f"><span class="tl">${r}<i>${s}</i></span>${center}<span class="br">${r}<i>${s}</i></span></div><div class="b"></div>`;
 }
 
@@ -2535,6 +2538,7 @@ function renderInner(){
   if(view==='sol'){ dock.innerHTML=''; if(!document.getElementById('solRoot')){ app.innerHTML=solHTML(); solMount(); } else { solRefreshChrome(); } app.style.paddingBottom='0px'; return; }
   if(!G){ app.innerHTML=topbar()+`<div class="loading">${DOLPHIN('ld')}<p>Simmar till spelet <b>${esc(gameId||'')}</b>…</p><p style="font-size:14px">${netText()}</p><button class="bigbtn alt" data-act="lobby" style="max-width:260px;margin:20px auto">Avbryt</button></div>`; dock.innerHTML=''; return; }
   if(isKind()){
+    if(ready() && KIND[G.kind].lag && KIND[G.kind].lag()) return;   // samma enhet: visa draget färdigt före ridån
     if(HOT.sync()){ app.innerHTML = topbar() + HOT.curtainHTML(); dock.innerHTML=''; fitDock(); return; }
     if(ready() && KIND[G.kind].patch && app.querySelector('.topbar') && KIND[G.kind].patch()){ const tb=topbar(), o=app.querySelector('.topbar'); if(o._h!==tb){ o.outerHTML=tb; app.querySelector('.topbar')._h=tb; } return; }   // spelet uppdaterar sig självt
     app.innerHTML = topbar() + (ready() ? KIND[G.kind].html() : waitingHTML());

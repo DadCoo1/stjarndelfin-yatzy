@@ -8,7 +8,7 @@
 <title>FrauLeins game board</title>
 <meta name="theme-color" content="#071a45">
 <meta name="description" content="Svensk Yatzy i rymden och havet">
-<script src="boot.js?v=2026.12.25.3-dev"></script>
+<script src="boot.js?v=2026.12.25.4-dev"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -725,6 +725,7 @@ body.desk .sol-board{max-width:980px}
 .scard .pip,.scard .ace,.scard .court{position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);line-height:1}
 .scard .pip{font-size:calc(var(--cw)*.5)}
 .scard .ace{font-size:calc(var(--cw)*.72);filter:drop-shadow(0 2px 2px rgba(0,0,0,.15))}
+.scard .cart{position:absolute;top:17%;right:0;bottom:1%;left:0;background-size:contain;background-position:50% 50%;background-repeat:no-repeat}.scard .cart+.br{display:none}
 .scard .court{font-size:calc(var(--cw)*.52);filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))}
 .scard.dragging{transition:none!important;cursor:grabbing}
 .scard.dragging .f,.scard.dragging .b{box-shadow:0 14px 30px rgba(0,0,0,.55)}
@@ -977,8 +978,8 @@ body.ingame:not(.w-light) .wd-c:not(.g):not(.y):not(.b){background:rgba(9,15,34,
 .topbar.gtop{margin-bottom:calc(10px + var(--gtop,0px))}
 @media (min-width:700px) and (min-height:900px){
 body.ingame[data-game]:not(.desk) #app{max-width:720px}
-body.ingame:not(.desk) .vt-mine{--cw:94px}body.ingame:not(.desk) .table{--cw:112px}body.ingame:not(.desk) .skhand{--hw:114px}
-body.ingame:not(.desk) .ht-table{height:500px;max-width:660px;--cw:100px}body.ingame:not(.desk) .fk-lake{height:320px;--cw:54px}
+body.ingame:not(.desk) .vt-mine{--cw:94px}body.ingame:not(.desk) .vt-felt{--cw:112px;width:400px;padding:22px 16px 36px}body.ingame:not(.desk) .hand{min-height:190px}body.ingame:not(.desk) .opp{max-width:300px;font-size:16px}body.ingame:not(.desk) .opp .mini{--cw:38px;min-height:54px}body.ingame:not(.desk) .vt-ups{--cw:42px}body.ingame:not(.desk) .opps.one .vt-ups{--cw:54px}body.ingame:not(.desk) .table{--cw:112px}body.ingame:not(.desk) .skhand{--hw:114px}
+body.ingame:not(.desk) .ht-table{height:540px;max-width:660px;--cw:104px;--fw:38px;margin:18px auto 10px}body.ingame:not(.desk) .fk-lake{height:380px;--cw:66px;margin:16px auto 26px}body.ingame:not(.desk) .fk-show{--cw:112px}body.ingame:not(.desk) .fk-bk{width:40px;height:55px}body.ingame:not(.desk) .fk-bk b{font-size:20px;line-height:24px}body.ingame:not(.desk) .fk-bk i{width:12px;height:12px}
 body.ingame:not(.desk) .fb,body.ingame:not(.desk) .sd-b,body.ingame:not(.desk) .sd-pad{max-width:600px}body.ingame:not(.desk) .wd-b{max-width:420px}body.ingame:not(.desk) .wd-kb{max-width:640px}body.ingame:not(.desk) .wd-k{max-width:58px;height:62px;font-size:20px}
 body.ingame:not(.desk) .wd-k.wide{max-width:92px;font-size:14px}
 body.ingame:not(.desk) .c4b,body.ingame:not(.desk) .ob,body.ingame:not(.desk) .gmb{max-width:620px}body.ingame:not(.desk) .hgart{width:330px}
@@ -1107,47 +1108,49 @@ body.mo-av svg.dolph .dtl{animation:none}
 <div id="party"></div>
 <div id="modal"></div>
 
-<script src="dolphin.js?v=2026.12.25.3-dev"></script>
-<script src="app.js?v=2026.12.25.3-dev"></script>
-<script src="games.js?v=2026.12.25.3-dev"></script>
-<script src="kina.js?v=2026.12.25.3-dev"></script>
-<script src="rackarberg.js?v=2026.12.25.3-dev"></script>
-<script src="ordfajt.js?v=2026.12.25.3-dev"></script>
-<script src="pong.js?v=2026.12.25.3-dev"></script>
-<script src="duel.js?v=2026.12.25.3-dev"></script>
-<script src="kit.js?v=2026.12.25.3-dev"></script>
-<script src="strat.js?v=2026.12.25.3-dev"></script>
-<script src="family.js?v=2026.12.25.3-dev"></script>
-<script src="cards.js?v=2026.12.25.3-dev"></script>
-<script src="sista.js?v=2026.12.25.3-dev"></script>
-<script src="matte.js?v=2026.12.25.3-dev"></script>
-<script src="puzzle.js?v=2026.12.25.3-dev"></script>
-<script src="mahjong.js?v=2026.12.25.3-dev"></script>
-<script src="drone.js?v=2026.12.25.3-dev"></script>
-<script src="replay.js?v=2026.12.25.3-dev"></script>
-<script src="weather.js?v=2026.12.25.3-dev"></script>
-<script src="mountain.js?v=2026.12.25.3-dev"></script>
-<script src="slalomgl.js?v=2026.12.25.3-dev"></script>
-<script src="gfxkit.js?v=2026.12.25.3-dev"></script>
-<script src="slalom.js?v=2026.12.25.3-dev"></script>
-<script src="biathlon.js?v=2026.12.25.3-dev"></script>
-<script src="invaders.js?v=2026.12.25.3-dev"></script>
-<script src="cars3d.js?v=2026.12.25.3-dev"></script>
-<script src="race3d.js?v=2026.12.25.3-dev"></script>
-<script src="race.js?v=2026.12.25.3-dev"></script>
-<script src="chat.js?v=2026.12.25.3-dev"></script>
-<script src="call.js?v=2026.12.25.3-dev"></script>
-<script src="gcall.js?v=2026.12.25.3-dev"></script>
-<script src="backup.js?v=2026.12.25.3-dev"></script>
-<script src="today.js?v=2026.12.25.3-dev"></script>
-<script src="worldgl.js?v=2026.12.25.3-dev"></script>
-<script src="wglscenes.js?v=2026.12.25.3-dev"></script>
-<script src="rbfly.js?v=2026.12.25.3-dev"></script>
-<script src="amb.js?v=2026.12.25.3-dev"></script>
-<script src="scenes.js?v=2026.12.25.3-dev"></script>
-<script src="style.js?v=2026.12.25.3-dev"></script>
-<script src="welcome.js?v=2026.12.25.3-dev"></script>
-<script src="pins.js?v=2026.12.25.3-dev"></script>
-<script src="fr.js?v=2026.12.25.3-dev"></script>
+<script src="dolphin.js?v=2026.12.25.4-dev"></script>
+<script src="kortlek.js?v=2026.12.25.4-dev"></script>
+<script src="app.js?v=2026.12.25.4-dev"></script>
+<script src="games.js?v=2026.12.25.4-dev"></script>
+<script src="kina.js?v=2026.12.25.4-dev"></script>
+<script src="rackarberg.js?v=2026.12.25.4-dev"></script>
+<script src="ordfajt.js?v=2026.12.25.4-dev"></script>
+<script src="pong.js?v=2026.12.25.4-dev"></script>
+<script src="duel.js?v=2026.12.25.4-dev"></script>
+<script src="kit.js?v=2026.12.25.4-dev"></script>
+<script src="strat.js?v=2026.12.25.4-dev"></script>
+<script src="family.js?v=2026.12.25.4-dev"></script>
+<script src="kortbord.js?v=2026.12.25.4-dev"></script>
+<script src="cards.js?v=2026.12.25.4-dev"></script>
+<script src="sista.js?v=2026.12.25.4-dev"></script>
+<script src="matte.js?v=2026.12.25.4-dev"></script>
+<script src="puzzle.js?v=2026.12.25.4-dev"></script>
+<script src="mahjong.js?v=2026.12.25.4-dev"></script>
+<script src="drone.js?v=2026.12.25.4-dev"></script>
+<script src="replay.js?v=2026.12.25.4-dev"></script>
+<script src="weather.js?v=2026.12.25.4-dev"></script>
+<script src="mountain.js?v=2026.12.25.4-dev"></script>
+<script src="slalomgl.js?v=2026.12.25.4-dev"></script>
+<script src="gfxkit.js?v=2026.12.25.4-dev"></script>
+<script src="slalom.js?v=2026.12.25.4-dev"></script>
+<script src="biathlon.js?v=2026.12.25.4-dev"></script>
+<script src="invaders.js?v=2026.12.25.4-dev"></script>
+<script src="cars3d.js?v=2026.12.25.4-dev"></script>
+<script src="race3d.js?v=2026.12.25.4-dev"></script>
+<script src="race.js?v=2026.12.25.4-dev"></script>
+<script src="chat.js?v=2026.12.25.4-dev"></script>
+<script src="call.js?v=2026.12.25.4-dev"></script>
+<script src="gcall.js?v=2026.12.25.4-dev"></script>
+<script src="backup.js?v=2026.12.25.4-dev"></script>
+<script src="today.js?v=2026.12.25.4-dev"></script>
+<script src="worldgl.js?v=2026.12.25.4-dev"></script>
+<script src="wglscenes.js?v=2026.12.25.4-dev"></script>
+<script src="rbfly.js?v=2026.12.25.4-dev"></script>
+<script src="amb.js?v=2026.12.25.4-dev"></script>
+<script src="scenes.js?v=2026.12.25.4-dev"></script>
+<script src="style.js?v=2026.12.25.4-dev"></script>
+<script src="welcome.js?v=2026.12.25.4-dev"></script>
+<script src="pins.js?v=2026.12.25.4-dev"></script>
+<script src="fr.js?v=2026.12.25.4-dev"></script>
 </body>
 </html>
