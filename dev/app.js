@@ -21,7 +21,7 @@
   if(!same || !/[?&]bot=1/.test(location.search)){ document.documentElement.innerHTML=''; throw new Error('Inramning blockerad'); }
 })();
 /* ================= Version & utvecklingsläge ================= */
-const APP_VERSION='2026.12.25.2-dev';
+const APP_VERSION='2026.12.25.3-dev';
 const DEV = /\/dev(\/|$)/.test(location.pathname);      // testversionen ligger i mappen /dev/
 const BOT = /[?&]bot=1/.test(location.search) && window.parent!==window;   // osynlig ekokompis i en ram
 const LSP = DEV ? (BOT ? 'dev:bot:' : 'dev:') : (BOT ? 'bot:' : '');    // egen sparad data i testversionen
@@ -2538,7 +2538,7 @@ function renderInner(){
     if(HOT.sync()){ app.innerHTML = topbar() + HOT.curtainHTML(); dock.innerHTML=''; fitDock(); return; }
     if(ready() && KIND[G.kind].patch && app.querySelector('.topbar') && KIND[G.kind].patch()){ const tb=topbar(), o=app.querySelector('.topbar'); if(o._h!==tb){ o.outerHTML=tb; app.querySelector('.topbar')._h=tb; } return; }   // spelet uppdaterar sig självt
     app.innerHTML = topbar() + (ready() ? KIND[G.kind].html() : waitingHTML());
-    dock.innerHTML = ready() && G.kind!=='pong' && G.kind!=='slalom' && G.kind!=='skidskytte' && G.names.length>1 ? reactDockHTML() : '';
+    dock.innerHTML = ready() && G.kind!=='pong' && G.kind!=='slalom' && G.kind!=='skidskytte' && G.names.length>1 ? reactDockHTML() : '';   // bara online: annars finns ingen som tar emot
     if(ready() && KIND[G.kind].mounted) KIND[G.kind].mounted();
     freshCell=null; fitDock(); return;
   }
@@ -2558,6 +2558,17 @@ function fitDock(){
   const app=document.getElementById('app'), d=document.querySelector('#dockRoot .dock');
   const h = d ? d.offsetHeight : 0;
   app.style.paddingBottom = (d ? h+28 : 40)+'px';
+  fitGame(app,h);
+}
+// Blir det tomt nedanför spelet flyttas det ner mot mitten. Läget ligger still under partiet: bara större skillnader räknas.
+let gtopFor='';
+function fitGame(app,dockH){
+  const on=view==='game'&&isKind()&&!isDesk()&&!['mahjong','slalom','skidskytte','pong'].includes(G.kind)&&!document.body.style.zoom, cur=parseFloat(app.style.getPropertyValue('--gtop'))||0;
+  if(!on){ if(cur) app.style.setProperty('--gtop','0px'); gtopFor=''; return; }
+  const last=app.lastElementChild; if(!last) return;
+  const bottom=last.getBoundingClientRect().bottom+scrollY-cur, free=innerHeight-(dockH||18)-14-bottom, want=free>50?Math.round(Math.min(free*.42,150)):0, key=G.id+G.kind;
+  if(key===gtopFor&&Math.abs(want-cur)<34&&cur<=Math.max(0,free)) return;
+  gtopFor=key; app.style.setProperty('--gtop',want+'px');
 }
 let lastDesk=null;
 window.addEventListener('resize', ()=>{ const d=isDesk(); if(d!==lastDesk){ lastDesk=d; render(); } else fitDock(); });
@@ -2724,11 +2735,12 @@ function dockHTML(){
     ${trayHTML()}
     <div class="status" id="status">${statusText()}</div>
     <div class="dice" id="dice">${diceHTML()}</div>
-    <div class="rollrow"><button class="reactbtn ${trayOpen?'on':''}" data-act="tray" aria-label="Skicka emoji">${trayOpen?'✖️':'😊'}</button><button class="rollbtn" data-act="roll" ${can?'':'disabled'}>${label}</button>
+    <div class="rollrow">${mode==='online'?`<button class="reactbtn ${trayOpen?'on':''}" data-act="tray" aria-label="Skicka emoji">${trayOpen?'✖️':'😊'}</button>`:''}<button class="rollbtn" data-act="roll" ${can?'':'disabled'}>${label}</button>
       <div class="pips" title="Kast kvar">${[0,1,2].map(i=>`<span class="${i<G.rolls?'used':''}"></span>`).join('')}</div></div>
   </div></div>`;
 }
 function reactDockHTML(){
+  if(mode!=='online') return '';
   return `<div class="dock"><div class="dock-in">${trayHTML()}<div class="rollrow"><button class="reactbtn wide ${trayOpen?'on':''}" data-act="tray">${trayOpen?'✖️ Stäng':'😊 Skicka emoji'}</button></div></div></div>`;
 }
 function renderDice(){

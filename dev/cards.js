@@ -27,7 +27,7 @@
 .pc em{position:absolute;right:8%;bottom:6%;font-style:normal;font-size:calc(var(--w)*.62);line-height:1;opacity:.9}
 .pc.back{background:repeating-linear-gradient(45deg,#4f46e5 0 6px,#6366f1 6px 12px);border:3px solid #fff}
 .pc.back::after{content:'🐬';position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;font-size:calc(var(--w)*.42);opacity:.8}
-.hand{display:flex;justify-content:center;padding:14px 6px 6px;--cw:min(58px,15vw,8.6dvh)}
+.hand{display:flex;justify-content:center;padding:14px 6px 6px;--cw:min(88px,20vw,10.5vh)}
 .hand .pc{margin-left:calc(var(--cw)*var(--ov,-.45));transition:transform .15s}.hand .pc:first-child{margin-left:0}
 .hand .pc.can{cursor:pointer}.hand .pc.sel{transform:translateY(-14px);box-shadow:0 0 0 3px #22d3ee,0 6px 14px rgba(0,0,0,.4)}
 .hand .pc.no{filter:brightness(.62)}
@@ -35,14 +35,14 @@
 .opp{background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:6px 10px;min-width:96px;text-align:center;font-size:13px}
 .opp.on{border-color:var(--gold);box-shadow:0 0 0 2px rgba(250,204,21,.35)}
 .opp .mini{display:flex;justify-content:center;margin-top:4px;--cw:22px}.opp .mini .pc{margin-left:-14px}.opp .mini .pc:first-child{margin-left:0}
-.table{display:flex;justify-content:center;align-items:center;gap:14px;min-height:min(120px,16vh);min-height:min(120px,16dvh);margin:6px 0;--cw:min(64px,9.5dvh)}
+.table{display:flex;justify-content:center;align-items:center;gap:14px;min-height:min(120px,16vh);min-height:min(120px,16dvh);margin:6px 0;--cw:min(88px,21vw,11vh)}
 @media (max-height:760px){.opp .mini{display:none}.opp{padding:4px 6px;min-width:0;font-size:12px}.opp small{display:block;font-size:11px;line-height:1.25}.gsub{margin:2px 0 6px}}
 .cbtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0}
 .cbtns button{padding:11px 16px;border-radius:14px;background:var(--glass2);border:1px solid var(--line);font-weight:700}
 .cbtns button.pri{background:linear-gradient(135deg,#22c55e,#0ea5e9);border:0}
 .cbtns button:disabled{opacity:.35}`);
   // överlapp så att hela handen får plats i bredd
-  const handOv=n=>{ if(n<=1) return -.3; const app=document.getElementById('app'), W=Math.min((app&&app.clientWidth||innerWidth)-28,620), w=Math.min(58,innerWidth*.15,innerHeight*.086); return Math.max(-.8,Math.min(-.3,(W-w)/((n-1)*w)-1)).toFixed(3); };
+  const handOv=n=>{ if(n<=1) return -.3; const app=document.getElementById('app'), W=Math.min((app&&app.clientWidth||innerWidth)-28,680), big=innerWidth>=700&&innerHeight>=900&&!document.body.classList.contains('desk'), w=Math.min(big?112:88,innerWidth*.2,innerHeight*.105,Math.max(54,W/(1+(n-1)*.42))); return Math.max(-.8,Math.min(-.3,(W-w)/((n-1)*w)-1)).toFixed(3)+`;--cw:${w.toFixed(1)}px`; };   // många kort: lite mindre, så att alla siffror syns
   const opps=(g,me,extra)=>`<div class="opps">${g.names.map((n,i)=>i===me?'':`<div class="opp ${!g.over&&KIND[g.kind].waitingFor(g)===i?'on':''}"><b>${isAI(i)?'🤖 ':''}${esc(bare(n))}</b>${extra(i)}</div>`).join('')}</div>`;
   const nextIdx=(g,s)=>{ let c=s; do{ c=(c+1)%g.names.length; }while((g.out||[]).includes(c)&&c!==s); return c; };
 
@@ -193,7 +193,7 @@
       const canChance = my && !groups.length && deckN>0 && z!=='down';
       let sub; if(g.over) sub=''; else if(my) sub = z==='down' ? 'Dina sista kort ligger dolda – vänd ett och hoppas!' : g.first!=null ? `Du har lägst kort – börja med ${RNAME(g.first)}` : groups.length ? 'Välj kort (samma valör) och tryck Lägg' : deckN ? 'Inget passar – chansa från talongen eller ta upp högen' : 'Inget passar – du måste ta upp högen';
       else sub=`${isAI(g.cur)?'🤖 ':''}<b>${esc(pname(g.cur))}</b> funderar…`;
-      return gHeadHTML(sub).replace('class="ghead','class="vt-head ghead') + opps(g,me,i=>`<small>${g.hands[i].length} på hand · ${g.up[i].map(st=>st.length?RN(rk(st[0]))+(st.length>1?'×'+st.length:''):'').filter(Boolean).join(' ')||'–'} · ${g.down[i].filter(c=>c!==null).length} dolda</small>`)
+      return gHeadHTML(sub).replace('class="ghead','class="vt-head ghead') + opps(g,me,i=>`<small class="vt-i">${g.hands[i].length} på hand · ${g.up[i].map(st=>st.length?RN(rk(st[0]))+(st.length>1?'×'+st.length:''):'').filter(Boolean).join(' ')||'–'} · ${g.down[i].filter(c=>c!==null).length} dolda</small>`)
         + table + myUp + hand + (g.over?gOverHTML('Först av med alla kort!'):`<div class="cbtns"><button class="pri" data-vt="play" ${canPlay?'':'disabled'}>Lägg</button>${canChance?`<button data-vt="chance">🍀 Chansa</button>`:''}<button data-vt="take" ${my&&g.pile.length?'':'disabled'}>Ta upp högen</button></div>
         <div class="ghint">Lika eller högre · 2 går på allt och börjar om · 10 bränner högen · fyra lika i rad bränner · efter bränning lägger du igen. ${KIT.resignHTML()}</div>`); }
   };
@@ -223,10 +223,10 @@
   css(`.vt-deck,.vt-pile{display:flex;flex-direction:column;align-items:center;gap:4px}.vt-deck small,.vt-pile small{font-size:12px;opacity:.7}
 .vt-pile{position:relative;min-width:100px}.vt-pile .pc.pl{position:absolute;top:0;left:50%;margin-left:calc(var(--cw)*-.5 + var(--i)*14px - 14px);transform:rotate(calc(var(--i)*6deg - 6deg))}.vt-pile .pc.pl:last-of-type{position:relative;left:auto;margin-left:calc(var(--i)*14px - 14px)}
 .pc.empty{background:transparent;border:2px dashed rgba(148,163,184,.35);box-shadow:none}
-.vt-mine{display:flex;justify-content:center;gap:18px;--cw:min(52px,13vw,7.5dvh);margin:12px 0 6px}.vt-slot{position:relative}.vt-st{position:absolute;top:-14px;left:12px}
+.vt-mine{display:flex;justify-content:center;gap:18px;--cw:min(74px,18vw,9.2vh);margin:22px 0 6px}.vt-slot{position:relative}.vt-st{position:absolute;top:-14px;left:12px}
 .vt-slot .pc.can{cursor:pointer;outline:3px solid #22d3ee}.vt-slot.selst .upc{transform:translateY(-12px);box-shadow:0 0 0 3px #22d3ee}.vt-slot .pc.no{filter:brightness(.62)}
 .vt-n{position:absolute;right:-8px;top:-8px;background:#7c3aed;color:#fff;font-size:11px;border-radius:999px;padding:1px 6px;box-shadow:0 2px 4px rgba(0,0,0,.4)}
-.vt-lbl{text-align:center;font-size:12px;opacity:.7;margin-top:4px}
+.vt-lbl{text-align:center;font-size:12px;opacity:.7;margin-top:4px}.vt-i{display:block}
 .vt-ups{display:flex;gap:4px;justify-content:center;margin-top:4px;--cw:26px}.vt-mini{position:relative;min-width:26px;min-height:37px;border-radius:5px}.vt-mini.tgt{outline:3px solid #f472b6;outline-offset:2px;cursor:pointer;animation:fpc .7s ease-in-out infinite alternate}
 @keyframes fpc{to{transform:scale(1.12)}}`);
   GINFO.vandtia.menu=()=>KIT.menu('vandtia',{rules:'Alla får tre dolda kort, tre uppvända ovanpå och tre på hand. Före start får du byta handkort mot dina uppvända och lägga handkort på vems uppvända kort som helst med samma valör. Lägg lika eller högre – 2 går på allt, 10 bränner högen, fyra lika bränner. Kan du inte lägga chansar du från talongen eller tar upp högen. Först av med alla kort vinner! (Från 6 spelare används två kortlekar.)', bots:[1,7]});
@@ -322,7 +322,7 @@
     if(a==='ask'&&fkSel.r&&fkSel.to!=null){ doAct({type:'ask',to:fkSel.to,rank:fkSel.r}); } });
   css(`.fk-last{max-width:200px;font-size:13.5px;line-height:1.4;opacity:.9}.fk-books{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;font-size:13px;margin:4px 0}
 .fk-lastw{max-width:none;text-align:center;min-height:19px;margin:2px 10px}
-.fk-lake{position:relative;height:min(170px,22vh);height:min(170px,22dvh);margin:6px 18px 16px;border-radius:50%/42%;background:radial-gradient(ellipse at 40% 35%,#38bdf8,#0369a1 70%,#0c4a6e);box-shadow:inset 0 0 26px rgba(0,0,0,.45),0 0 0 6px rgba(20,184,166,.25);--cw:min(30px,8vw,4.4dvh)}
+.fk-lake{position:relative;height:min(240px,27vh);height:min(240px,27dvh);max-width:700px;margin:6px 10px 18px;border-radius:50%/42%;background:radial-gradient(ellipse at 40% 35%,#38bdf8,#0369a1 70%,#0c4a6e);box-shadow:inset 0 0 26px rgba(0,0,0,.45),0 0 0 6px rgba(20,184,166,.25);--cw:min(42px,10vw,5.4vh)}@media (min-width:730px){.fk-lake{margin-left:auto;margin-right:auto}}
 .fk-lake.go{animation:fklake 1.6s ease-in-out infinite alternate}@keyframes fklake{to{box-shadow:inset 0 0 26px rgba(0,0,0,.45),0 0 0 9px rgba(34,211,238,.6)}}
 .fk-lake small{position:absolute;left:50%;bottom:-18px;transform:translateX(-50%);font-size:12px;opacity:.75;white-space:nowrap}
 .fk-lc{position:absolute;transform:translate(-50%,-50%) rotate(var(--rot));transition:transform .15s}
@@ -422,7 +422,7 @@
     if(v==='pass'){ if(sel.length===3) doAct({type:'pass',cards:sel.slice()}); return; }
     const c=+v; if(G.phase==='pass'){ if(G.passes[me]!==null) return; if(sel.includes(c)) sel.splice(sel.indexOf(c),1); else if(sel.length<3) sel.push(c); sfx.bubble(); render(); return; }
     if(G.cur!==me) return; if(!hLegal(G,me).includes(c)){ toast(G.trick.length?'Du måste följa färg':'Det kortet får du inte spela ut än',1600); return; } doAct({type:'card',c}); });
-  css(`.ht-table{position:relative;height:min(300px,40vh);height:min(300px,40dvh);max-width:440px;margin:6px auto;border-radius:50%/40%;background:radial-gradient(ellipse at center,#166534,#14532d 70%);box-shadow:inset 0 0 30px rgba(0,0,0,.5),0 8px 24px rgba(0,0,0,.4);--cw:min(54px,13vw)}
+  css(`.ht-table{position:relative;height:min(400px,42vh);height:min(400px,42dvh);max-width:560px;margin:6px auto;border-radius:50%/40%;background:radial-gradient(ellipse at center,#166534,#14532d 70%);box-shadow:inset 0 0 30px rgba(0,0,0,.5),0 8px 24px rgba(0,0,0,.4);--cw:min(76px,17vw,8.4vh)}
 .ht-c{position:absolute;transition:opacity .4s}.ht-c.me{left:50%;bottom:14%;transform:translateX(-50%)}.ht-c.top{left:50%;top:22%;transform:translateX(-50%)}
 .ht-c.left{left:16%;top:50%;transform:translateY(-50%) rotate(-8deg)}.ht-c.right{right:16%;top:50%;transform:translateY(-50%) rotate(8deg)}.ht-c.gone{opacity:.55}
 .ht-n{position:absolute;font-size:12.5px;text-align:center;background:rgba(0,0,0,.35);padding:3px 8px;border-radius:10px;line-height:1.25}.ht-n small{display:block;opacity:.75;font-size:11px}

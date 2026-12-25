@@ -396,7 +396,7 @@
 .skpick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .skpick button{padding:14px 4px;border-radius:14px;border:2px solid #fff;background:linear-gradient(160deg,var(--c),var(--d));color:#fff;font:inherit;font-weight:700;font-size:15px;text-transform:capitalize;cursor:pointer;text-shadow:0 1px 3px rgba(0,0,0,.5)}
 .skpick.sw{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}.skpick.sw button{background:rgba(255,255,255,.1)}
-.skhand{display:flex;justify-content:center;flex-wrap:nowrap;padding:18px 8px 4px;overflow-x:auto;overflow-y:visible;scrollbar-width:none;--hw:min(74px,17vw);container-type:inline-size}
+.skhand{display:flex;justify-content:center;flex-wrap:nowrap;padding:18px 8px 4px;overflow-x:auto;overflow-y:visible;scrollbar-width:none;--hw:min(92px,22vw,12vh);container-type:inline-size}
 .skhand .skc{margin-left:min(calc(var(--hw)*-.12),calc((min(100vw - 40px,720px) - var(--hw)) / max(var(--n) - 1,1) - var(--hw)));transition:transform .18s}
 .skhand .skc{margin-left:min(calc(var(--hw)*-.12),calc((100cqw - 16px - var(--hw)) / max(var(--n) - 1,1) - var(--hw)))}
 .skhand .skc:first-child{margin-left:0}
@@ -452,7 +452,7 @@
 .skbk{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 4px;border-radius:14px;border:2px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .skbk .skc{--w:52px}
 .skbk.on{border-color:#facc15;background:rgba(250,204,21,.12)}
-@media (max-width:420px){ .sktable{gap:20px;padding:16px 6px;min-height:160px} .skdeck,.skpile{width:72px;height:104px} .skdeck .skc,.skpile .skc{--w:72px} .skdir{width:210px;height:210px;margin:-105px 0 0 -105px} .skburst{font-size:34px} }
+@media (max-width:420px){ .sktable{gap:20px;padding:16px 6px;min-height:160px} .skdeck,.skpile{width:84px;height:121px} .skdeck .skc,.skpile .skc{--w:84px} .skdir{width:210px;height:210px;margin:-105px 0 0 -105px} .skburst{font-size:34px} }
 `; document.head.appendChild(st);
 
   window.SISTA={apply, legal, CARDS, aiMove, card:cardHTML};

@@ -20,7 +20,7 @@ const STYLE = (() => {
   if (typeof SCENES !== 'undefined') Object.assign(WORLDS, SCENES.worlds);
   const locked = k => !!(WORLDS[k] && (WORLDS[k].price || WORLDS[k].season)) && !(typeof SCENES !== 'undefined' && SCENES.owned(k));
   const ACCENTS = { auto: null, rosa: ['#f9a8d4', '#f472b6'], lila: ['#c4b5fd', '#a855f7'], turkos: ['#5eead4', '#22d3ee'], guld: ['#fde68a', '#f59e0b'], korall: ['#fda4af', '#fb7185'], mint: ['#bbf7d0', '#34d399'] };
-  const DEF = { world: 'rymd', bgmo: 'levande', acc: 'auto', size: 'normal', motion: 'auto', decor: 'lite', icons: 'ritade', dice: 'klassisk' };
+  const DEF = { world: 'rymd', bgmo: 'levande', bgsp: 'damp', acc: 'auto', size: 'normal', motion: 'auto', decor: 'lite', icons: 'ritade', dice: 'klassisk' };
   const DICE = { klassisk: 'Klassisk', parlemor: 'Pärlemor', hav: 'Havsglas', leopard: 'Leopard', neon: 'Neon', natt: 'Midnatt' };
   // Äldre eller svagare enheter (t.ex. iPad med iPadOS 15) får lugnare rörelser och mindre dekor från början –
   // spelaren kan alltid ändra själv. Påverkar bara den som inte har valt något.
@@ -39,7 +39,7 @@ const STYLE = (() => {
     r.setProperty('--aqua', a ? a[1] : w.acc); r.setProperty('--acc', a ? a[1] : w.acc); r.setProperty('--acc2', a ? a[0] : w.acc2);
     r.setProperty('--txt', w.txt); r.setProperty('--dim', w.dim); r.setProperty('--glass', w.glass); r.setProperty('--glass2', w.glass.replace(/[\d.]+\)$/, m => (parseFloat(m) * 1.6).toFixed(2) + ')')); r.setProperty('--line', w.line);
     Object.keys(WORLDS).forEach(k => b.classList.toggle('w-' + k, s.world === k));
-    b.classList.toggle('w-light', !!w.light);
+    lightW = !!w.light; ['damp', 'bord', 'full'].forEach(k => b.classList.toggle('bs-' + k, (s.bgsp || 'damp') === k)); b.classList.toggle('bs-weak', WEAK); lightNow();
     const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const mo = s.motion === 'auto' ? (reduce ? 'lugn' : 'full') : s.motion;
     b.classList.toggle('mo-lugn', mo === 'lugn'); b.classList.toggle('mo-av', mo === 'av');
@@ -108,6 +108,7 @@ const STYLE = (() => {
     hang: I(`<path d="M14 54h28M20 54V10h22v8" fill="none" stroke="#fde68a" stroke-width="4" stroke-linecap="round"/><circle cx="42" cy="24" r="6" fill="#fff"/><path d="M42 30v12M42 34l-6 4M42 34l6 4M42 42l-5 8M42 42l5 8" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`),
     sudoku: I(`<rect x="8" y="8" width="48" height="48" rx="9" fill="#fff"/><path d="M24 8v48M40 8v48M8 24h48M8 40h48" stroke="#6366f1" stroke-width="2"/>${[['5', 16, 20], ['3', 32, 36], ['9', 48, 52], ['1', 48, 20]].map(([n, x, y]) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="12" font-weight="700" fill="${n === '9' ? '#e11d48' : '#1e1b4b'}" stroke="none" font-family="Fredoka,system-ui">${n}</text>`).join('')}`),
     matte: I(`<rect x="8" y="8" width="23" height="23" rx="6" fill="#22c55e"/><rect x="33" y="8" width="23" height="23" rx="6" fill="#f97316"/><rect x="8" y="33" width="23" height="23" rx="6" fill="#a855f7"/><rect x="33" y="33" width="23" height="23" rx="6" fill="#06b6d4"/><g stroke="#fff" stroke-width="3.4" stroke-linecap="round" fill="none"><path d="M19.5 13.5v12M13.5 19.5h12M38.5 19.5h12M14.5 39.5l10 10M24.5 39.5l-10 10M38.5 44.5h12"/></g><circle cx="44.5" cy="39.5" r="1.9" fill="#fff" stroke="none"/><circle cx="44.5" cy="49.5" r="1.9" fill="#fff" stroke="none"/>`),
+    mahjong: I(`<g transform="rotate(-9 22 34)"><rect x="9" y="17" width="25" height="34" rx="5" fill="#2f9e6e"/><rect x="9" y="13" width="25" height="33" rx="5" fill="#fffaf0"/><g stroke="none"><circle cx="21.5" cy="22" r="4.6" fill="#2563eb"/><circle cx="21.5" cy="22" r="1.8" fill="#fff"/><circle cx="21.5" cy="36" r="4.6" fill="#e11d48"/><circle cx="21.5" cy="36" r="1.8" fill="#fff"/></g></g><g transform="rotate(8 43 34)"><rect x="31" y="19" width="25" height="34" rx="5" fill="#2f9e6e"/><rect x="31" y="15" width="25" height="33" rx="5" fill="#fffdf7"/><g stroke="none"><g fill="#ec4899"><circle cx="43.5" cy="25.5" r="4"/><circle cx="37.8" cy="29.8" r="4"/><circle cx="49.2" cy="29.8" r="4"/><circle cx="40" cy="36.4" r="4"/><circle cx="47" cy="36.4" r="4"/></g><circle cx="43.5" cy="31.6" r="3.2" fill="#facc15"/></g><rect x="31" y="15" width="25" height="14" rx="5" fill="url(#hl)" stroke="none"/></g>`),
     memory: I(`<g transform="rotate(-10 20 32)"><rect x="8" y="14" width="24" height="34" rx="5" fill="#a855f7"/><path d="M14 20l12 22M26 20L14 42" stroke="#fff" stroke-opacity=".35" stroke-width="2"/></g><g transform="rotate(10 44 32)"><rect x="32" y="14" width="24" height="34" rx="5" fill="#fff"/><path d="M44 38s-7-5-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 4-7 9-7 9z" fill="#f472b6"/></g>`),
     race: I(`<path d="M8 40c2-8 8-12 14-13l6-7h12l6 7c6 1 10 5 10 13v6H8z" fill="#ef4444"/><path d="M28 20h10l5 7H23z" fill="#bae6fd"/><rect x="8" y="40" width="48" height="6" rx="3" fill="#b91c1c" stroke="none"/><circle cx="18" cy="47" r="6" fill="#1f2937"/><circle cx="46" cy="47" r="6" fill="#1f2937"/>${dot(18, 47, 2.4, '#e5e7eb')}${dot(46, 47, 2.4, '#e5e7eb')}<path d="M10 34h6" stroke="#fde68a" stroke-width="3" stroke-linecap="round"/><path d="M24 28c4-2 12-2 18 0" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>`),
     slalom: I(`<path d="M10 54L54 26" stroke="#e0f2fe" stroke-width="6" stroke-linecap="round"/><path d="M14 18v20M44 10v20" stroke="#fff" stroke-width="2"/><path d="M14 18l10 4-10 4z" fill="#ef4444"/><path d="M44 10l10 4-10 4z" fill="#3b82f6"/><circle cx="30" cy="30" r="5" fill="#fde68a"/><path d="M30 35l-4 10 8 2M30 35l6 6" stroke="#7c3aed" stroke-width="4" stroke-linecap="round"/><path d="M20 50l20-6" stroke="#1e1b4b" stroke-width="3" stroke-linecap="round"/>`),
@@ -148,8 +149,10 @@ const STYLE = (() => {
   const GRAD = { yatzy: 'linear-gradient(135deg,#22d3ee,#6366f1 60%,#a855f7)', sol: 'linear-gradient(135deg,#e3b064,#9a6a2f)', race: 'linear-gradient(135deg,#f97316,#e11d48 45%,#4c1d95)', inv: 'linear-gradient(135deg,#16a34a,#0f172a 75%)' };
   const gradOf = k => GRAD[k] || (typeof GINFO !== 'undefined' && GINFO[k] && GINFO[k].grad) || 'linear-gradient(135deg,var(--acc),var(--acc2))';
   let ctxK = null;
+  // i spelen är bakgrunden alltid mörk (utom med hela världen), så den ljusa världens mörka text gäller bara utanför dem
+  let lightW = false; function lightNow() { const s = get(), dark = lightW && !!ctxK && s.bgsp !== 'full', c = document.body.classList; c.toggle('w-light', lightW && !dark); c.toggle('bs-lw', dark); c.toggle('bs-lwa', dark && !ACCENTS[s.acc]); }
   function gameCtx(k) {
-    if (k === ctxK) return; ctxK = k; const b = document.body;
+    if (k === ctxK) return; ctxK = k; const b = document.body; lightNow();
     if (!k) { delete b.dataset.game; b.style.removeProperty('--gacc'); b.style.removeProperty('--gmotif'); return; }
     b.dataset.game = k; b.style.setProperty('--gacc', gradOf(k)); b.style.setProperty('--gmotif', motif(k));
   }
@@ -168,6 +171,7 @@ const STYLE = (() => {
       ${sw ? `<div class="setrow"><div class="lbl">🎁 Säsongsvärldar</div><div class="sty-ws">${sw}</div><div class="setnote">Gratis under sin tid på året – julen till 6 januari, nyåret till 10 januari.</div></div>` : ''}
       ${bw ? `<div class="setrow"><div class="lbl">✨ Bubbelvärldar <button class="sty-shop" data-act="bgshop">Visa alla</button></div><div class="sty-ws">${bw}</div><div class="setnote">Lås upp med bubbelpoäng – poppa bubblor i lobbyn.</div></div>` : ''}
       ${typeof WGL !== 'undefined' ? `<div class="setrow"><div class="lbl">🖼️ Bakgrund</div>${seg('bgmo', [['levande', 'Levande'], ['stilla', 'Stilla']])}<div class="setnote">Stilla: världen som en ren stillbild – vackert renderad men utan något som rör sig.</div></div>` : ''}
+      <div class="setrow"><div class="lbl">🎲 Bakgrund i spelen</div>${seg('bgsp', [['damp', 'Dämpad'], ['bord', 'Spelbord'], ['full', 'Hela världen']])}<div class="setnote">Dämpad: världen anas suddig bakom spelet. Spelbord: filt, trä eller hav efter spelet. Hela världen: som i lobbyn.</div></div>
       <div class="setrow"><div class="lbl">Accentfärg</div><div class="sty-as">${accs}</div></div>
       <div class="setrow"><div class="lbl">Dekor</div>${seg('decor', [['mycket', 'Mycket'], ['lite', 'Lite'], ['ingen', 'Ingen']])}<div class="setnote">Stjärnor, bubblor och simmande delfiner i bakgrunden.</div></div>
       <div class="setrow"><div class="lbl">Rörelse</div>${seg('motion', [['auto', 'Auto'], ['full', 'Full'], ['lugn', 'Lugn'], ['av', 'Av']])}</div>

@@ -8,7 +8,7 @@
 <title>FrauLeins game board</title>
 <meta name="theme-color" content="#071a45">
 <meta name="description" content="Svensk Yatzy i rymden och havet">
-<script src="boot.js?v=2026.12.25.2-dev"></script>
+<script src="boot.js?v=2026.12.25.3-dev"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -343,7 +343,7 @@ h2.sec{font-size:15px;color:var(--dim);font-weight:500;margin:22px 4px 8px;lette
 
 /* ---------- Dock (tärningar) ---------- */
 .dock{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:10px 12px calc(14px + env(safe-area-inset-bottom));
-  background:linear-gradient(180deg,rgba(3,10,31,0) 0%,rgba(4,18,52,.88) 22%,rgba(6,30,75,.97) 100%)}
+  background:linear-gradient(180deg,rgba(3,10,31,0) 0%,rgba(4,18,52,.93) 14%,rgba(6,30,75,.98) 100%)}
 .dock-in{max-width:520px;margin:0 auto}
 .status{text-align:center;font-size:clamp(13px,4.1vw,16px);font-weight:500;min-height:24px;margin:6px 0 10px;color:#cdeeff}
 .status b{color:var(--aqua)}
@@ -953,6 +953,39 @@ body.w-light[data-game] .gover p{color:var(--dim)}
 .gover.won .gi{animation:gpop .6s cubic-bezier(.2,1.6,.4,1)}
 @keyframes gpop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
 .gover .gbtns{display:flex;gap:8px;justify-content:center;margin-top:12px}
+/* ---------- bakgrunden i spelen: dämpad värld (standard), eget spelbord eller hela världen ---------- */
+body.ingame.bs-damp #sky{filter:blur(11px) saturate(.9) brightness(.56);transform:scale(1.08)}
+body.bs-lw{--txt:#f4f1ff;--dim:#cfc8ea;--glass:rgba(255,255,255,.09);--glass2:rgba(255,255,255,.15);--line:rgba(255,255,255,.2);--bg1:#37406b;--bg2:#4a3f72;--bg3:#6a456f;color:var(--txt)}
+body.bs-lwa{--acc:#c4b5fd;--aqua:#c4b5fd}
+body.ingame.bs-damp.bs-weak #sky{filter:none;transform:none;opacity:.3}
+body.ingame.bs-damp #sky *{animation-play-state:paused!important}
+body.ingame.bs-bord:not([data-game=race]):not([data-game=inv]):not([data-game=slalom]):not([data-game=skidskytte]) #sky{visibility:hidden}
+body.ingame.bs-bord:not([data-game=race]):not([data-game=inv]):not([data-game=slalom]):not([data-game=skidskytte]):not([data-game=mahjong]){--txt:#f6f3ea;--dim:#d3d6cf;--glass:rgba(8,14,20,.34);--glass2:rgba(8,14,20,.5);--line:rgba(255,255,255,.2);color:var(--txt)}
+body.ingame.bs-bord[data-game]::after{content:'';position:fixed;top:0;right:0;bottom:0;left:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 50% 38%,rgba(255,255,255,.10),transparent 46%,rgba(0,0,0,.46)),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85 .85' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.1 -.38'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),var(--bord,#1d5a45)}
+body.ingame.bs-bord[data-game=race]::after,body.ingame.bs-bord[data-game=inv]::after,body.ingame.bs-bord[data-game=slalom]::after,body.ingame.bs-bord[data-game=skidskytte]::after,body.ingame.bs-bord[data-game=mahjong]::after{display:none}
+body[data-game=sista]{--bord:#22355f}body[data-game=vandtia]{--bord:#5b2130}body[data-game=hjarter]{--bord:#17503a}body[data-game=sol]{--bord:#1c5b49}body[data-game=yatzy]{--bord:#1d3f63}
+body.ingame.bs-bord:is([data-game=fia],[data-game=othello],[data-game=c4],[data-game=gomoku],[data-game=kina],[data-game=rack],[data-game=mm],[data-game=memory])::after{background:radial-gradient(ellipse at 50% 38%,rgba(255,225,180,.16),transparent 50%,rgba(0,0,0,.5)),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='520'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55 .012' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .05  0 0 0 0 .02  0 0 0 0 0  0 1.5 0 0 -.62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='640'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.075 .0045' numOctaves='4' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .10  0 0 0 0 .045  0 0 0 0 .015  1.9 0 0 0 -.62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),linear-gradient(#7a4b2a,#5b351c)}
+body.ingame.bs-bord:is([data-game=wordle],[data-game=hang],[data-game=ordfajt],[data-game=sudoku],[data-game=matte])::after{background:radial-gradient(ellipse at 50% 38%,rgba(255,255,255,.07),transparent 50%,rgba(0,0,0,.42)),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.011 .017' numOctaves='4' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .8  0 0 0 0 .87  0 0 0 0 .84  0 0 .75 0 -.30'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),linear-gradient(#24423b,#1a312d)}
+body.ingame.bs-bord:is([data-game=ships],[data-game=fisk],[data-game=pong])::after{background:radial-gradient(ellipse at 50% 38%,rgba(120,220,255,.16),transparent 50%,rgba(0,8,30,.5)),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='360'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.010 .034' numOctaves='3' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55  0 0 0 0 .85  0 0 0 0 .95  0 0 1.1 0 -.42'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),linear-gradient(#0d4c70,#08304f)}
+body.ingame.bs-bord #app,body.ingame.bs-bord #dockRoot{position:relative;z-index:1}
+/* läsbart oavsett bakgrund */
+body.w-light :is(.gsub,.hgword,.hghint,.hgl){color:var(--txt)}body.w-light .gsub{--gold:#a14a06}body.w-light :is(.toast,.ht-n,.sko,.sktable,.hgk){color:#fff}
+body.ingame:not(.w-light) .gp:not(.on){background:rgba(9,15,34,.56)}
+body.ingame.bs-full:not(.w-light) :is(.gsub,.ghint,.vt-lbl,.vt-deck small,.vt-pile small,.skmsg,.sklog,.ht-me,.fk-log,.fk-n){opacity:1;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.6)}
+body.ingame:not(.w-light) .wd-c:not(.g):not(.y):not(.b){background:rgba(9,15,34,.5);border-color:rgba(186,205,230,.5)}body.ingame.bs-full:not(.w-light) .wd-c:not(.g):not(.y):not(.b){background:rgba(9,15,34,.72)}body.ingame.bs-full:not(.w-light) .hgart,body.ingame.bs-full:not(.w-light) .hgwrap .gform{background:rgba(9,15,34,.62)}
+/* spelet hamnar mitt på skärmen när det finns plats över (räknas ut i fitGame) */
+.topbar.gtop{margin-bottom:calc(10px + var(--gtop,0px))}
+@media (min-width:700px) and (min-height:900px){
+body.ingame[data-game]:not(.desk) #app{max-width:720px}
+body.ingame:not(.desk) .vt-mine{--cw:94px}body.ingame:not(.desk) .table{--cw:112px}body.ingame:not(.desk) .skhand{--hw:114px}
+body.ingame:not(.desk) .ht-table{height:500px;max-width:660px;--cw:100px}body.ingame:not(.desk) .fk-lake{height:320px;--cw:54px}
+body.ingame:not(.desk) .fb,body.ingame:not(.desk) .sd-b,body.ingame:not(.desk) .sd-pad{max-width:600px}body.ingame:not(.desk) .wd-b{max-width:420px}body.ingame:not(.desk) .wd-kb{max-width:640px}body.ingame:not(.desk) .wd-k{max-width:58px;height:62px;font-size:20px}
+body.ingame:not(.desk) .wd-k.wide{max-width:92px;font-size:14px}
+body.ingame:not(.desk) .c4b,body.ingame:not(.desk) .ob,body.ingame:not(.desk) .gmb{max-width:620px}body.ingame:not(.desk) .hgart{width:330px}
+body.ingame:not(.desk) .skdeck,body.ingame:not(.desk) .skpile{width:112px;height:161px}body.ingame:not(.desk) .skdeck .skc,body.ingame:not(.desk) .skpile .skc{--w:112px}body.ingame:not(.desk) .sktable{gap:44px;padding:30px 10px}
+body.ingame:not(.desk) .mg{max-width:640px}body.ingame:not(.desk) .sboard:not(.small){max-width:580px}body.ingame:not(.desk) .mboard,body.ingame:not(.desk) .minput{max-width:520px}
+body.ingame:not(.desk) .gsub,body.ingame:not(.desk) .skmsg{font-size:18px}body.ingame:not(.desk) .ghint{font-size:14.5px}
+}
 /* tärningar */
 body.dice-parlemor .die:not(.held){background:radial-gradient(circle at 28% 22%,#fff 0,#fdf2f8 30%,#ede9fe 62%,#c7d2fe 100%);box-shadow:0 6px 0 #8b7fc9,0 10px 18px rgba(0,0,0,.4),inset 0 2px 0 #fff}
 body.dice-parlemor .die .face i.on{background:radial-gradient(circle at 35% 35%,#c084fc,#5b21b6 70%)}
@@ -1074,47 +1107,47 @@ body.mo-av svg.dolph .dtl{animation:none}
 <div id="party"></div>
 <div id="modal"></div>
 
-<script src="dolphin.js?v=2026.12.25.2-dev"></script>
-<script src="app.js?v=2026.12.25.2-dev"></script>
-<script src="games.js?v=2026.12.25.2-dev"></script>
-<script src="kina.js?v=2026.12.25.2-dev"></script>
-<script src="rackarberg.js?v=2026.12.25.2-dev"></script>
-<script src="ordfajt.js?v=2026.12.25.2-dev"></script>
-<script src="pong.js?v=2026.12.25.2-dev"></script>
-<script src="duel.js?v=2026.12.25.2-dev"></script>
-<script src="kit.js?v=2026.12.25.2-dev"></script>
-<script src="strat.js?v=2026.12.25.2-dev"></script>
-<script src="family.js?v=2026.12.25.2-dev"></script>
-<script src="cards.js?v=2026.12.25.2-dev"></script>
-<script src="sista.js?v=2026.12.25.2-dev"></script>
-<script src="matte.js?v=2026.12.25.2-dev"></script>
-<script src="puzzle.js?v=2026.12.25.2-dev"></script>
-<script src="mahjong.js?v=2026.12.25.2-dev"></script>
-<script src="drone.js?v=2026.12.25.2-dev"></script>
-<script src="replay.js?v=2026.12.25.2-dev"></script>
-<script src="weather.js?v=2026.12.25.2-dev"></script>
-<script src="mountain.js?v=2026.12.25.2-dev"></script>
-<script src="slalomgl.js?v=2026.12.25.2-dev"></script>
-<script src="gfxkit.js?v=2026.12.25.2-dev"></script>
-<script src="slalom.js?v=2026.12.25.2-dev"></script>
-<script src="biathlon.js?v=2026.12.25.2-dev"></script>
-<script src="invaders.js?v=2026.12.25.2-dev"></script>
-<script src="cars3d.js?v=2026.12.25.2-dev"></script>
-<script src="race3d.js?v=2026.12.25.2-dev"></script>
-<script src="race.js?v=2026.12.25.2-dev"></script>
-<script src="chat.js?v=2026.12.25.2-dev"></script>
-<script src="call.js?v=2026.12.25.2-dev"></script>
-<script src="gcall.js?v=2026.12.25.2-dev"></script>
-<script src="backup.js?v=2026.12.25.2-dev"></script>
-<script src="today.js?v=2026.12.25.2-dev"></script>
-<script src="worldgl.js?v=2026.12.25.2-dev"></script>
-<script src="wglscenes.js?v=2026.12.25.2-dev"></script>
-<script src="rbfly.js?v=2026.12.25.2-dev"></script>
-<script src="amb.js?v=2026.12.25.2-dev"></script>
-<script src="scenes.js?v=2026.12.25.2-dev"></script>
-<script src="style.js?v=2026.12.25.2-dev"></script>
-<script src="welcome.js?v=2026.12.25.2-dev"></script>
-<script src="pins.js?v=2026.12.25.2-dev"></script>
-<script src="fr.js?v=2026.12.25.2-dev"></script>
+<script src="dolphin.js?v=2026.12.25.3-dev"></script>
+<script src="app.js?v=2026.12.25.3-dev"></script>
+<script src="games.js?v=2026.12.25.3-dev"></script>
+<script src="kina.js?v=2026.12.25.3-dev"></script>
+<script src="rackarberg.js?v=2026.12.25.3-dev"></script>
+<script src="ordfajt.js?v=2026.12.25.3-dev"></script>
+<script src="pong.js?v=2026.12.25.3-dev"></script>
+<script src="duel.js?v=2026.12.25.3-dev"></script>
+<script src="kit.js?v=2026.12.25.3-dev"></script>
+<script src="strat.js?v=2026.12.25.3-dev"></script>
+<script src="family.js?v=2026.12.25.3-dev"></script>
+<script src="cards.js?v=2026.12.25.3-dev"></script>
+<script src="sista.js?v=2026.12.25.3-dev"></script>
+<script src="matte.js?v=2026.12.25.3-dev"></script>
+<script src="puzzle.js?v=2026.12.25.3-dev"></script>
+<script src="mahjong.js?v=2026.12.25.3-dev"></script>
+<script src="drone.js?v=2026.12.25.3-dev"></script>
+<script src="replay.js?v=2026.12.25.3-dev"></script>
+<script src="weather.js?v=2026.12.25.3-dev"></script>
+<script src="mountain.js?v=2026.12.25.3-dev"></script>
+<script src="slalomgl.js?v=2026.12.25.3-dev"></script>
+<script src="gfxkit.js?v=2026.12.25.3-dev"></script>
+<script src="slalom.js?v=2026.12.25.3-dev"></script>
+<script src="biathlon.js?v=2026.12.25.3-dev"></script>
+<script src="invaders.js?v=2026.12.25.3-dev"></script>
+<script src="cars3d.js?v=2026.12.25.3-dev"></script>
+<script src="race3d.js?v=2026.12.25.3-dev"></script>
+<script src="race.js?v=2026.12.25.3-dev"></script>
+<script src="chat.js?v=2026.12.25.3-dev"></script>
+<script src="call.js?v=2026.12.25.3-dev"></script>
+<script src="gcall.js?v=2026.12.25.3-dev"></script>
+<script src="backup.js?v=2026.12.25.3-dev"></script>
+<script src="today.js?v=2026.12.25.3-dev"></script>
+<script src="worldgl.js?v=2026.12.25.3-dev"></script>
+<script src="wglscenes.js?v=2026.12.25.3-dev"></script>
+<script src="rbfly.js?v=2026.12.25.3-dev"></script>
+<script src="amb.js?v=2026.12.25.3-dev"></script>
+<script src="scenes.js?v=2026.12.25.3-dev"></script>
+<script src="style.js?v=2026.12.25.3-dev"></script>
+<script src="welcome.js?v=2026.12.25.3-dev"></script>
+<script src="pins.js?v=2026.12.25.3-dev"></script>
+<script src="fr.js?v=2026.12.25.3-dev"></script>
 </body>
 </html>
