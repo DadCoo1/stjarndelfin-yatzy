@@ -176,9 +176,9 @@ void main(){
 }`;
   const QUAD_VS = `attribute vec2 aP; varying vec2 vUv; void main(){ vUv=aP*.5+.5; gl_Position=vec4(aP,0.,1.); }`;
   // ytor: terräng, hus, träd, figurer – ljus från månen/solen, himmelsljus, lampor i närheten, dimma
-  const MESH_VS = `attribute vec3 aP,aN,aC; attribute vec2 aM; uniform mat4 uVP,uLVP; uniform float uClipY,uFlip;
+  const MESH_VS = `attribute vec3 aP,aN,aC; attribute vec2 aM; uniform mat4 uVP,uLVP; uniform float uClipY,uFlip; uniform vec4 uMo; uniform vec2 uMr;
 varying vec3 vP,vN,vC; varying vec2 vM; varying vec4 vLP;
-void main(){ vec3 p=aP; vP=p; vN=aN; vC=aC; vM=aM; vLP=uLVP*vec4(p,1.); vec4 q=uVP*vec4(p.x,p.y*uFlip,p.z,1.); gl_Position=q; }`;
+void main(){ vec3 p=aP*uMo.w; p=vec3(p.x*uMr.x-p.z*uMr.y,p.y,p.x*uMr.y+p.z*uMr.x)+uMo.xyz; vP=p; vN=vec3(aN.x*uMr.x-aN.z*uMr.y,aN.y,aN.x*uMr.y+aN.z*uMr.x); vC=aC; vM=aM; vLP=uLVP*vec4(p,1.); vec4 q=uVP*vec4(p.x,p.y*uFlip,p.z,1.); gl_Position=q; }`;
   const DEPTH_VS = `attribute vec3 aP; uniform mat4 uLVP; varying float vD; void main(){ vec4 q=uLVP*vec4(aP,1.); vD=q.z*.5+.5; gl_Position=q; }`;
   const DEPTH_FS = HDR + `varying float vD; void main(){ vec4 e=fract(vD*vec4(1.,255.,65025.,16581375.)); e-=e.yzww*vec4(1./255.,1./255.,1./255.,0.); gl_FragColor=e; }`;
   const MESH_FS = (D) => HDR + D + NOISE + `
@@ -188,11 +188,24 @@ uniform vec4 uPL[NL]; uniform vec4 uPC[NL]; uniform sampler2D uShadow; uniform v
 #ifdef TEX0
 uniform sampler2D uTex0;
 #endif
+#ifdef CITY
+uniform sampler2D uTex1; uniform float uPix; uniform vec3 uHz;
+vec3 pal(float i){ if(i>19.5) i-=20.;
+  if(i<.5) return vec3(.90,.82,.62); if(i<1.5) return vec3(.84,.66,.45); if(i<2.5) return vec3(.86,.70,.61); if(i<3.5) return vec3(.90,.88,.82);
+  if(i<4.5) return vec3(.74,.50,.38); if(i<5.5) return vec3(.83,.77,.62); if(i<6.5) return vec3(.70,.71,.64); if(i<7.5) return vec3(.58,.31,.24);
+  if(i<8.5) return vec3(.90,.64,.54); if(i<9.5) return vec3(.92,.86,.72); if(i<10.5) return vec3(.95,.94,.90); return vec3(.13,.18,.28); }
+#endif
 float unpack(vec4 c){ return dot(c,vec4(1.,1./255.,1./65025.,1./16581375.)); }
 float shadow(float ndl){
 #ifdef SHADOW
   vec3 s=vLP.xyz/vLP.w*.5+.5; if(s.x<0.||s.x>1.||s.y<0.||s.y>1.) return 1.;
   float b=.0015+.0075*(1.-ndl), z=s.z-b, r=0.;
+#ifdef CITY
+  vec2 g=s.xy/uShPx-.5, f=fract(g); vec2 o=(floor(g)+.5)*uShPx;               // mjuk kant: 3×3 rutor vägda efter var punkten ligger
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ float wx=i<0?1.-f.x*.999:(i>0?f.x:1.), wy=j<0?1.-f.y*.999:(j>0?f.y:1.);
+    r+=wx*wy*step(z,unpack(texture2D(uShadow,o+vec2(float(i),float(j))*uShPx))); }
+  return r/4.;
+#endif
   r+=step(z,unpack(texture2D(uShadow,s.xy)));
   r+=step(z,unpack(texture2D(uShadow,s.xy+vec2(uShPx.x,0.))));
   r+=step(z,unpack(texture2D(uShadow,s.xy-vec2(uShPx.x,0.))));
@@ -222,6 +235,28 @@ void main(){
       vec2 q=vP.xz*.35; float e=.08; float h0=fbm3(q), hx=fbm3(q+vec2(e,0.)), hz=fbm3(q+vec2(0.,e));
       float k=smoothstep(140.,8.,dist)*1.6; N=normalize(N+vec3(-(hx-h0)/e,0.,-(hz-h0)/e)*k*.35); }
     if(m>7.5&&m<8.5){ float pl2=fract(dot(vP,normalize(vec3(-N.z,0.,N.x)))*2.2); a*=.86+.14*smoothstep(.0,.08,pl2)*smoothstep(1.,.92,pl2)+(noise(vP.xy*vec2(3.,.4)+vP.z)-.5)*.12; }   // träpanel
+#ifdef CITY
+    float win=0., lum=0.; vec3 winC=vec3(0.);
+    if(m>10.5&&m<17.5){ vec3 tg=normalize(vec3(-N.z,1e-4,N.x)); float u=dot(vP,tg), px=dist*uPix;
+      if(m>15.5&&m<16.5){ a=texture2D(uTex1,(vP.xz+360.)/720.).rgb; a*=1.+(noise(vP.xz*2.1)-.5)*.22*smoothstep(170.,20.,dist)+(noise(vP.xz*.16)-.5)*.10; m=0.; }   // marken: målad karta
+      else if(m>12.5&&m<13.5){ float k=smoothstep(.34,.08,px); a*=.84+.32*noise(vec2(u*.45,vP.y*.8)+seed); a*=1.-k*.30*smoothstep(.55,.95,fract(vP.y*2.6)); a*=1.-k*.14*smoothstep(.6,1.,abs(fract(u*2.)-.5)*2.); m=0.; }       // tegelpannor
+      else if(m>13.5&&m<14.5){ float k=smoothstep(.4,.1,px); a*=.90+.2*noise(vec2(u*.3,vP.y*.2)+seed); a*=1.+k*.35*smoothstep(.86,.97,abs(fract(u/.75)-.5)*2.); m=5.; }     // falsad plåt
+      else if(m>11.5&&m<12.5){ float k=smoothstep(.14,.03,px); a*=.86+.10*noise(vec2(u*.4,vP.y*.6))+.18*noise(vec2(u*2.6,vP.y*5.)); a=mix(a,a*.72,k*smoothstep(.80,.95,fract(vP.y*3.2))); m=0.; }   // tegelmur
+      else if(m>14.5&&m<15.5){ float n1=noise(vP.xz*.95+vP.y*.8+seed), n2=noise(vP.zy*1.7+seed); a*=.55+.9*n1*(.6+.4*n2); N=normalize(N+(vec3(n1,n2,noise(vP.xy*1.3+seed))-.5)*.9); m=4.; }   // lövverk
+      else if(m<11.5){ // putsad fasad: vC = (fönsteraxel, våning, färgnummer), frö = husets nummer + antal våningar/100
+        float fl=floor(seed), nf=floor(fract(seed)*100.+.5), wu=px/3., wv=px/3.2; vec2 c=floor(vC.xy), f=fract(vC.xy); float blind=step(19.5,vC.z);
+        a=pal(vC.z)*(.93+.12*noise(vec2(u*.35,vP.y*.5)+fl)); a*=mix(.70,1.,smoothstep(0.,2.2,vC.y));
+        float shop=step(vC.y,1.)*step(.52,fract(fl*.377))*step(fl,199.5); vec2 hw=mix(vec2(.205,.29),vec2(.39,.33),shop), cc=vec2(.5,mix(.53,.43,shop)), d=abs(f-cc)-hw;
+        win=(1.-smoothstep(-wu,wu,d.x))*(1.-smoothstep(-wv,wv,d.y)); float fr=(1.-smoothstep(-wu,wu,d.x-.055))*(1.-smoothstep(-wv,wv,d.y-.05))-win;
+        float far=smoothstep(.22,.6,wu); win=mix(win,hw.x*hw.y*4.,far)*(1.-blind); fr*=(1.-far)*(1.-blind);
+        float mul=max(1.-smoothstep(.012,.02+wu,abs(f.x-.5)),1.-smoothstep(.012,.02+wv,abs(f.y-cc.y-.10)))*(1.-smoothstep(.05,.16,wu)); win*=1.-mul*.85;
+        a=mix(a,vec3(.88,.86,.80),clamp(fr*.75+mul*step(.5,1.-blind)*step(max(d.x,d.y),0.)*.8,0.,1.));
+        float bd=smoothstep(.055+wv,.03,abs(vC.y-1.))+smoothstep(nf-.16-wv,nf-.12,vC.y); a=mix(a,a*1.16+.05,clamp(bd,0.,1.)*.8); a*=1.-.35*(1.-smoothstep(.08,.14+wv,vC.y));
+        float h=hash(c+fl*13.1), on=step(shop>.5?.12:.56,h); vec3 wc=mix(vec3(1.,.74,.42),vec3(1.,.90,.70),hash(c.yx+fl*3.7));
+        vec3 rf=reflect(-Vn,N); vec3 gls=mix(vec3(.05,.06,.09),mix(uFogC,uSkyA*1.6,clamp(rf.y*2.+.3,0.,1.)),.28+.6*pow(1.-max(dot(N,Vn),0.),2.))+uLc*pow(max(dot(rf,uL),0.),50.)*1.4;
+        lum=on*(shop>.5?.95:.45+.4*hash(c+7.7)); lum=mix(lum,(shop>.5?.85:.30),far); winC=mix(gls,wc*uEm*.75,lum); m=0.; }
+      else { a*=.9+.2*noise(vP.xz*.35); m=0.; } }
+#endif
     float wrap=(m>3.5&&m<4.5)?.35:(m>.5&&m<1.5?.18:0.);
     float ndl=dot(N,uL), nl=max((ndl+wrap)/(1.+wrap),0.)*shadow(ndl);
     vec3 lit=uLc*nl+mix(uGndA,uSkyA,N.y*.5+.5);
@@ -237,6 +272,9 @@ void main(){
       col=a*lit+win*(on*wc*uEm*(.45+.3*hash(cell))+ (1.-on)*vec3(.04,.05,.08));
       glow=win*on*.22;
     } else col=a*lit;
+#ifdef CITY
+    if(win>0.){ col=mix(col,winC,win); glow=max(glow,win*lum*.30); }
+#endif
     if(m>.5&&m<1.5){                                                                   // snö: blått i skuggan, glitter
       col+=vec3(.015,.03,.07)*(1.-nl);
       vec2 gp=vP.xz*38.; vec2 g=floor(gp); float h=hash(g);
@@ -253,7 +291,13 @@ void main(){
   float fd=1.-exp(-dist*uFog.x);
   fd*=mix(1.,exp(-max(vP.y-uFog.z,0.)*uFog.y),.85);
   fd=clamp(fd*uFog.w,0.,1.);
+#ifdef CITY
+  if(vP.y<-5.) fd=max(fd,smoothstep(540.,1350.,length(vP.xz)));                     // bordet försvinner i diset mot horisonten
+#endif
   vec3 fc=uFogC+uHaze*pow(max(dot(-Vn,uL),0.),6.);
+#ifdef CITY
+  if(vP.y<-5.) fc=mix(fc,uHz,smoothstep(700.,3000.,length(vP.xz)));
+#endif
   col=mix(col,fc,fd); glow*=1.-fd*.8;
   gl_FragColor=vec4(col,glow);
 }`;
@@ -444,7 +488,7 @@ void main(){
   /* ================= kamera ================= */
   function camera(cfg, w, h) {
     const asp = w / h, fy = (cfg.fov || 50) * Math.PI / 180, ty = Math.tan(fy / 2), tx = ty * asp, pitch = (cfg.pitch || 0) * Math.PI / 180, yaw = (cfg.yaw || 0) * Math.PI / 180;
-    const E = cfg.eye || [0, 5, 0], F = cfg.look ? V.norm(V.sub(cfg.look, E)) : V.norm([Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)]), Rr = V.norm(V.cross(F, [0, 1, 0])), U = V.cross(Rr, F);
+    const E = cfg.eye || [0, 5, 0], F = cfg.look ? V.norm(V.sub(cfg.look, E)) : V.norm([Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)]), R0 = V.norm(V.cross(F, [0, 1, 0])), U0 = V.cross(R0, F), cr = Math.cos(cfg.roll || 0), sr = Math.sin(cfg.roll || 0), Rr = V.add(V.mul(R0, cr), V.mul(U0, sr)), U = V.sub(V.mul(U0, cr), V.mul(R0, sr));
     const n = 1, f = 6000, view = [Rr[0], U[0], -F[0], 0, Rr[1], U[1], -F[1], 0, Rr[2], U[2], -F[2], 0, -V.dot(Rr, E), -V.dot(U, E), V.dot(F, E), 1];
     const proj = [1 / tx, 0, 0, 0, 0, 1 / ty, 0, 0, 0, 0, -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0];
     const vp = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += proj[k * 4 + j] * view[i * 4 + k]; vp[i * 4 + j] = s; }
@@ -484,15 +528,40 @@ void main(){
     state.quad = vbo(new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]));
     // fast geometri
     const M = new Mesh(1 << 16); const lights = []; S.statics(M, lights); state.lights = lights;
-    state.sVbo = vbo(M.f.subarray(0, M.n * FL)); state.sN = M.n;
+    if (cfg.chunk) chunks(M, cfg.chunk); state.sVbo = vbo(M.f.subarray(0, M.n * FL)); state.sN = M.n;
     if (S.water) { const W = new Mesh(64); const y = S.water.y || 0, e = S.water.ext || [-1500, 1500, -1500, 40]; W.quad([e[0], y, e[3]], [e[1], y, e[3]], [e[1], y, e[2]], [e[0], y, e[2]], [0, 0, 0], 0); state.wVbo = vbo(W.f.subarray(0, W.n * FL)); state.wN = W.n; }
     if (cfg.shadow) shadowMap(cfg.shadow);
     if (S.tex) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, S.tex); gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); state.tex0 = t; }
+    if (S.tex1) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, S.tex1); gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); state.tex1 = t; }
+    state.inst = []; state.put = (mesh, pos, yaw, s) => state.inst.push([mesh, pos, yaw || 0, s || 1]);
     state.dyn = new Mesh(8192); state.dVbo = gl.createBuffer(); state.dCap = 0;
     state.parts = new Float32Array(8 * 6000); state.pVbo = gl.createBuffer(); state.addParts = new Float32Array(8 * 6000); state.aVbo = gl.createBuffer();
   }
+  // stora scener delas i rutor, så att bara det som syns i bild ritas
+  function chunks(M, size) {
+    const nT = M.n / 3, f = M.f, key = new Int32Array(nT), map = new Map(), list = [];
+    for (let i = 0; i < nT; i++) { const o = i * 3 * FL, x = (f[o] + f[o + FL] + f[o + 2 * FL]) / 3, z = (f[o + 2] + f[o + FL + 2] + f[o + 2 * FL + 2]) / 3, k = Math.max(-40, Math.min(40, Math.floor(x / size))) * 100 + Math.max(-40, Math.min(40, Math.floor(z / size)));
+      let c = map.get(k); if (!c) { c = { n: 0, i: list.length, b: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; map.set(k, c); list.push(c); } key[i] = c.i; c.n++; }
+    let at = 0; for (const c of list) { c.at = at; c.w = at; at += c.n; }
+    const g = new Float32Array(M.n * FL); for (let i = 0; i < nT; i++) { const c = list[key[i]], o = i * 3 * FL; g.set(f.subarray(o, o + 3 * FL), c.w++ * 3 * FL);
+      for (let q = 0; q < 3; q++) for (let a = 0; a < 3; a++) { const v = f[o + q * FL + a]; if (v < c.b[a]) c.b[a] = v; if (v > c.b[a + 3]) c.b[a + 3] = v; } }
+    M.f = g; state.chunks = list;
+  }
+  function drawStatic(cam, flip) {
+    if (!state.chunks) { gl.drawArrays(gl.TRIANGLES, 0, state.sN); return; }
+    const m = cam.vp, pl = []; for (const [r, s] of [[0, 1], [0, -1], [1, 1], [1, -1]]) pl.push([m[3] + s * m[r], m[7] + s * m[4 + r], m[11] + s * m[8 + r], m[15] + s * m[12 + r]]); pl.push([m[3], m[7], m[11], m[15]]);
+    let a = -1, n = 0; const end = () => { if (n) gl.drawArrays(gl.TRIANGLES, a * 3, n * 3); n = 0; };
+    for (const c of state.chunks) { const b = c.b, y0 = flip ? -b[4] : b[1], y1 = flip ? -b[1] : b[4]; let vis = true; if (flip && b[4] < 0) vis = false;
+      for (const p of pl) if (p[0] * (p[0] > 0 ? b[3] : b[0]) + p[1] * (p[1] > 0 ? y1 : y0) + p[2] * (p[2] > 0 ? b[5] : b[2]) + p[3] < 0) { vis = false; break; }
+      if (!vis) { end(); continue; } if (n && a + n === c.at) n += c.n; else { end(); a = c.at; n = c.n; } } end();
+  }
+  function drawInst(P) { if (!state.inst.length) return; for (const [mesh, p, yaw, s] of state.inst) { if (mesh._st !== state) { mesh._st = state; mesh._vb = vbo(mesh.f.subarray(0, mesh.n * FL)); }
+      gl.uniform4f(P.U.uMo, p[0], p[1], p[2], s); gl.uniform2f(P.U.uMr, Math.cos(yaw), Math.sin(yaw)); gl.bindBuffer(gl.ARRAY_BUFFER, mesh._vb); meshAttribs(); gl.drawArrays(gl.TRIANGLES, 0, mesh.n); }
+    gl.uniform4f(P.U.uMo, 0, 0, 0, 1); gl.uniform2f(P.U.uMr, 1, 0); }
   // skuggkarta från månen/solen: ortografisk kamera över området cfg.shadow = { c: [x,y,z], r: halv bredd, res }
   function shadowMap(sh) {
     const res = sh.res || 2048, L = V.norm(state.cfg.light), F = V.mul(L, -1), up = Math.abs(F[1]) > .95 ? [0, 0, 1] : [0, 1, 0], R = V.norm(V.cross(F, up)), U = V.cross(R, F), E = V.add(sh.c, V.mul(L, 600)), r = sh.r, n = 1, f = 1400;
@@ -521,8 +590,9 @@ void main(){
       raf = requestAnimationFrame(tick); if (!state || !cv) return;
       if (document.hidden) return;
       if (state.paused && state.paused()) return;
-      if (now - lastT < 31) return;          // högst ca 30 bilder per sekund
+      if (now - lastT < (state.min || state.cfg.minMs || 31)) return;          // högst ca 30 bilder per sekund (60 där scenen ber om det)
       const dt = now - lastT; lastT = now;
+      if (dt < 300 && !state.min && state.cfg.minMs) { state.sl60 = (state.sl60 || 0) * .96 + (dt > 24 ? 1 : 0) * .04; if (state.sl60 > .5) state.min = 31; }      // hinner inte 60: jämna 30 i stället
       if (dt < 300) { slow = slow * .95 + (dt > 46 ? 1 : 0) * .05; if (slow > .6 && scale > .55) { scale *= .82; slow = 0; resize(); } }
       try { draw(now); } catch (e) { console.warn('WGL', e); const cb = state.onLost; unmount(); if (cb) cb(); }
     };
@@ -539,6 +609,8 @@ void main(){
       for (let i = 0; i < state.NL; i++) { const l = L[i]; if (!l) { pl[i * 4 + 3] = 1; continue; } pl.set([l[0][0], l[0][1], l[0][2], l[3] || .6], i * 4); pc.set([l[1][0], l[1][1], l[1][2], l[2]], i * 4); }
       gl.uniform4fv(U.uPL, pl); gl.uniform4fv(U.uPC, pc); }
     if (U.uTex0 && state.tex0) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, state.tex0); gl.uniform1i(U.uTex0, 4); }
+    if (U.uTex1 && state.tex1) { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, state.tex1); gl.uniform1i(U.uTex1, 5); } if (U.uPix) gl.uniform1f(U.uPix, 2 * cam.ty / state.H); if (U.uHz) gl.uniform3fv(U.uHz, c.hzC || c.fogC);
+    gl.uniform4f(U.uMo, 0, 0, 0, 1); gl.uniform2f(U.uMr, 1, 0);
     if (U.uClipY) gl.uniform1f(U.uClipY, -1e5); if (U.uFlip) gl.uniform1f(U.uFlip, 1);
   }
   function drawSky(target, skyRT, cam, t, render) {
@@ -564,7 +636,7 @@ void main(){
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.CULL_FACE); gl.cullFace(flip ? gl.FRONT : gl.BACK); gl.disable(gl.CULL_FACE);
     const P = state.pMesh; gl.useProgram(P.p); uniformsMesh(P, cam, t, flip);
-    gl.bindBuffer(gl.ARRAY_BUFFER, state.sVbo); meshAttribs(); gl.drawArrays(gl.TRIANGLES, 0, state.sN);
+    gl.bindBuffer(gl.ARRAY_BUFFER, state.sVbo); meshAttribs(); drawStatic(cam, false); drawInst(P);
     if (state.dN) { gl.bindBuffer(gl.ARRAY_BUFFER, state.dVbo); meshAttribs(); gl.drawArrays(gl.TRIANGLES, 0, state.dN); }
     if (state.S.water && !flip) { const W = state.pWater, U = W.U; gl.useProgram(W.p); uniformsMesh(W, cam, t, false);
       const w = state.S.water; gl.uniform3fv(U.uDeep, w.deep); gl.uniform4fv(U.uWv, w.wv); gl.uniform2f(U.uRes, target.w, target.h);
@@ -581,13 +653,14 @@ void main(){
     gl.depthMask(true); gl.disable(gl.BLEND);
   }
   function draw(now) {
-    if (!state || !gl) return; const S = state.S, t = state.still ? (S.cfg.stillT || 20) : Math.max(0, (now - state.t0) / 1000);   // rAF:s tidsstämpel kan ligga före starten frameN++;
-    const cam = camera(S.cfg, state.W, state.H);
+    if (!state || !gl) return; const S = state.S, t = state.still ? (S.cfg.stillT || 20) : Math.max(0, (now - state.t0) / 1000);   // rAF:s tidsstämpel kan ligga före starten
+    frameN++;
+    let cam = camera(S.cfg, state.W, state.H);
     // rörliga delar
-    const L = state.lights.slice(); state.dyn.reset(); let pn = 0, an = 0;
+    const L = state.lights.slice(); state.dyn.reset(); state.inst.length = 0; let pn = 0, an = 0;
     const PB = { n: 0, a: 0, add(p, c, s, glow) { const arr = glow ? state.addParts : state.parts, i = (glow ? this.a : this.n); if (i >= 6000) return; arr.set([p[0], p[1], p[2], c[0], c[1], c[2], c[3] == null ? 1 : c[3], s], i * 8); if (glow) this.a++; else this.n++; } };
     if (state.clean) PB.add = () => {};          // stilla bild: inga partiklar
-    if (S.update) S.update(t, state.dyn, PB, L, cam, state, state.clean);
+    if (S.update) { S.update(t, state.dyn, PB, L, cam, state, state.clean); if (S.cfg.moves) cam = camera(S.cfg, state.W, state.H); }
     state.lightsNow = L.sort((a, b) => (b[2] / (1 + V.dot(V.sub(a[0], cam.E), V.sub(a[0], cam.E)) * .002)) - (a[2] / (1 + V.dot(V.sub(b[0], cam.E), V.sub(b[0], cam.E)) * .002))).slice(0, state.NL);
     state.dN = state.dyn.n; if (state.dN) { gl.bindBuffer(gl.ARRAY_BUFFER, state.dVbo); gl.bufferData(gl.ARRAY_BUFFER, state.dyn.f.subarray(0, state.dN * FL), gl.DYNAMIC_DRAW); }
     state.pN = PB.n; state.aN = PB.a;
@@ -614,7 +687,7 @@ void main(){
   function drawSceneRefl(cam, t, y) {
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.BLEND);
     const P = state.pMesh; gl.useProgram(P.p); uniformsMesh(P, cam, t, false); gl.uniform1f(P.U.uFlip, -1); gl.uniform1f(P.U.uClipY, y + .02);
-    gl.bindBuffer(gl.ARRAY_BUFFER, state.sVbo); meshAttribs(); gl.drawArrays(gl.TRIANGLES, 0, state.sN);
+    gl.bindBuffer(gl.ARRAY_BUFFER, state.sVbo); meshAttribs(); drawStatic(cam, true); drawInst(P);
     if (state.dN) { gl.bindBuffer(gl.ARRAY_BUFFER, state.dVbo); meshAttribs(); gl.drawArrays(gl.TRIANGLES, 0, state.dN); }
     gl.depthMask(false); gl.enable(gl.BLEND);
     const PP = state.pPart, U = PP.U; gl.useProgram(PP.p); gl.uniformMatrix4fv(U.uVP, false, cam.vp); gl.uniform1f(U.uPx, state.rtRefl.h / (2 * cam.ty)); gl.uniform1f(U.uFlip, -1); gl.uniform1f(U.uClipY, y);
