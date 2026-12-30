@@ -1,0 +1,8 @@
+Höjddata i slalomspelets 3D-pistkarta (hojd-bj.bin och hojd-are.bin)
+
+Markhöjdmodell Nedladdning ©Lantmäteriet, bearbetad. CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/deed.sv
+
+Bearbetning: höjderna är omräknade till ett lokalt rutnät i meter, avrundade och
+packade med tools/hojd/hojddata.py. Terrängen visas med förstorad höjd.
+Pisternas och några av liftarnas lägen är uppskattade och ingår inte i Lantmäteriets data.

@@ -1010,11 +1010,22 @@ const SLALOM = (()=>{
   function bestOf(k){ if(!G.std) return {}; try{ return JSON.parse(lsGet(bestKey(k==null?(G.run||1):k)))||{}; }catch(e){ return {}; } }
 
   /* ---------- slingan ---------- */
+  /* ---------- drönarflygningen över 3D-pistkartan före tävlingen (fjallkarta.js) ---------- */
+  let wantIntro=false, INTRO=null; const introOn=()=>lsGet('sl_intro')!=='0';
+  // bara när en ny tävling startas från menyn på den egna enheten, och bara om rörelser är på (testerna slår på den med __fkIntro)
+  function introMay(){ if(!wantIntro||!introOn()||mode==='online'||(G.run||1)!==1||typeof FKARTA==='undefined'||!FKARTA.can()||!GLON) return false; if(FKARTA.calm()) return false; return !(DEV&&navigator.webdriver&&!window.__fkIntro); }
+  function introStart(){ const id=G.id, M=T.M, g0=R.C.gates[meSk().lane||0]||[], hs=M.elev(T.z0), hf=M.elev(M.zFin); INTRO={id};
+    FKARTA.intro({venue:M.vid, wx:R.wx.kind, kick:`${DISC[G.disc].name}${G.par?' · parallellt':''} · åk 1`, title:M.V.name, sub:`${M.V.title} · ${R.wx.name.toLowerCase()}`, drop:T.drop, z0:T.z0, top:hs, bottom:hf,
+      facts:[['Start',Math.round(hs)+' m'],['Mål',Math.round(hf)+' m'],['Fallhöjd',T.drop+' m'],['Portar',String(g0.filter(g=>g.aim).length)]],
+      gates:g0.filter(g=>g.aim).map(g=>[clamp(g.aim.z/T.Lr,0,1), g.aim.x-mid(g.aim.z), g.col==='r'?0:1]),
+      prep:()=>{ if(R&&G&&G.id===id) draw(0); }, alive:()=>!!G&&G.id===id&&view==='game'&&!document.hidden, onEnd:()=>{ INTRO=null; if(R) R.cd=Math.max(R.cd,3.2); lastT=0; } }); }
   function loop(nowMs){
     raf=0; if(!G||G.kind!=='slalom'||view!=='game'||!cv||!cv.isConnected){ sndOff(); if(!G||G.kind!=='slalom'||view!=='game') glFree(); return; }
     raf=requestAnimationFrame(loop);
     const dt=Math.min(.05,(nowMs-(lastT||nowMs))/1000); lastT=nowMs;
-    const runId=G.id+':'+(G.go||0); if(!R||R.gid!==runId) newRun();
+    const runId=G.id+':'+(G.go||0); if(!R||R.gid!==runId){ newRun(); if(introMay()) introStart(); wantIntro=false; }
+    if(INTRO&&INTRO.id!==G.id) INTRO=null;
+    if(INTRO){ if(FKARTA.active()) return; draw(0); return; }
     if(R.play){ playStep(dt); draw(dt); return; }
     const s=meSk();
     let inp=0; if(drag) inp=clamp((drag.x-drag.x0)/(W*.22),-1,1);
@@ -1090,7 +1101,7 @@ const SLALOM = (()=>{
   const total=r=>!r||r.length<2||r.some(x=>x===undefined)?undefined: r.some(x=>x===null)?null: r[0]+r[1];
   const runDone=(g,k)=>g.res.every(r=>r[k]!==undefined && r[k]!==-1);
   KIND.slalom={
-    init(){ const base=!fresh&&G&&G.kind==='slalom'?G:null; fresh=false; const o=base?{disc:base.disc,par:base.par,pen:base.pen,std:base.std,venue:base.venue}:pend;
+    init(){ const base=!fresh&&G&&G.kind==='slalom'?G:null; fresh=false; wantIntro=!base; const o=base?{disc:base.disc,par:base.par,pen:base.pen,std:base.std,venue:base.venue}:pend;
       return {disc:o.disc, par:o.par, pen:o.pen, std:!!o.std, venue:MOUNTAIN.VENUES[o.venue]?o.venue:'bj', seeds:[0,0], run:1, res:[], go:0, cur:0}; },
     start(g){ g.seeds=[Math.floor(Math.random()*1e9),Math.floor(Math.random()*1e9)]; g.run=1; g.res=g.names.map(()=>[-1,-1]); g.go=(g.go||0)+1; g.cur=0; if(g.names.length>1) g.par=true; },
     valid(g){ return g.names.length>=1&&g.names.length<=2 && (g.disc==='gs'||g.disc==='sl') && (g.venue===undefined||!!MOUNTAIN.VENUES[g.venue]) && typeof g.par==='boolean' && typeof g.pen==='boolean'
@@ -1136,7 +1147,10 @@ const SLALOM = (()=>{
   let mStd=lsGet('sl_std')!=='0', mVen=MOUNTAIN.VENUES[lsGet('sl_ven')]?lsGet('sl_ven'):'bj', mtRaf=0;
   const segV=()=>Object.entries(MOUNTAIN.VENUES).map(([k,v])=>`<button data-sl="ven" data-v="${k}" class="${mVen===k?'sel':''}">${v.icon} ${v.name}<small>${v.title}</small></button>`).join('');
   function venInfo(){ const m=MOUNTAIN.get(mVen), dr=m.p.race[mDisc], z0=m.zOfDrop(dr); return `${m.D.fjall} · start ${Math.round(m.elev(z0))} m ö.h. · mål ${Math.round(m.elev(m.zFin))} m ö.h. · fallhöjd ${dr} m · ${m.zFin-z0} m lång`; }
-  function mtLoop(){ cancelAnimationFrame(mtRaf); const tick=t=>{ const c=document.getElementById('slMt'); if(!c) return; try{ MOUNTAIN.preview(c,mVen,t/1000); }catch(e){} mtRaf=requestAnimationFrame(tick); }; mtRaf=requestAnimationFrame(tick); }
+  function mtLoop(){ cancelAnimationFrame(mtRaf); const tick=t=>{ const c=document.getElementById('slMt'); if(!c) return; let k3=false; try{ k3=typeof FKARTA!=='undefined'&&lsGet('sl_gl')!=='0'&&FKARTA.card(c,mVen,t/1000); }catch(e){} if(!k3) try{ MOUNTAIN.preview(c,mVen,t/1000); }catch(e){} mtRaf=requestAnimationFrame(tick); }; mtRaf=requestAnimationFrame(tick); }
+  const segI=()=>`<button data-sl="intro" data-v="1" class="${introOn()?'sel':''}">🚁 På</button><button data-sl="intro" data-v="0" class="${!introOn()?'sel':''}">Av</button>`;
+  // flygturen från menyn: samma tur som före tävlingen, men utan portar
+  function flyMenu(){ const m=MOUNTAIN.get(mVen), dr=m.p.race[mDisc], z0=m.zOfDrop(dr), hs=m.elev(z0), hf=m.elev(m.zFin); FKARTA.intro({venue:mVen, wx:'sun', kick:DISC[mDisc].name, title:m.V.name, sub:m.V.title, drop:dr, z0, top:hs, bottom:hf, facts:[['Start',Math.round(hs)+' m'],['Mål',Math.round(hf)+' m'],['Fallhöjd',dr+' m'],['Längd',(m.zFin-z0)+' m']], alive:()=>!!document.getElementById('slMt')}); }
   const segS=()=>`<button data-sl="std" data-v="1" class="${mStd?'sel':''}">📌 Standardsättning</button><button data-sl="std" data-v="0" class="${!mStd?'sel':''}">🎲 Helt ny bana</button>`;
   /* ---------- egen bild till höjdpunkterna – sparas bara i den här enheten ---------- */
   let PHOTO=null; const loadPhoto=()=>{ const d=lsGet('sl_photo'); if(!d){ PHOTO=null; return; } const im=new Image(); im.onload=()=>{ PHOTO=im; }; im.src=d; }; loadPhoto();
@@ -1164,10 +1178,11 @@ const SLALOM = (()=>{
   function bestLine(){ const f=k=>{ try{ const b=JSON.parse(lsGet(k)); return b&&b.total?fmt(b.total/1000):'–'; }catch(e){ return '–'; } }; return `Rekord här med standardsättning (två åk): storslalom ${f(`sl_best4_${mVen}_gs_r0`)} · slalom ${f(`sl_best4_${mVen}_sl_r0`)}`; }
   GINFO.slalom.menu=function(){
     openModal(`<h3>⛷️ Slalom – Björnrike och Åre</h3><p>Två åk med olika bansättning – lägst sammanlagd tid vinner. Dra fingret åt sidan för att svänga; släpp och åk rakt så går du ned i fartställning.</p>
-      <label>Backe</label><div class="seg sl-ven" id="slV">${segV()}</div><canvas id="slMt" class="sl-mt" width="720" height="400"></canvas><div class="setnote" id="slVi">${venInfo()}</div>
+      <label>Backe</label><div class="seg sl-ven" id="slV">${segV()}</div><div class="sl-mtw"><canvas id="slMt" class="sl-mt" width="720" height="${window.innerWidth<560?500:400}"></canvas>${typeof FKARTA!=='undefined'&&FKARTA.can()?'<button data-sl="fly" class="sl-fly">🚁 Flyg över backen</button>':''}</div><div class="setnote" id="slVi">${venInfo()}</div>${typeof FKARTA!=='undefined'?'<div class="setnote sl-src">Höjddata i kartan: Markhöjdmodell Nedladdning ©Lantmäteriet, bearbetad. CC BY 4.0. Pisternas läge är ungefärligt.</div>':''}
       <label>Ditt namn</label><input id="nm" maxlength="14" value="${esc(lsGet('ry_name')||'')}" placeholder="Ditt namn">
       <label>Gren</label><div class="seg" id="slD">${segD()}</div>
       <label>Bana</label><div class="seg" id="slS">${segS()}</div>
+      <label>Flygtur före start</label><div class="seg" id="slI">${segI()}</div>
       <label>Missad port</label><div class="seg" id="slP">${segP()}</div>
       <label>Datorns nivå (parallellslalom)</label><div class="seg" id="slL">${segL()}</div>
       <label>Din dräkt</label><div class="seg" id="slU">${segU()}</div>
@@ -1185,6 +1200,8 @@ const SLALOM = (()=>{
     if(a==='ven'){ mVen=b.dataset.v; lsSet('sl_ven',mVen); document.getElementById('slV').innerHTML=segV(); document.getElementById('slVi').textContent=venInfo(); document.getElementById('slBl').textContent=bestLine(); sfx.bubble(); return; }
     if(a==='disc'){ mDisc=b.dataset.v; lsSet('sl_disc',mDisc); document.getElementById('slD').innerHTML=segD(); const vi=document.getElementById('slVi'); if(vi) vi.textContent=venInfo(); sfx.bubble(); return; }
     if(a==='pen'){ mPen=b.dataset.v==='1'; lsSet('sl_pen',mPen?'1':'0'); document.getElementById('slP').innerHTML=segP(); sfx.bubble(); return; }
+    if(a==='intro'){ lsSet('sl_intro',b.dataset.v); document.getElementById('slI').innerHTML=segI(); sfx.bubble(); return; }
+    if(a==='fly'){ unlockAudio(); flyMenu(); return; }
     if(a==='std'){ mStd=b.dataset.v==='1'; lsSet('sl_std',mStd?'1':'0'); document.getElementById('slS').innerHTML=segS(); sfx.bubble(); return; }
     if(a==='next'){ unlockAudio(); if(R) { R.play=null; R.camO=false; } doAct({type:'next'}); return; }
     if(a==='rp'||a==='hl'){ unlockAudio(); startPlay(a==='rp'?'replay':'hl'); return; }
@@ -1212,6 +1229,7 @@ const SLALOM = (()=>{
 .sl-phrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sl-ph{width:64px;height:48px;object-fit:cover;border-radius:8px;border:1px solid rgba(255,255,255,.3)}
 .sl-ven button{display:flex;flex-direction:column;align-items:center;line-height:1.15}.sl-ven small{font-size:11px;opacity:.8;font-weight:600}
 .sl-mt{display:block;width:100%;height:auto;border-radius:14px;margin:8px 0 2px;background:#4f86d4}
+.sl-mtw{position:relative}.sl-src{font-size:11px;opacity:.75;margin-top:2px}.sl-fly{position:absolute;left:10px;bottom:10px;min-height:44px;padding:9px 15px;border-radius:22px;border:0;background:rgba(10,20,52,.74);color:#fff;font-weight:600;font-size:15px}
 .sl-cam{position:absolute;right:12px;bottom:48px;padding:7px 11px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:rgba(15,23,42,.6);color:#fff;font-size:12.5px;font-weight:700;z-index:2}`; document.head.appendChild(st);
 
   return { net:onNet, __test:(typeof DEV!=='undefined'&&DEV)?{glt:()=>GLT,apexes,linePts,dyeArcs,crossed,setCourse,checkCourse,physics,aiInput,DISC,RULES,run:()=>R,newRun,mid,AILV,terrain:()=>T,gy,polesOf}:undefined };
