@@ -5,4 +5,10 @@ https://creativecommons.org/licenses/by/4.0/deed.sv
 
 Bearbetning: höjderna är omräknade till ett lokalt rutnät i meter, avrundade och
 packade med tools/hojd/hojddata.py. Terrängen visas med förstorad höjd.
-Pisternas och några av liftarnas lägen är uppskattade och ingår inte i Lantmäteriets data.
+
+Pister, liftar och hus i samma karta (pistdata.js)
+
+© OpenStreetMap-bidragsgivare. https://www.openstreetmap.org/copyright
+Databasen är ett utdrag ur OpenStreetMap och får användas vidare enligt
+Open Database License (ODbL) 1.0: https://opendatacommons.org/licenses/odbl/1-0/
+Bearbetning: linjerna är förenklade, hopslagna per pist och omräknade till meter.
