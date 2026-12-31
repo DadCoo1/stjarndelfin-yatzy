@@ -1,12 +1,17 @@
-Höjddata i slalomspelets 3D-pistkarta (hojd-bj.bin och hojd-are.bin)
+Höjddata i slalomspelet: 3D-pistkartan (hojd-bj.bin och hojd-are.bin) och
+tävlingsbackarna (backdata.js)
 
 Markhöjdmodell Nedladdning ©Lantmäteriet, bearbetad. CC BY 4.0.
 https://creativecommons.org/licenses/by/4.0/deed.sv
 
-Bearbetning: höjderna är omräknade till ett lokalt rutnät i meter, avrundade och
-packade med tools/hojd/hojddata.py. Terrängen visas med förstorad höjd.
+Bearbetning: höjderna är omräknade från SWEREF 99 TM till lokala rutnät i meter,
+utjämnade, avrundade och packade med tools/hojd/hojddata.py och
+tools/hojd/backar.py. I tävlingsbackarna är pisten jämnare än den uppmätta
+marken, och målområdet är utplanat. På pistkartan visas terrängen med förstorad
+höjd.
 
-Pister, liftar och hus i samma karta (pistdata.js)
+Pister, liftar och hus (pistdata.js), och tävlingsbanornas linjer och bredder
+(backdata.js)
 
 © OpenStreetMap-bidragsgivare. https://www.openstreetmap.org/copyright
 Databasen är ett utdrag ur OpenStreetMap och får användas vidare enligt

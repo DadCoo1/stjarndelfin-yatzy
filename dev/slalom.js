@@ -40,7 +40,7 @@ const SLALOM = (()=>{
     for(let k=0;k<N;k++){ pitch[k]=Math.max(0, k<N-1 ? y[k]-y[k+1] : pitch[k-1]);
       trees[k]=Math.max(M.forest(mid[k]+half[k]+14,z0+k), M.forest(mid[k]-half[k]-14,z0+k));
       crowd[k]= k<24 || (k>Lr-140 && k<Lr+70) ? 1 : 0; }
-    for(let k=0;k<N;k++){ kind[k]= pitch[k]>.37 ? 'steep' : trees[k]>.6 ? 'forest' : 'open'; net[k]= crowd[k] || pitch[k]>.36 ? 1 : 0; }
+    for(let k=0;k<N;k++){ kind[k]= pitch[k]>.40 ? 'steep' : trees[k]>.6 ? 'forest' : 'open'; net[k]= crowd[k] || pitch[k]>.36 ? 1 : 0; }
     // liftens stolpar och husen intill backen står där de står på riktigt
     const lifts=[], houses=[], D=M.D, by=x=>Math.abs(x)<300;
     for(const l of D.lifts){ if(l.t==='kabin') continue; const L=Math.hypot(l.b[0]-l.a[0],l.b[1]-l.a[1]), n=Math.max(2,Math.round(L/44)), pt=q=>[l.a[0]+(l.b[0]-l.a[0])*q/n, l.a[1]+(l.b[1]-l.a[1])*q/n-z0], ok=([x,z])=>z>-110&&z<N-4&&by(x-mid[clamp(Math.round(z),0,N-1)]);
@@ -502,9 +502,10 @@ const SLALOM = (()=>{
     // drönarvyn: kameran glider upp och bakåt, tittar ned över åkaren och svävar mjukt i sidled
     camD = 0; const D=smooth(clamp(camD,0,1)), tt=now();
     back=lerp(BACK,13,D); const camh=lerp(CAMH,11.5+Math.sin(tt*.31)*1.5*D,D);
-    const tx=s.x-Math.sin(s.th)*1.8*(1-D)+D*Math.sin(tt*.21)*5.5, tz=s.z-back;
-    cam.x += (tx-cam.x)*Math.min(1,dt*(6-3.5*D)); cam.z=tz;
-    cam.yaw += (s.th*.4*(1-D*.7)+D*Math.sin(tt*.21)*-.12-cam.yaw)*Math.min(1,dt*(4-2*D)); cam.roll += (-s.lean*.06*(1-D)-cam.roll)*Math.min(1,dt*5);
+    // kameran ligger bakom åkaren längs pistens riktning, så att den ser nedför backen även när pisten svänger
+    const dr=dirAt(s.z+5), tn=s.x-mid(s.z)-Math.sin(s.th-dr)*1.8*(1-D)+D*Math.sin(tt*.21)*5.5, tz=s.z-back; if(cam.gid!==R.gid){ cam.gid=R.gid; cam.n=tn; cam.yaw=dr; }
+    cam.n += (tn-cam.n)*Math.min(1,dt*(6-3.5*D)); cam.z=tz; cam.x=mid(s.z)+cam.n-Math.tan(cam.yaw)*back;
+    cam.yaw += (dr+(s.th-dr)*.4*(1-D*.7)+D*Math.sin(tt*.21)*-.12-cam.yaw)*Math.min(1,dt*(4-2*D)); cam.roll += (-s.lean*.06*(1-D)-cam.roll)*Math.min(1,dt*5);
     const ahead=Math.atan(pitchAt(s.z+6))+D*.36; cam.pitch += (ahead-cam.pitch)*Math.min(1,dt*2.2);
     cam.y = elev(cam.z)+camh;
     F=Math.min(W,H)*1.05*(1+D*.15);
@@ -863,9 +864,9 @@ const SLALOM = (()=>{
     // pisten och terrängen närmast: tätt rutnät som följer backens mittlinje, med upplogad kant
     const OUT=[.7,1.6,3,5,8,12,17,24,33,45,60,80,110,145,185,235,300], IN=[-1,-.86,-.7,-.5,-.25,0,.25,.5,.7,.86,1], NO=OUT.length, NX=NO*2+IN.length, ZA=-120, DZ=2.5, NZ=Math.floor((T.N-1-ZA)/DZ)+1;
     const offs=(i,hw)=> i<NO ? -hw-OUT[NO-1-i] : i<NO+IN.length ? IN[i-NO]*hw : hw+OUT[i-NO-IN.length], nz2=(x,z)=>Math.sin(x*.31+z*.17)*Math.sin(z*.23-x*.11);
-    const tint=(o,x,zw,k)=>{  if(M.isLake(x,zw)){ o.r=.86; o.g=.90; o.b=.95; } else { const f=M.forest(x,zw); o.r=.95-k*.70*f; o.g=.96-k*.62*f; o.b=.985-k*.68*f; } o.m=2; };
+    const tint=(o,x,zw,k)=>{  if(M.isLake(x,zw)){ o.r=.86; o.g=.90; o.b=.95; } else { const f=M.forest(x,zw)*(k>.3?.80+.40*TERR.noise(x/70+5,zw/70):1); o.r=.95-k*.72*f; o.g=.96-k*.62*f; o.b=.985-k*.68*f; } o.m=2; };
     SLGL.addGrid(NX,NZ,(i,j,o)=>{ const z=ZA+j*DZ, m=mid(z), hw=halfAt(z), dx=offs(i,hw), x=m+dx, e=Math.abs(dx)-hw; o.x=x; o.z=z; o.y=gy(x,z)+(e>.2&&e<40?(e<2.2?.30+nz2(x,z)*.12:.16+nz2(x,z)*.22):0);
-      if(e<=.01){ o.r=.965; o.g=.972; o.b=.985; o.m=1; } else tint(o,x,z+z0,.25*clamp((e-30)/80,0,1)); },null,{band:20});
+      if(e<=.01){ o.r=.965; o.g=.972; o.b=.985; o.m=1; } else tint(o,x,z+z0,.25*clamp((e-30)/80,0,1)+.75*clamp((e-90)/170,0,1)); },null,{band:20});
     // fjället runt omkring: glest rutnät över hela berget, och ett ännu glesare ända bort till horisonten
     const FS=60, X0=Math.round(mid(T.Lr/2)/FS)*FS-3000, ZW=-1800, FNX=101, FNZ=Math.ceil((T.N+5400)/FS)+1, X1=X0+(FNX-1)*FS, Z1=ZW+(FNZ-1)*FS;
     const inNear=(x,z)=> z>ZA+FS && z<T.N-1-FS && Math.abs(x-mid(z))<halfAt(z)+300-FS*1.2;
@@ -900,9 +901,11 @@ const SLALOM = (()=>{
     // djup skog bortom backen, på berget runt omkring
     for(let z=-110;z<T.N+620;z+=7.5) for(const sd of [-1,1]) for(let d=18;d<520;d+=d<90?9:d<220?15:24){ const zz=z+rr()*7, hw=z<T.N-1?halfAt(Math.max(0,zz)):40, m=mid(clamp(zz,0,T.N-1)), x=m+sd*(hw+d+rr()*d*.12+rr()*6), zw=zz+z0, f=M.forest(x,zw); if(rr()>f*1.05) continue; const near=zz>-115&&zz<T.N-3&&d<285, y=near?gy(x,zz):M.H(x,zw)-H0; if(M.isLake(x,zw)) continue; const s=(.85+rr()*.65)*(d>220?1.2:1), u=rr(), kd=u<.10?'bi':u<.24?'pi':'sp'; put(d>70||!near?'F'+kd:kd+Math.floor(rr()*(kd==='sp'?3:2)),x,y-.15,zz,s,null,tone()); }
     // starthus bakom starten (syns från drönaren och i repriserna)
-    { const m=mid(0), z=-13, y=gy(m,z), f=A.start; for(const sd of [-1,1]) B.box(m+sd*4-.12,m+sd*4+.12,y-.5,y+4.2,z-.12,z+.12,[.36,.25,.17],15); GFXKIT.house(B,{x:m,y:gy(m,-19)+.1,z:-19,w:8.6,d:4.2,h:3.1,roof:1.5,col:'#3b4a63',snow:1,night:dusk,door:1,chim:0}); for(const s of [-1,1]) B.card([m-4,y+4.3,z+s*.14],[m+4,y+4.3,z+s*.14],[m+4,y+3.3,z+s*.14],[m-4,y+3.3,z+s*.14],[0,0,s],s<0?f[0]:f[2],f[1],s<0?f[2]:f[0],f[3],0,22); }
+    { const f=A.start, ry=dirAt(1), cd=Math.cos(ry), sd=Math.sin(ry), S=(u,v)=>[mid(0)+u*cd+v*sd, -u*sd+v*cd], [mx,mz]=S(0,-13), y=gy(mx,mz), [hx,hz]=S(0,-19), C=(u,v,h)=>{ const q=S(u,v); return [q[0],y+h,q[1]]; };      // vridet dit banan går
+      for(const u of [-4,4]){ const [x,z]=S(u,-13); B.box(x-.12,x+.12,y-.9,y+4.2,z-.12,z+.12,[.36,.25,.17],15); } GFXKIT.house(B,{x:hx,y:gy(hx,hz)+.1,z:hz,w:8.6,d:4.2,h:3.1,roof:1.5,ry,col:'#3b4a63',snow:1,night:dusk,door:1,chim:0});
+      for(const s of [-1,1]) B.card(C(-4,-13+s*.14,4.3),C(4,-13+s*.14,4.3),C(4,-13+s*.14,3.3),C(-4,-13+s*.14,3.3),[sd*s,0,cd*s],s<0?f[0]:f[2],f[1],s<0?f[2]:f[0],f[3],0,22); }
     // skogen på berget mitt emot, i glesare steg
-    { const a=[]; for(let z=T.N+620;z<T.N+3300;z+=26+(z-T.N)*.012) for(let x=-1500;x<1500;x+=24+(z-T.N)*.012){ const X=x+rr()*22, Z=z+rr()*22, f=M.forest(X,Z+z0); if(rr()>f*.95||M.isLake(X,Z+z0)) continue; a.push(X,M.H(X,Z+z0)-H0-1,Z,1.5+rr()*.9,rr()*6.28,.8,.85,.9); } SLGL.addInst(['sp02'],[],a,{split:260,splitX:500}); }
+    { const a=[]; for(let z=T.N+620;z<T.N+3300;z+=26+(z-T.N)*.012) for(let x=-1500;x<1500;x+=24+(z-T.N)*.012){ const X=x+rr()*22, Z=z+rr()*22, f=M.forest(X,Z+z0); if(rr()>f*.95||M.isLake(X,Z+z0)) continue; const v=.40+rr()*.22; a.push(X,M.H(X,Z+z0)-H0-1,Z,1.3+rr()*.8,rr()*6.28,v*.92,v*1.04,v); } SLGL.addInst(['sp02'],[],a,{split:260,splitX:500}); }
     /* ---------- detaljer ---------- */
     R.C.gates.forEach((gs,lane)=>{ if(gs.length<2) return;
       // spår efter tidigare åkare: varje åkare har sin egen linje, lite närmare eller längre från käpparna men alltid på rätt sida
@@ -954,10 +957,13 @@ const SLALOM = (()=>{
     const s=meSk(), DD=R.camO?DSO:DS.on?DS:null, tn=now(); let C;
     if(DD){ DCUR=DD; const fx=(mid(s.z+6)-mid(s.z-6))/12; C=DRONE.solve(DD,{x:s.x,y:elev(s.z)+1,z:s.z},fx,1,dt,W,H,z=>elev(z)); C={...C}; GC.init=0; }
     else { // åkarvyn: kameran följer lågt bakom som en följebil, dras isär med farten, lutar med i svängen och skakar lätt på ojämn is
-      const k=GC.init?1:0, e=(r)=>k?1-Math.exp(-dt*r):1, vk=clamp((s.v-6)/16,0,1), back=5.5+vk*.9, tx=s.x-Math.sin(s.vd||s.th)*1.9-(s.lean||0)*.25, ez=s.z-back; GC.x=k?GC.x+(tx-GC.x)*e(6.5):tx;
-      const ey=Math.max(gy(GC.x,ez)+1.75, gy(s.x,s.z)+2.55+back*pitchAt(s.z)*.42), ly=gy(s.x,s.z+8)-.35+(s.air||0)*.6; GC.y=k?GC.y+(ey-GC.y)*e(8):ey; GC.ly=k?GC.ly+(ly-GC.ly)*e(5):ly; GC.f=k?GC.f+((1.34-.24*vk)-GC.f)*e(3):1.34; GROLL=k?GROLL+((s.lean||0)*.055-GROLL)*e(5):0; GC.lx=k?GC.lx+(Math.sin(s.th)*2.3-GC.lx)*e(5):0; GC.init=1;
-      const lx=GC.x+(s.x-GC.x)*.86+GC.lx, dx=lx-GC.x, dy=GC.ly-GC.y, dz=back+8, q=vk*.010+(R.shake||0)*.05+Math.min(.05,Math.abs(s.slip||0)*.05);
-      C={x:GC.x+Math.sin(tn*31)*q,y:GC.y+Math.sin(tn*37+1)*q,z:ez,yaw:Math.atan2(dx,dz),pitch:Math.atan2(-dy,Math.hypot(dx,dz)),f:Math.min(W,H)*GC.f,roll:GROLL,W,H}; }
+      // n = i sidled mot pistens riktning: kameran vrider sig med backen och släpar bara efter åkarens egna svängar
+      const k=GC.init?1:0, e=(r)=>k?1-Math.exp(-dt*r):1, vk=clamp((s.v-6)/16,0,1), back=5.5+vk*.9, dr=dirAt(s.z+7); GC.d=k?GC.d+(dr-GC.d)*e(4):dr;
+      const cd=Math.cos(GC.d), sd=Math.sin(GC.d), sn=(s.x-mid(s.z))*Math.cos(dirAt(s.z)), tl=sn-Math.sin((s.vd||s.th)-GC.d)*1.9-(s.lean||0)*.25; GC.n=k?GC.n+(tl-GC.n)*e(6.5):tl;
+      const at=(f,n)=>[s.x+sd*f+cd*(n-sn), s.z+cd*f-sd*(n-sn)], [ex,ez]=at(-back,GC.n), af=at(8,sn);
+      const ey=Math.max(gy(ex,ez)+1.75, gy(s.x,s.z)+2.55+back*pitchAt(s.z)*.42), ly=gy(af[0],af[1])-.35+(s.air||0)*.6; GC.y=k?GC.y+(ey-GC.y)*e(8):ey; GC.ly=k?GC.ly+(ly-GC.ly)*e(5):ly; GC.f=k?GC.f+((1.34-.24*vk)-GC.f)*e(3):1.34; GROLL=k?GROLL+((s.lean||0)*.055-GROLL)*e(5):0; GC.lx=k?GC.lx+(Math.sin(s.th-GC.d)*2.3-GC.lx)*e(5):0; GC.init=1;
+      const dx=(sn-GC.n)*.86+GC.lx, dy=GC.ly-GC.y, dz=back+8, q=vk*.010+(R.shake||0)*.05+Math.min(.05,Math.abs(s.slip||0)*.05);
+      C={x:ex+Math.sin(tn*31)*q,y:GC.y+Math.sin(tn*37+1)*q,z:ez,yaw:GC.d+Math.atan2(dx,dz),pitch:Math.atan2(-dy,Math.hypot(dx,dz)),f:Math.min(W,H)*GC.f,roll:GROLL,W,H}; }
     lastYH=H/2-C.f*Math.tan(C.pitch);
     const B=SLGL.dyn().reset(), zA=s.z-200, zB=s.z+420, dec=GDEC.b||(GDEC.b=new SLGL.Builder(8000)); dec.reset();
     for(const gs of R.C.gates) for(const g of gs) if(g.zmax>zA&&g.zmin<zB) glGate(B,g);

@@ -44,7 +44,7 @@ const MOUNTAIN = (() => {
     for (let j = 0; j < nz; j++) for (let c = 0; c < MX; c++) { const k = c >> 1; H[j * 2 * MX + c] = c & 1 ? cu(at(k - 1, j), at(k, j), at(k + 1, j), at(k + 2, j)) : at(k, j); }
     for (let j = 1; j < MZ; j += 2) for (let c = 0; c < MX; c++) { const g = k => H[clamp(k, 0, MZ - 1) * MX + c]; H[j * MX + c] = j < 2 || j > MZ - 4 ? (g(j - 1) + g(j + 1)) / 2 : cu(g(j - 3), g(j - 1), g(j + 1), g(j + 3)); }
     const s = B.steg / 2, x1 = B.x0 + (MX - 1) * s, z1 = B.z0 + (MZ - 1) * s;
-    return { ins: (x, z) => Math.min(x - B.x0, z - B.z0, x1 - x, z1 - z), at(x, z) { const u = clamp((x - B.x0) / s, 0, MX - 1.001), v = clamp((z - B.z0) / s, 0, MZ - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * MX + i; return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + MX] * (1 - a) + H[k + MX + 1] * a) * b; } };
+    return { ins: (x, z) => Math.min(x - B.x0, z - B.z0, x1 - x, z1 - z), yta(x, z) { const u = clamp((x - B.x0) / s, 0, MX - 1.001), v = clamp((z - B.z0) / s, 0, MZ - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * MX + i; return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + MX] * (1 - a) + H[k + MX + 1] * a) * b; } };
   }
   // mjuk kurva (kubisk b-spline) genom värden med jämna mellanrum
   const bspl = (A, z0, st) => z => { const t = clamp((z - z0) / st, 0, A.length - 1), i = Math.min(A.length - 1, t | 0), f = t - i, g = k => A[clamp(i + k, 0, A.length - 1)], f2 = f * f, f3 = f2 * f; return (g(-1) * (1 - 3 * f + 3 * f2 - f3) + g(0) * (4 - 6 * f2 + 3 * f3) + g(1) * (1 + 3 * f + 3 * f2 - 3 * f3) + g(2) * f3) / 6; };
@@ -53,7 +53,7 @@ const MOUNTAIN = (() => {
     const B = BACKDATA[vid], a = B.omr, O = OMR[a], p = PIST[vid], [fx, fz] = B.mal, [dx, dz] = B.d, rx = -dz, rz = dx, zFin = B.zFin, S = snow(B), mid = bspl(B.mitt, B.z[0], B.z[1]), half = bspl(B.halv, B.z[0], B.z[1]);
     // mellan backens koordinater och kartans (meter öster och söder om dalstationen)
     const mapX = (x, z) => fx + rx * x + dx * (z - zFin), mapZ = (x, z) => fz + rz * x + dz * (z - zFin), game = (X, Z) => [(X - fx) * rx + (Z - fz) * rz, (X - fx) * dx + (Z - fz) * dz + zFin];
-    function H(x, z) { const d = S.ins(x, z); if (d >= 24) return S.at(x, z); if (!TERR.ready(a)) return S.at(x, z); const f = TERR.H(a, mapX(x, z), mapZ(x, z)); return d <= 0 ? f : f + (S.at(x, z) - f) * sm(d / 24); }
+    function H(x, z) { const d = S.ins(x, z); if (d >= 24) return S.yta(x, z); if (!TERR.ready(a)) return S.yta(x, z); const f = TERR.H(a, mapX(x, z), mapZ(x, z)); return d <= 0 ? f : f + (S.yta(x, z) - f) * sm(d / 24); }
     const isLake = (x, z) => O.sjo && Math.abs(x) < 9000 && z < 9000 ? H(x, z) < O.sjo : TERR.ready(a) && TERR.water(a, mapX(x, z), mapZ(x, z));
     const gap = TERR.gap(a);
     // skog: enligt höjden, borta i nedfarter, liftgator, på sjön och kring husen
