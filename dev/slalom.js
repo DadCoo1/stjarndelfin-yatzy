@@ -30,28 +30,34 @@ const SLALOM = (()=>{
   const venueOf=g=>MOUNTAIN.VENUES[g&&g.venue]?g.venue:'bj';
 
   /* ---------- terrängen: tabeller per meter, tagna ur fjällmodellen ---------- */
-  let T=null;   // {N, pitch[], y[], mid[], half[], kind[], trees[], crowd[], net[], M, z0, H0, Lr, drop}
+  let T=null;   // {N, pitch[], y[], mid[], half[], th[], len[], kind[], trees[], crowd[], net[], M, z0, H0, Lr, drop}
   function terrain(g){
     const M=MOUNTAIN.get(venueOf(g)), par=!!g.par, drop=M.p.race[g.disc+(par?'p':'')], z0=M.zOfDrop(drop), Lr=M.zFin-z0, N=Math.ceil(Lr)+260, H0=M.elev(z0);
-    const pitch=new Float32Array(N), half=new Float32Array(N), y=new Float32Array(N), mid=new Float32Array(N), trees=new Float32Array(N), tilt=new Float32Array(N), kind=new Array(N), crowd=new Uint8Array(N), net=new Uint8Array(N);
-    for(let k=0;k<N;k++){ const zw=z0+k; mid[k]=M.mid(zw); y[k]=M.elev(zw)-H0; half[k]=M.half(zw)+(par?7:0); tilt[k]=M.tilt(zw)*Math.min(1,Math.max(0,(Lr-20-k)/60)); }
+    const pitch=new Float32Array(N), half=new Float32Array(N), y=new Float32Array(N), mid=new Float32Array(N), th=new Float32Array(N), len=new Float32Array(N), trees=new Float32Array(N), kind=new Array(N), crowd=new Uint8Array(N), net=new Uint8Array(N);
+    for(let k=0;k<N;k++){ const zw=z0+k; mid[k]=M.mid(zw); y[k]=M.elev(zw)-H0; half[k]=M.half(zw)+(par?7:0); }
+    // pistens riktning (vinkeln mot z-axeln, + = åt höger) och längden längs mittlinjen
+    for(let k=0;k<N;k++){ const a=Math.max(0,k-1), b=Math.min(N-1,k+1); th[k]=Math.atan((mid[b]-mid[a])/(b-a)); len[k]=k?len[k-1]+Math.hypot(1,mid[k]-mid[k-1]):0; }
     for(let k=0;k<N;k++){ pitch[k]=Math.max(0, k<N-1 ? y[k]-y[k+1] : pitch[k-1]);
       trees[k]=Math.max(M.forest(mid[k]+half[k]+14,z0+k), M.forest(mid[k]-half[k]-14,z0+k));
       crowd[k]= k<24 || (k>Lr-140 && k<Lr+70) ? 1 : 0; }
     for(let k=0;k<N;k++){ kind[k]= pitch[k]>.37 ? 'steep' : trees[k]>.6 ? 'forest' : 'open'; net[k]= crowd[k] || pitch[k]>.36 ? 1 : 0; }
-    // höjderna runt pisten räknas ut en gång per åk (rutnät 8 × 4 m, ±320 m från mittlinjen) – att fråga fjällmodellen varje bildruta är för dyrt
-    const HX=81, HZ=Math.ceil(N/4)+1, hg=new Float32Array(HX*HZ); for(let j=0;j<HZ;j++){ const zz=j*4, m=M.mid(z0+zz); for(let i=0;i<HX;i++) hg[j*HX+i]=M.H(m+(i-40)*8,z0+zz)-H0; }
-    return {N,pitch,y,mid,half,tilt,kind,trees,crowd,net,M,z0,H0,Lr,drop,hg,HX,HZ,rows:new Map()};
+    // liftens stolpar och husen intill backen står där de står på riktigt
+    const lifts=[], houses=[], D=M.D, by=x=>Math.abs(x)<300;
+    for(const l of D.lifts){ if(l.t==='kabin') continue; const L=Math.hypot(l.b[0]-l.a[0],l.b[1]-l.a[1]), n=Math.max(2,Math.round(L/44)), pt=q=>[l.a[0]+(l.b[0]-l.a[0])*q/n, l.a[1]+(l.b[1]-l.a[1])*q/n-z0], ok=([x,z])=>z>-110&&z<N-4&&by(x-mid[clamp(Math.round(z),0,N-1)]);
+      for(let q=0;q<n;q++){ const a=pt(q), b=pt(q+1); if(!ok(a)||!ok(b)) continue; const k=clamp(Math.round(a[1]),0,N-1); lifts.push({t:'lift',x:a[0],z:a[1],x2:b[0],z2:b[1],stol:l.t!=='ankar',bas:q===0,n:l.n,fri:Math.abs(a[0]-mid[k])<half[k]+2.5}); } }
+    for(const [x,z,s,ry] of D.houses){ const zl=z-z0; if(zl>-100&&zl<N-8&&by(x-mid[clamp(Math.round(zl),0,N-1)])&&Math.abs(x-mid[clamp(Math.round(zl),0,N-1)])>half[clamp(Math.round(zl),0,N-1)]*(zl>Lr+30?0:1)+s*2) houses.push({t:'house',x,z:zl,w:clamp(s*3.4,6,26),dp:clamp(s*2.1,5,15),h:s>4?5.4:3.4,ry:-ry,col:['#8f2a1e','#9b2c20','#5b4636','#c9b48a'][Math.floor(Math.abs(x*7+z))%4]}); }
+    if(M.p.idet){ const st=lifts.find(l=>l.bas&&/Björnliften/.test(l.n)), o=st&&houses.slice().sort((a,b)=>Math.hypot(a.x-st.x,a.z-st.z)-Math.hypot(b.x-st.x,b.z-st.z))[0]; if(o){ o.sign='BJÖRNIDET'; o.tower=1; o.col='#8f2a1e'; } }
+    return {N,pitch,y,mid,half,th,len,kind,trees,crowd,net,M,z0,H0,Lr,drop,lifts,houses,rows:new Map()};
   }
   const at=(arr,z)=>{ const n=T.N-1; if(z<=0) return arr[0]; if(z>=n) return arr[n]; const i=Math.floor(z), f=z-i; return arr[i]+(arr[i+1]-arr[i])*f; };
-  const mid=z=>at(T.mid,z), elev=z=>at(T.y,z), pitchAt=z=>at(T.pitch,z), halfAt=z=>at(T.half,z);
-  // markens höjd var som helst: pisten är pistad och jämn, utanför den tar fjället över
-  // pisten är pistad men inte platt: den lutar lite i sidled och har mjuka rullar, precis som en riktig backe
-  function gy(x,z){ const m=mid(z), hw=halfAt(z), dx=x-m, d=Math.abs(dx)-hw, zw=z+T.z0, fin=Math.min(1,Math.max(0,(T.Lr-20-z)/60)), cx=d>0?Math.sign(dx)*hw:dx,
-      e=elev(z)+at(T.tilt,z)*cx+(T.M.roll(m+cx,zw)-T.M.roll(m,zw))*fin;
-    if(d<=0) return e; const h=hAt(dx,z); return d>=14 ? h : e+(h-e)*(d/14); }
-  function hAt(dx,z){ const fi=dx/8+40, fj=z/4; if(fi<0||fi>=T.HX-1||fj<0||fj>=T.HZ-1) return T.M.H(mid(z)+dx,z+T.z0)-T.H0;
-    const i=fi|0, j=fj|0, u=fi-i, v=fj-j, g=T.hg, k=j*T.HX+i; return (g[k]*(1-u)+g[k+1]*u)*(1-v)+(g[k+T.HX]*(1-u)+g[k+T.HX+1]*u)*v; }
+  const mid=z=>at(T.mid,z), elev=z=>at(T.y,z), pitchAt=z=>at(T.pitch,z), halfAt=z=>at(T.half,z), dirAt=z=>at(T.th,z);
+  /* Pistens egna koordinater: s = meter längs mittlinjen, n = meter åt höger om den, vinkelrätt mot pistens riktning.
+     Banan sätts och åklinjen räknas där, så att portarna står tvärs över pisten även när den svänger. */
+  const lenAt=z=>z<=0?z*Math.hypot(1,T.mid[1]-T.mid[0]):at(T.len,z);
+  function zAt(s){ const A=T.len, n=T.N-1; if(s<=0) return s/(A[1]||1); if(s>=A[n]) return n; let a=0, b=n; while(b-a>1){ const m=(a+b)>>1; if(A[m]<=s) a=m; else b=m; } return a+(s-A[a])/(A[b]-A[a]); }
+  function pt(n,s){ const z=zAt(s), t=dirAt(z); return {x:mid(z)+n*Math.cos(t), z:z-n*Math.sin(t)}; }
+  // markens höjd var som helst: den uppmätta snöytan i backen, fjället utanför
+  const gy=(x,z)=>T.M.H(x,z+T.z0)-T.H0;
 
   /* ---------- bansättning ---------- */
   // bansättarna och deras stilar: pct = var i regelns spann antalet riktningsändringar hamnar, sw = sidled, vary = hur mycket rytmen varierar
@@ -60,19 +66,24 @@ const SLALOM = (()=>{
     {k:'fart',name:'fartfylld och flytande',pct:.1,sw:.87,vary:.45,combo:.25,chg:.1},{k:'lekfull',name:'lekfull med rytmbyten',pct:.55,sw:1,vary:1,combo:.8,chg:.32}];
   const RULES={ gs:{lo:.13,hi:.17,dmin:10,dmax:27,wmin:4,wmax:8}, sl:{lo:.32,hi:.38,tol:3,dmin:6,dmax:13,wmin:4,wmax:6,hair:4,vert:2} };
   // en port: a,b = stängernas fötter {x,z}; aim = idealt passage-ställe
-  function mkGate(a,b,col,type,aim){ return {a,b,col,type,aim, zmin:Math.min(a.z,b.z), zmax:Math.max(a.z,b.z), pass:null, hit:0}; }
+  // o: samma port i pistens koordinater (x = n, z = s), th: portens vridning. zmin/zmax är portens läge nedför backen
+  function mkGate(a,b,col,type,aim){ return {a,b,col,type,aim, pass:null, hit:0}; }
+  function place(g){ const P=q=>pt(q.x,q.z), o={a:g.a,b:g.b,aim:g.aim,turn:g.turn}, a=P(o.a), b=P(o.b), t=P(o.turn); g.o=o; g.a=a; g.b=b; g.turn=t; g.aim=P(o.aim); g.th=g.type==='closed'?Math.atan2(b.x-a.x,b.z-a.z):dirAt(zAt(o.turn.z)); g.len=g.type==='closed'?Math.hypot(b.x-a.x,b.z-a.z):0; g.wid=g.type==='closed'?0:Math.hypot(b.x-a.x,b.z-a.z);
+    g.sn=Math.sin(g.th); g.cs=Math.cos(g.th); g.zmin=Math.min(t.z,g.type==='closed'?a.z:t.z); g.zmax=Math.max(t.z,g.type==='closed'?b.z:t.z); return g; }
+  // punkten sedd från porten: [åt höger om käppen a, nedför från den]
+  const loc=(g,x,z)=>[(x-g.a.x)*g.cs-(z-g.a.z)*g.sn, (x-g.a.x)*g.sn+(z-g.a.z)*g.cs], glob=(g,u,v)=>({x:g.a.x+u*g.cs+v*g.sn, z:g.a.z-u*g.sn+v*g.cs});
   function setCourse(g){
     T=terrain(g);
     const seed=runSeed(g), d=DISC[g.disc], par=!!g.par, Lr=T.Lr, drop=T.drop, RU=RULES[g.disc], GS=g.disc==='gs';
     const r0=rng(seed^0x51ed), st=STYLES[Math.floor(r0()*STYLES.length)], setter=SETTERS[Math.floor(r0()*SETTERS.length)];
-    const lanes = par ? [-8.5, 8.5] : [0], fx=(z,L)=>mid(z)+L;
-    const lead = GS?30:26, tail = GS?34:22, avail=Lr-lead-tail;
+    const lanes = par ? [-8.5, 8.5] : [0], fx=(s,L)=>L, pS=s=>{ const z=zAt(s); return pitchAt(z)*Math.cos(dirAt(z)); }, hS=s=>{ const z=zAt(s); return halfAt(z)*Math.cos(dirAt(z)); };
+    const MD = par?25.6:26.4, lead = GS?30:26, tail = GS?34:22, avail=lenAt(Lr)-lead-tail;
     // antal riktningsändringar ur fallhöjden, inom regelns spann; stilen avgör var i spannet
     let n=Math.round(drop*lerp(RU.lo,RU.hi,par?.15:clamp(st.pct+(r0()-.5)*.25,0,1)));
     n=clamp(n,Math.ceil(drop*RU.lo),Math.floor(drop*RU.hi));
     if(GS) while(avail/n>24.5 && n<Math.floor(drop*RU.hi)) n++;
     else while(avail/n>10.3 && n<Math.floor(drop*RU.hi)+RU.tol) n++;
-    const zOf=i=>lead+i*avail/n, pit=i=>pitchAt(zOf(i)), crest=i=>pitchAt(zOf(i)+10)-pitchAt(zOf(i)-10);
+    const zOf=i=>lead+i*avail/n, pit=i=>pS(zOf(i)), crest=i=>pS(zOf(i)+10)-pS(zOf(i)-10);
     /* Banan sätts i "fraser" på några portar, som en riktig bansättare tänker: jämn rytm, öppna upp (längre och rakare),
        dra ihop (tätare och tvärare, för att ta ned farten före ett brant parti eller ett krön), runda svängar tvärs backen i branten,
        rakt och fort på flacken, och ojämn rytm där varannan sväng är tvär och varannan rak. Terrängen och stilen väger valet. */
@@ -92,7 +103,7 @@ const SLALOM = (()=>{
       // kombinationer: aldrig bland de första/sista fem portarna, helst inte i det brantaste eller på ett krön
       plan=new Array(n).fill('o');
       if(!par){
-        const bad=i=>pit(i)>.38 || Math.abs(crest(i))>.09 || Math.abs(mid(zOf(i)+12)-mid(zOf(i)-12))>1.7;     // inte i brant, på krön eller där backen svänger
+        const bad=i=>pit(i)>.38 || Math.abs(crest(i))>.09 || Math.abs(dirAt(zAt(zOf(i)+12))-dirAt(zAt(zOf(i)-12)))>.13;     // inte i brant, på krön eller där backen svänger
         const put=(type,len)=>{ let best=-1, bs=9; for(let t=0;t<24;t++){ const i=5+Math.floor(r0()*(n-10-len)); if(!plan.slice(i-2,i+len+2).every(x=>x==='o')) continue; const sc=(bad(i)?1:0)+(bad(i+len)?1:0)+r0()*.5; if(sc<bs){ bs=sc; best=i; } } if(best<0) return 0; for(let k=0;k<len;k++) plan[best+k]=type; return 1; };
         const nv=clamp(Math.round(.6+st.combo*1.2+(r0()-.5)),1,RU.vert), nh=clamp(Math.round(1.2+st.combo*2.4+(r0()-.5)),1,RU.hair), nl=1+Math.floor(r0()*2.6);
         for(let k=0;k<nv;k++) vert+=put('v',3+Math.floor(r0()*2));      // vertikal: 3–4 stängda portar
@@ -113,21 +124,21 @@ const SLALOM = (()=>{
         const t={x:fx(zz,0)+side*off,z:zz}; if(measure) note(prevTurn,t); prevTurn=t; col=col==='r'?'b':'r'; };
       if(GS){
         for(;i<n;i++){
-          const p=pitchAt(z+12), steep=clamp((p-.18)/.3,0,1), sp=spec[i];
+          const p=pS(z+12), steep=clamp((p-.18)/.3,0,1), sp=spec[i];
           // i brant terräng: mer i sidled och kortare mellan portarna (så hålls farten nere); på flacken rakare och längre
           let dist=22*lerp(1.07,.92,steep)*sp.d*(1+(r()-.5)*.1), off=(lerp(2.7,4.5,steep)+(r()-.5)*.8)*sp.o*st.sw*(par?.85:1);
           dist=clamp(dist*k,12,26);
           if(i===0) off=Math.min(off,3);
-          off=clamp(off,1.2,Math.min(dist*.27+.4, halfAt(z+dist)-6));          // inga tvära svängar, och aldrig ut mot pistkanten
-          let zn=z+dist; if(pitchAt(zn+3)-pitchAt(zn-9)>.09) zn-=Math.min(5,dist-12);        // porten sätts på krönet, inte gömd bakom det
-          const lat=prevTurn?Math.abs(fx(zn,0)+side*off-prevTurn.x):0; if(prevTurn&&Math.hypot(zn-prevTurn.z,lat)>26.6) zn=prevTurn.z+Math.sqrt(26.6*26.6-lat*lat);
+          off=clamp(off,1.2,Math.min(dist*.27+.4, hS(z+dist)-6));          // inga tvära svängar, och aldrig ut mot pistkanten
+          let zn=z+dist; if(pS(zn+3)-pS(zn-9)>.09) zn-=Math.min(5,dist-12);        // porten sätts på krönet, inte gömd bakom det
+          const lat=prevTurn?Math.abs(fx(zn,0)+side*off-prevTurn.x):0; if(prevTurn&&Math.hypot(zn-prevTurn.z,lat)>MD) zn=prevTurn.z+Math.sqrt(MD*MD-lat*lat);
           z=zn; gsGate(z,off,4.2+r()*3.6);
-          if(sp.delay){ const dz2=clamp(12.5*k,11.5,14), off2=Math.min(off+2.4+r()*.8, halfAt(z+dz2)-5); z+=dz2; gsGate(z,off2,4.2+r()*3); }
+          if(sp.delay){ const dz2=clamp(12.5*k,11.5,14), off2=Math.min(off+2.4+r()*.8, hS(z+dz2)-5); z+=dz2; gsGate(z,off2,4.2+r()*3); }
           side=-side;
         }
       } else {
         while(i<n){
-          const p=pitchAt(z+6), steep=clamp((p-.18)/.3,0,1), sp=spec[i];
+          const p=pS(z+6), steep=clamp((p-.18)/.3,0,1), sp=spec[i];
           if(plan[i]==='o'||plan[i]==='L'){
             const long=plan[i]==='L';
             let off=(lerp(1.35,2.35,steep)+(r()-.5)*.5)*sp.o*st.sw;
@@ -165,37 +176,40 @@ const SLALOM = (()=>{
     }
     let k=1, res=null; for(let it=0;it<8;it++){ res=build(k,false); const e=res.end-lead; if(Math.abs(e-avail)<3) break; k=clamp(k*avail/e,.55,1.6); }
     res=build(k,true);
-    const L=Math.max(Lr, res.end+12);
+    const L=Math.max(Lr, zAt(res.end+12)); for(const l of res.out) l.forEach(place);
+    info.min=99; info.max=0; for(let i=1;i<res.out[0].length;i++) note(res.out[0][i-1].turn,res.out[0][i].turn);
     const figs=Object.keys(used).map(f=>FIG[f]); if(dels||longs) figs.push('banan'); if(hair) figs.push('hårnål'); if(vert) figs.push('vertikal');
     return {d, gates:res.out, lanes, L, info:{n, gates:res.out[0].length, drop:Math.round(drop), pct:Math.round(n/drop*1000)/10, setter, style:st.name, figs, hair, vert, longs, dels, min:info.min, max:info.max, len:Math.round(L), venue:venueOf(g)}};
   }
   /* ---------- åklinjen ---------- */
   // Svängarnas ytterlägen: strax utanför vändkäppen. I hårnålar och vertikaler ligger de vid käpparna, varannan på var sida,
   // så att linjen korsar käppraden mitt i varje stängd port. u() ger avståndet från käppen: 0 = tätt intill, 1 = långt ut.
-  function apexes(C,k,u){ const gs=C.gates[k], gsl=C.d.panel, L0=C.lanes[k]||0, Q=[{z:-4,x:mid(0)+L0}], off=c=>(gsl?.75:.45)+u()*(c?.35:gsl?1.5:.6), add=(x,z,sd,c)=>Q.push({x:x+sd*off(c),z,side:sd});
-    gs.forEach((g,i)=>{ if(g.type!=='closed'){ add(g.turn.x,g.turn.z,g.side||1); return; } const f=g.from||1, pv=gs[i-1], nx=gs[i+1], row=q=>q&&q.type==='closed'&&q.a.x===g.a.x;
-      if(!row(pv)) add(g.a.x,g.zmin,f,1); add(g.a.x,row(nx)?(g.zmax+nx.zmin)/2:g.zmax,-f,1); });
-    Q.push({z:C.L+14,x:mid(C.L)+L0}); const n=Q.length, D=[]; for(let i=0;i<n-1;i++) D.push((Q[i+1].x-Q[i].x)/(Q[i+1].z-Q[i].z));
-    for(let i=0;i<n;i++) Q[i].m=i&&i<n-1&&D[i-1]*D[i]>0?2*D[i-1]*D[i]/(D[i-1]+D[i]):0;      // rakt nedför i ytterläget, aldrig förbi det: linjen kan inte hamna på fel sida om käppen
+  // Allt räknas i pistens koordinater (x = n, z = s); linePts ger punkter i världen.
+  function apexes(C,k,u){ const gs=C.gates[k], gsl=C.d.panel, L0=C.lanes[k]||0, E=lenAt(C.L)+14, Q=[{z:-4,x:L0}], off=c=>(gsl?.75:.45)+u()*(c?.35:gsl?1.5:.6), add=(x,z,sd,c)=>Q.push({x:x+sd*off(c),z,side:sd});
+    gs.forEach((g,i)=>{ const o=g.o; if(g.type!=='closed'){ add(o.turn.x,o.turn.z,g.side||1); return; } const f=g.from||1, pv=gs[i-1], nx=gs[i+1], row=q=>q&&q.type==='closed'&&q.o.a.x===o.a.x&&Math.abs(q.o.turn.z-o.turn.z)<9;
+      if(!row(pv)) add(o.a.x,o.a.z,f,1); add(o.a.x,row(nx)?(o.b.z+nx.o.a.z)/2:o.b.z,-f,1); });
+    Q.push({z:E,x:L0}); const n=Q.length, D=[]; for(let i=0;i<n-1;i++) D.push((Q[i+1].x-Q[i].x)/(Q[i+1].z-Q[i].z));
+    for(let i=0;i<n;i++) Q[i].m=i&&i<n-1&&D[i-1]*D[i]>0?2*D[i-1]*D[i]/(D[i-1]+D[i]):0;      // längs pisten i ytterläget, aldrig förbi det: linjen kan inte hamna på fel sida om käppen
     return Q; }
-  // punkter längs linjen mellan z0 och z1: [x, z, lutning i sidled]
-  function linePts(Q,z0,z1,step){ const o=[]; z0=Math.max(z0,Q[0].z); z1=Math.min(z1,Q[Q.length-1].z); const n=Math.max(1,Math.ceil((z1-z0)/step)); let i=0;
-    for(let k=0;k<=n;k++){ const z=z0+(z1-z0)*k/n; while(i<Q.length-2&&z>Q[i+1].z) i++; const a=Q[i], b=Q[i+1], h=b.z-a.z, t=(z-a.z)/h, t2=t*t, t3=t2*t;
-      o.push([a.x*(2*t3-3*t2+1)+b.x*(3*t2-2*t3)+h*(a.m*(t3-2*t2+t)+b.m*(t3-t2)), z, (b.x-a.x)*6*(t-t2)/h+a.m*(3*t2-4*t+1)+b.m*(3*t2-2*t)]); } return o; }
+  // punkter längs linjen mellan s0 och s1 (meter längs pisten): [x, z, lutning i sidled dx/dz, s]
+  function lineS(Q,s0,s1,step){ const o=[]; s0=Math.max(s0,Q[0].z); s1=Math.min(s1,Q[Q.length-1].z); const n=Math.max(1,Math.ceil((s1-s0)/step)); let i=0;
+    for(let k=0;k<=n;k++){ const s=s0+(s1-s0)*k/n; while(i<Q.length-2&&s>Q[i+1].z) i++; const a=Q[i], b=Q[i+1], h=b.z-a.z, t=(s-a.z)/h, t2=t*t, t3=t2*t, p=pt(a.x*(2*t3-3*t2+1)+b.x*(3*t2-2*t3)+h*(a.m*(t3-2*t2+t)+b.m*(t3-t2)),s);
+      o.push([p.x,p.z,Math.tan(dirAt(p.z)+Math.atan((b.x-a.x)*6*(t-t2)/h+a.m*(3*t2-4*t+1)+b.m*(3*t2-2*t))),s]); } return o; }
+  const linePts=(Q,z0,z1,step)=>lineS(Q,lenAt(z0),lenAt(z1),step);
   // blå färg i snön: en mjuk båge genom varje sväng, bredast vid käppen och smal i ändarna. Ger listor med [vänsterkant, högerkant, längs 0–1]
-  function dyeArcs(C,k){ const Q=apexes(C,k,()=>0), gsl=C.d.panel, out=[]; for(let i=1;i<Q.length-1;i++){ const q=Q[i], A=Math.min(gsl?8.5:3.8,(q.z-Q[i-1].z)*.37), B=Math.min(gsl?7.5:3.4,(Q[i+1].z-q.z)*.37), P=linePts(Q,q.z-A,q.z+B,gsl?.55:.32);
-      out.push({z:q.z,z0:q.z-A,z1:q.z+B,q:P.map(([x,z,m])=>{ const e=z<q.z?(q.z-z)/A:(z-q.z)/B, w=(gsl?.17:.105)*(1-.72*e*e), l=Math.hypot(m,1); return {x,z,nx:w/l,nz:-w*m/l,e}; })}); } return out; }
+  function dyeArcs(C,k){ const Q=apexes(C,k,()=>0), gsl=C.d.panel, out=[]; for(let i=1;i<Q.length-1;i++){ const q=Q[i], A=Math.min(gsl?8.5:3.8,(q.z-Q[i-1].z)*.37), B=Math.min(gsl?7.5:3.4,(Q[i+1].z-q.z)*.37), P=lineS(Q,q.z-A,q.z+B,gsl?.55:.32);
+      out.push({z:zAt(q.z),z0:zAt(q.z-A),z1:zAt(q.z+B),q:P.map(([x,z,m,s])=>{ const e=s<q.z?(q.z-s)/A:(s-q.z)/B, w=(gsl?.17:.105)*(1-.72*e*e), l=Math.hypot(m,1); return {x,z,nx:w/l,nz:-w*m/l,e}; })}); } return out; }
   const lineCache=C=>C.line||(C.line=C.gates.map((gs,k)=>{ const r=rng(77+k*13); return {rut:[0,1,2].map(()=>apexes(C,k,()=>{ const v=r(); return v*v; })), dye:dyeArcs(C,k)}; }));
   // regelkontroll (används av testerna): returnerar en lista med avvikelser
   function checkCourse(C,g){ const RU=RULES[g.disc], I=C.info, bad=[], gs=C.gates[0];
     if(!g.par){ const lo=I.drop*RU.lo-(RU.tol||0)-.5, hi=I.drop*RU.hi+(RU.tol||0)+.5; if(I.n<lo||I.n>hi) bad.push(`antal ${I.n} utanför ${lo.toFixed(0)}–${hi.toFixed(0)}`); }
     if(I.min<RU.dmin-.01) bad.push('för tätt '+I.min.toFixed(2)); if(I.max>RU.dmax+.01) bad.push('för glest '+I.max.toFixed(2));
-    gs.forEach((q,i)=>{ if(q.type==='closed'){ const w=q.zmax-q.zmin; if(w<4||w>6) bad.push('stängd port '+w.toFixed(2)); if(i<5||i>gs.length-6) bad.push('kombination i början/slutet'); }
-      else if(q.type!=='single'){ const w=Math.abs(q.a.x-q.b.x); if(w<RU.wmin-.01||w>RU.wmax+.01) bad.push('portbredd '+w.toFixed(2)); } });
+    gs.forEach((q,i)=>{ if(q.type==='closed'){ const w=q.len; if(w<4||w>6) bad.push('stängd port '+w.toFixed(2)); if(i<5||i>gs.length-6) bad.push('kombination i början/slutet'); }
+      else if(q.type!=='single'){ const w=q.wid; if(w<RU.wmin-.05||w>RU.wmax+.05) bad.push('portbredd '+w.toFixed(2)); } });
     if(g.disc==='sl'){ if(I.hair>RU.hair) bad.push('för många hårnålar'); if(I.vert>RU.vert) bad.push('för många vertikaler'); if(gs[0].type==='closed'||gs[gs.length-1].type==='closed') bad.push('stängd port först/sist'); }
     const last=gs[gs.length-1]; if(Math.abs(last.aim.x-mid(last.aim.z))>halfAt(last.aim.z)*.45) bad.push('sista porten leder inte mot målets mitt');
     if(C.gates.some(l=>l.some(q=>Math.abs(q.turn.x-mid(q.turn.z))>halfAt(q.turn.z)-2.5))) bad.push('port för nära pistkanten');
-    const dz=[]; for(let i=1;i<gs.length;i++) if(gs[i].type!=='closed'&&gs[i-1].type!=='closed') dz.push(gs[i].turn.z-gs[i-1].turn.z); const mean=dz.reduce((a,b)=>a+b,0)/dz.length; I.spread=Math.sqrt(dz.reduce((a,b)=>a+(b-mean)*(b-mean),0)/dz.length)/mean; I.dzMin=Math.min(...dz); I.dzMax=Math.max(...dz);
+    const dz=[]; for(let i=1;i<gs.length;i++) if(gs[i].type!=='closed'&&gs[i-1].type!=='closed') dz.push(gs[i].o.turn.z-gs[i-1].o.turn.z); const mean=dz.reduce((a,b)=>a+b,0)/dz.length; I.spread=Math.sqrt(dz.reduce((a,b)=>a+(b-mean)*(b-mean),0)/dz.length)/mean; I.dzMin=Math.min(...dz); I.dzMax=Math.max(...dz);
     return bad; }
 
   // fröet för aktuellt åk: standardbanan är alltid densamma, annars nya frön per parti
@@ -204,10 +218,12 @@ const SLALOM = (()=>{
   /* ---------- åket ---------- */
   let R=null, cv=null, ctx=null, raf=0, lastT=0, W=360, H=640, sendT=0, pend={disc:'gs',par:false,pen:true,venue:'bj'}, fresh=false;
   const keys={}; let steer=0, drag=null;
+  // fjället runt omkring hämtas när slalom öppnas; kommer det efter starten byggs bara utsikten om, aldrig banan
+  function hamta(v){ const M=MOUNTAIN.get(v); if(!M.ready()) M.load().then(()=>{ if(T&&R&&G&&G.kind==='slalom'&&T.M===M){ T=terrain(G); GLW=null; } }).catch(()=>{}); }
   function newRun(){
-    const C=setCourse(G), me=meSeat();
+    hamta(venueOf(G)); const C=setCourse(G), me=meSeat();
     const lane=k=> G.par ? ((G.run||1)===2 ? 1-k : k) : 0;     // i parallell byter man bana till åk 2
-    const mkSk=(k,isAIsk)=>({k, lane:lane(k), x: mid(2)+(C.lanes[lane(k)]||0), z:2, v:0, th:0, om:0, t:0, done:false, dsq:false, missed:0, pen:0, gi:0, ai:isAIsk, lean:0, tuck:0, straight:0, plant:0, lastSign:0, trail:[], vd:null, air:0, vyr:0, flex:0, slip:0, block:0});
+    const p0=k=>pt(C.lanes[lane(k)]||0,2), mkSk=(k,isAIsk)=>({k, lane:lane(k), x:p0(k).x, z:p0(k).z, v:0, th:dirAt(2), om:0, t:0, done:false, dsq:false, missed:0, pen:0, gi:0, ai:isAIsk, lean:0, tuck:0, straight:0, plant:0, lastSign:0, trail:[], vd:null, air:0, vyr:0, flex:0, slip:0, block:0});
     const sk = G.par ? [mkSk(0,isAI(0)&&mode==='local'), mkSk(1,isAI(1)&&mode==='local')] : [mkSk(0,false)];
     R={gid:G.id+':'+(G.go||0), wx:WEATHER.pick(runSeed(G),true), wxs:WEATHER.mkState(), C, sk, me: G.par?me:0, cd:3.2, started:false, parts:[], shake:0, finishT:0, sent:false, cheer:1.5, beeped:-1, remote:null, split:null}; BDsize='';
   }
@@ -278,9 +294,10 @@ const SLALOM = (()=>{
 
   /* ---------- fysik ---------- */
   function crossed(g,px,pz,x,z){
-    if(g.type==='closed'){ if((px-g.a.x)*(x-g.a.x)>0) return null; const f=(g.a.x-px)/((x-px)||1e-6), zc=pz+(z-pz)*f; return (zc>=g.zmin-.35&&zc<=g.zmax+.35) ? Math.min(Math.abs(zc-g.zmin),Math.abs(zc-g.zmax)) : -1; }
-    if(pz>g.zmin||z<g.zmin) return null; const f=(g.zmin-pz)/((z-pz)||1e-6), xc=px+(x-px)*f, lo=Math.min(g.a.x,g.b.x), hi=Math.max(g.a.x,g.b.x);
-    return (xc>=lo-.35&&xc<=hi+.35) ? Math.min(Math.abs(xc-lo),Math.abs(xc-hi)) : -1;
+    const [u0,v0]=loc(g,px,pz), [u,v]=loc(g,x,z);
+    if(g.type==='closed'){ if(u0*u>0) return null; const f=-u0/((u-u0)||1e-6), vc=v0+(v-v0)*f; return (vc>=-.35&&vc<=g.len+.35) ? Math.min(Math.abs(vc),Math.abs(vc-g.len)) : -1; }
+    if(v0>0||v<0) return null; const f=-v0/((v-v0)||1e-6), uc=u0+(u-u0)*f, ub=loc(g,g.b.x,g.b.z)[0], lo=Math.min(0,ub), hi=Math.max(0,ub);
+    return (uc>=lo-.35&&uc<=hi+.35) ? Math.min(Math.abs(uc-lo),Math.abs(uc-hi)) : -1;
   }
   function physics(s,dt,input){
     const d=R.C.d, G0=9.81;
@@ -288,11 +305,11 @@ const SLALOM = (()=>{
       s.air=Math.max(0,(s.air||0)-dt*3); s.slip=0; s.flex=(s.flex||0)*Math.pow(.05,dt); return; }
     if(s.vd==null){ s.vd=s.th; s.air=0; s.vyr=0; s.flex=0; s.slip=0; s.block=0; }
     const air=s.air>.015;
-    const target = input*d.maxHead;
+    const dir=dirAt(s.z), target = clamp(dir+input*d.maxHead,-1.4,1.4);      // rakt fram = längs pisten, även när den svänger
     // skidorna vrids dit man styr; i luften går det trögt
     const om = clamp((target-s.th)*7, -d.turn, d.turn)*(air?.3:1);
     s.th += om*dt; s.om=om;
-    const p=pitchAt(s.z), sinP=p/Math.sqrt(1+p*p), cosP=1/Math.sqrt(1+p*p);
+    const p=pitchAt(s.z), cosP=1/Math.sqrt(1+p*p);
     // backens krökning: över ett krön blir åkaren lätt (mindre grepp) eller lättar helt från snön
     const dth=(Math.atan(pitchAt(s.z+Math.max(1.5,s.v*.1)))-Math.atan(p))/Math.max(1.5,s.v*.1)*s.v;      // rad/s, + = brantare
     const nrm=G0*cosP - s.v*dth;                                                                       // normalkraft per kg
@@ -304,13 +321,15 @@ const SLALOM = (()=>{
     // fartriktningen följer skidorna så fort kanterna greppar: skär man för hårt för farten sladdar skidorna
     const grip=d.grip*Math.min(1,.35+load*.7), slip0=s.th-s.vd, rate=grip/Math.max(s.v,4);
     const dvd=clamp(om+slip0*14,-rate,rate); s.vd+=dvd*dt; s.slip=s.th-s.vd;
-    if(!air){ const cs=(gy(s.x+.6,s.z)-gy(s.x-.6,s.z))/1.2; s.vd+=-G0*cs*Math.cos(s.vd)/Math.max(s.v,5)*dt*.8; s.cross=cs; }
+    if(!air){ const cs=(gy(s.x+.6,s.z)-gy(s.x-.6,s.z))/1.2; s.vd+=-G0*cs*Math.cos(s.vd)/Math.max(s.v,5)*dt*.8; }
     // fartställning: i storslalom på raka partier, i båda grenarna mot mål
     s.straight = Math.abs(om)<.25 ? s.straight+dt : 0;
     const wantTuck = (s.straight>.35 && s.v>8 && (d.panel || s.z>R.C.L-45)) ? 1 : 0;
     s.tuck += (wantTuck-s.tuck)*Math.min(1,dt*4);
     const upright=(1-s.tuck)*Math.min(1,Math.abs(om)/d.turn), sk=Math.min(1,Math.abs(s.slip)*2.4);
-    const a = G0*sinP*Math.cos(s.vd) - d.drag*(1-.4*s.tuck+.15*upright)*s.v*s.v - (air?0:d.fric*Math.abs(dvd)*s.v + sk*sk*s.v*.55) - (s.dragExtra||0);
+    // lutningen just dit skidorna bär: brant rakt nedför, flackare när man åker på skrå
+    const sx=Math.sin(s.vd), sz=Math.cos(s.vd), sl=(gy(s.x-sx,s.z-sz)-gy(s.x+sx,s.z+sz))/2, dive=sl/Math.sqrt(1+sl*sl);
+    const a = G0*dive - d.drag*(1-.4*s.tuck+.15*upright)*s.v*s.v - (air?0:d.fric*Math.abs(dvd)*s.v + sk*sk*s.v*.55) - (s.dragExtra||0);
     s.v = Math.max(0, s.v + a*dt);
     if(s.v<1.5) s.v=Math.min(1.5,s.v+dt*2);
     const pz=s.z, px=s.x;
@@ -330,11 +349,11 @@ const SLALOM = (()=>{
     const gs=R.C.gates[s.lane];
     let g=gs[s.gi];
     // slalom: handen går fram för att blocka käppen strax innan åkaren är framme
-    if(g && !d.panel && g.zmin-s.z<s.v*.16 && g.zmin>s.z && Math.abs(s.x-g.turn.x)<1.5) s.block=Math.max(s.block||0,.85);
+    if(g && !d.panel && g.zmin-s.z<s.v*.16 && g.zmin>s.z && Math.abs((s.x-g.turn.x)*g.cs-(s.z-g.turn.z)*g.sn)<1.5) s.block=Math.max(s.block||0,.85);
     while(g){
       const c=crossed(g,px,pz,s.x,s.z);
       if(c!==null && c>=0){ g.pass=true; recEv(s,g,true,c<.5); if(c<.5){ g.hit=1; g.hitT=performance.now(); s.v*=.975; s.block=1; if(s===meSk()) poleSfx(); } else if(c<1.05 && !d.panel && g.type!=='closed'){ g.hit=1; g.hitT=performance.now(); s.block=1; if(s===meSk()) poleSfx(); } s.gi++; }
-      else if(c===-1 && g.type!=='closed' || s.z>g.zmax+(g.type==='closed'?1.5:3)){ miss(s,g); s.gi++; }
+      else if(c===-1 && g.type!=='closed' || loc(g,s.x,s.z)[1]>g.len+(g.type==='closed'?1.5:3)){ miss(s,g); s.gi++; }
       else break;
       if(s===meSk() && s.gi===Math.floor(gs.length/2) && !R.split) R.split=s.t;
       g=gs[s.gi];
@@ -350,14 +369,14 @@ const SLALOM = (()=>{
   const AILV={easy:{gain:1.5,late:.5,slow:.45,cap:.78}, medium:{gain:1.55,late:.46,slow:.2,cap:.88}, hard:{gain:1.6,late:.43,slow:0,cap:1}};
   function aiInput(s,lv,dt){
     const P=AILV[lv]||AILV.medium, gs=R.C.gates[s.lane], d=R.C.d;
-    const g=gs[s.gi]; if(!g) return clamp((mid(s.z+20)-s.x)*.08,-.5,.5);
-    let tx=g.aim.x, tz=g.aim.z;
+    const dir=dirAt(s.z), g=gs[s.gi]; if(!g) return clamp((Math.atan2(mid(s.z+20)-s.x,20)-dir)*1.6,-.5,.5);
+    const [u,v]=loc(g,s.x,s.z); let [tu,tv]=loc(g,g.aim.x,g.aim.z);
     const nx=gs[s.gi+1], lead=s.v*(P.late+(d.panel?0:.07));
-    if(g.type==='closed'){ const dir=Math.sign(g.a.x-s.x)||1; tx=g.a.x+dir*1.15; tz=clamp(s.z+3, g.zmin+.8, g.zmax-.8); }
-    else if(nx && g.zmin-s.z < lead){ const f=1-(g.zmin-s.z)/lead; tx=tx+(nx.aim.x-tx)*f*.5; const lo=Math.min(g.a.x,g.b.x), hi=Math.max(g.a.x,g.b.x); tx=clamp(tx,lo+.6,hi-.6); }
-    const want=Math.atan2(tx-s.x, Math.max(1.2,tz-s.z));
+    if(g.type==='closed'){ tu=(Math.sign(-u)||1)*1.15; tv=clamp(v+3,.8,g.len-.8); }
+    else if(nx && -v < lead){ const f=1+v/lead, ub=loc(g,g.b.x,g.b.z)[0]; tu+=(nx.o.aim.x-g.o.aim.x)*f*.5; tu=clamp(tu,Math.min(0,ub)+.6,Math.max(0,ub)-.6); }
+    const want=g.th+Math.atan2(tu-u, Math.max(1.2,tv-v))-dir;
     // farten anpassas efter hur tvär nästa sväng är: v² / radie får inte överstiga kantgreppet (annars sladdar skidorna)
-    let vlim=d.vcap*P.cap; if(nx){ const lat=Math.max(.6,Math.abs(nx.aim.x-g.aim.x)), dzz=Math.max(3,nx.aim.z-g.aim.z), Rr=2*dzz*dzz/(9.87*lat); vlim=Math.min(vlim,Math.sqrt(d.grip*1.2*Rr)*(.9+.1*P.cap)); }
+    let vlim=d.vcap*P.cap; if(nx){ const lat=Math.max(.6,Math.abs(nx.o.aim.x-g.o.aim.x)), dzz=Math.max(3,nx.o.aim.z-g.o.aim.z), Rr=2*dzz*dzz/(9.87*lat); vlim=Math.min(vlim,Math.sqrt(d.grip*1.2*Rr)*(.9+.1*P.cap)); }
     s.dragExtra=(s.v>vlim?3.2:0)+P.slow;
     return clamp(want*P.gain/d.maxHead,-1,1);
   }
@@ -584,8 +603,6 @@ const SLALOM = (()=>{
         if(cr){ for(let k=0;k<3;k++) objs.push({z:z+k*1.6, t:'fan', x:m+sd*(hw+2.4+r()*2.6), v:Math.floor(r()*12), ph:r()*6}); }
         if(nt && zi%45===0) objs.push({z, t:'banner', x:m+sd*(hw+1.25), sd});
       }
-      // stollift längs öppna ytor
-      if(zi%40===0) objs.push({z, t:'lift', x:m+(T.M.p.lift||1)*(hw+(T.M.vid==='bj'?34:60))});
       T.rows.set(z,objs.slice(n0));
     }
     C.gates.forEach((gs,k)=>gs.forEach((g,i)=>{ if(!(g.zmax>zA-1&&g.zmin<zB)) return;
@@ -593,12 +610,11 @@ const SLALOM = (()=>{
         const me=meSk(); if(k===me.lane && i===me.gi) objs.push({z:(g.zmin+g.zmax)/2-.02, t:'arrow', g}); }
       else objs.push({z:g.zmax, t:'gate', g, i, k}); }));
     // spår från tidigare åkare och blå färg i svängarna (3D-grafiken ritar dem själv, se glBuild)
-    if(!DM||!glActive()) lineCache(C).forEach(l=>{ for(const Q of l.rut) for(let i=1;i<Q.length;i++) if(Q[i].z>zA&&Q[i-1].z<zB) objs.push({z:Q[i].z, t:'rut', Q, z0:Math.max(Q[i-1].z,zA), z1:Math.min(Q[i].z,zB)});
+    if(!DM||!glActive()) lineCache(C).forEach(l=>{ for(const Q of l.rut) for(let i=1;i<Q.length;i++){ const a=zAt(Q[i-1].z), b=zAt(Q[i].z); if(b>zA&&a<zB) objs.push({z:b, t:'rut', Q, z0:Math.max(a,zA), z1:Math.min(b,zB)}); }
       for(const d of l.dye) if(d.z1>zA&&d.z0<zB) objs.push({z:d.z+.01, t:'dye', q:d.q}); });
     objs.push({z:C.L, t:'finish'});
-    if(T.M.p.idet){ const L0=T.Lr, m0=mid(L0+100);     // Björnidet: värmestugan med speakertornet vid sjön, liftens dalstation, stugor
-      [{z:L0+112,x:m0+62,w:17,dp:9,h:4.6,tower:1,sign:'BJÖRNIDET'},{z:L0+86,x:m0-74,w:8,dp:6,h:3.6,col:'#475569',sign:'BJÖRNLIFTEN'},{z:L0+128,x:m0-18,w:7,dp:5,h:3,col:'#8b5a2b'},{z:L0+70,x:m0+96,w:9,dp:7,h:3.4},{z:L0+98,x:m0-120,w:9,dp:7,h:3.4},{z:L0+40,x:m0+118,w:8,dp:6,h:3.2}]
-        .forEach(h=>{ if(h.z>zA&&h.z<zB) objs.push({t:'house',...h}); }); }
+    for(const l of T.lifts) if(l.z>zA&&l.z<zB) objs.push(l);
+    for(const h of T.houses) if(h.z>zA&&h.z<zB) objs.push(h);
     R.sk.forEach(o=>{ if(o!==s && o.z>zA && o.z<zB) objs.push({z:o.z, t:'skier', sk:o}); });
     objs.sort((a,b)=>b.z-a.z);
     return objs;
@@ -625,10 +641,10 @@ const SLALOM = (()=>{
       if(ha>6){ ctx.save(); ctx.fillStyle='#e11d48'; ctx.font=`800 ${Math.max(6,ha*.6)}px system-ui`; ctx.textAlign='center'; ctx.textBaseline='middle'; const txt=T.M.p.banner[Math.floor(o.z/45)%4];
         ctx.translate((a1[0]+b1[0]+a2[0]+b2[0])/4,(a1[1]+b1[1]+a2[1]+b2[1])/4); ctx.rotate(Math.atan2(b1[1]-a1[1],b1[0]-a1[0])); ctx.fillText(txt,0,0); ctx.restore(); } return; }
     if(o.t==='lift'){ const p=P(o.x,o.z), q=P(o.x,o.z,10.5); if(!p||!q) return; const w=Math.max(1,p[2]*.35);
-      ctx.fillStyle='#64748b'; ctx.fillRect(p[0]-w/2,q[1],w,p[1]-q[1]); ctx.fillRect(p[0]-p[2]*1.4,q[1],p[2]*2.8,Math.max(1,p[2]*.25));
-      const n=P(o.x,o.z+40,10.5); if(n){ ctx.strokeStyle='rgba(51,65,85,.8)'; ctx.lineWidth=Math.max(.5,p[2]*.04); [-1.2,1.2].forEach(dx=>{ ctx.beginPath(); ctx.moveTo(q[0]+dx*p[2],q[1]); ctx.quadraticCurveTo((q[0]+n[0])/2+dx*(p[2]+n[2])/2,(q[1]+n[1])/2+p[2]*.6,n[0]+dx*n[2],n[1]); ctx.stroke(); });
-        if(T.M.p.liftKind==='tbar'){ for(let q=0;q<3;q++){ const f=1-((t*.09+q/3)%1), c=P(o.x-1.2,o.z+f*40,10.2), b=P(o.x-1.2,o.z+f*40,6.4); if(c&&b){ ctx.strokeStyle='#334155'; ctx.lineWidth=Math.max(.6,b[2]*.05); ctx.beginPath(); ctx.moveTo(c[0],c[1]); ctx.lineTo(b[0],b[1]); ctx.moveTo(b[0]-b[2]*.55,b[1]); ctx.lineTo(b[0]+b[2]*.55,b[1]); ctx.stroke(); } } }
-        else { const f=((t*.25)%1); const cz=o.z+f*40, c=P(o.x+1.2,cz,9.2); if(c){ ctx.fillStyle='#ef4444'; ctx.fillRect(c[0]-c[2]*.5,c[1],c[2],c[2]*.6); ctx.fillStyle='#334155'; ctx.fillRect(c[0]-.5,c[1]-c[2]*1.1,1,c[2]*1.1); } } }
+      if(!o.fri){ ctx.fillStyle='#64748b'; ctx.fillRect(p[0]-w/2,q[1],w,p[1]-q[1]); ctx.fillRect(p[0]-p[2]*1.4,q[1],p[2]*2.8,Math.max(1,p[2]*.25)); }
+      const n=P(o.x2,o.z2,10.5), at=(f,h)=>P(o.x+(o.x2-o.x)*f,o.z+(o.z2-o.z)*f,h); if(n){ ctx.strokeStyle='rgba(51,65,85,.8)'; ctx.lineWidth=Math.max(.5,p[2]*.04); [-1.2,1.2].forEach(dx=>{ ctx.beginPath(); ctx.moveTo(q[0]+dx*p[2],q[1]); ctx.quadraticCurveTo((q[0]+n[0])/2+dx*(p[2]+n[2])/2,(q[1]+n[1])/2+p[2]*.6,n[0]+dx*n[2],n[1]); ctx.stroke(); });
+        if(!o.stol){ for(let q=0;q<3;q++){ const f=(t*.09+q/3)%1, c=at(f,10.2), b=at(f,6.4); if(c&&b){ ctx.strokeStyle='#334155'; ctx.lineWidth=Math.max(.6,b[2]*.05); ctx.beginPath(); ctx.moveTo(c[0],c[1]); ctx.lineTo(b[0],b[1]); ctx.moveTo(b[0]-b[2]*.55,b[1]); ctx.lineTo(b[0]+b[2]*.55,b[1]); ctx.stroke(); } } }
+        else { const c=at((t*.12)%1,9.2); if(c){ ctx.fillStyle='#ef4444'; ctx.fillRect(c[0]-c[2]*.5+c[2]*1.2,c[1],c[2],c[2]*.6); ctx.fillStyle='#334155'; ctx.fillRect(c[0]-.5+c[2]*1.2,c[1]-c[2]*1.1,1,c[2]*1.1); } } }
       return; }
     if(o.t==='finish'){ // målportalen räknas i 3D: stolpar från snön och upp, banderollen mellan topparna
       const m=mid(o.z), hw=halfAt(o.z), x1=m-hw-1, x2=m+hw+1, a=P(x1,o.z), b=P(x2,o.z), at=P(x1,o.z,4.4), bt=P(x2,o.z,4.4), al=P(x1,o.z,3.2), bl=P(x2,o.z,3.2); if(!a||!b||!at||!bt||!al||!bl) return;
@@ -637,12 +653,12 @@ const SLALOM = (()=>{
       const hh=Math.hypot(at[0]-al[0],at[1]-al[1]); if(hh>8){ ctx.save(); ctx.translate((at[0]+bt[0]+al[0]+bl[0])/4,(at[1]+bt[1]+al[1]+bl[1])/4); ctx.rotate(Math.atan2(bt[1]-at[1],bt[0]-at[0])); ctx.fillStyle='#fff'; ctx.font=`900 ${hh*.62}px system-ui`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(T.M.p.fin,0,0); ctx.restore(); } return; }
     if(o.t==='house'){ drawHouse(o); return; }
     if(o.t==='gate'){ drawGate(o.g,o.i,o.pole); return; }
-    if(o.t==='arrow'){ const g=o.g, zm=(g.zmin+g.zmax)/2, f=g.from||1, p0=P(g.a.x+f*1.6,zm), p1=P(g.a.x-f*1.6,zm); if(!p0||!p1) return;   // pil på snön: åt vilket håll man korsar nästa stängda port
+    if(o.t==='arrow'){ const g=o.g, f=g.from||1, A=glob(g,f*1.6,g.len/2), B=glob(g,-f*1.6,g.len/2), p0=P(A.x,A.z), p1=P(B.x,B.z); if(!p0||!p1) return;   // pil på snön: åt vilket håll man korsar nästa stängda port
       const sz=clamp(p0[2]*.5,3,18), d=Math.sign(p1[0]-p0[0])||-f; ctx.fillStyle=`rgba(250,204,21,${.8+.2*Math.sin(t*6)})`; ctx.strokeStyle='rgba(30,58,138,.85)'; ctx.lineWidth=1.6;
       ctx.beginPath(); ctx.moveTo(p0[0],p0[1]-sz*.38); ctx.lineTo(p1[0]-d*sz,p1[1]-sz*.38); ctx.lineTo(p1[0]-d*sz,p1[1]-sz*.95); ctx.lineTo(p1[0],p1[1]); ctx.lineTo(p1[0]-d*sz,p1[1]+sz*.95); ctx.lineTo(p1[0]-d*sz,p1[1]+sz*.38); ctx.lineTo(p0[0],p0[1]+sz*.38); ctx.closePath(); ctx.fill(); ctx.stroke(); return; }
     if(o.t==='skier'){ drawSkier(o.sk); return; }
   }
-  // hus i 3D: väggar, sadeltak med snö, vita knutar; Björnidet har dessutom sitt torn med speakerbås
+  // hus i 3D: väggar, sadeltak med snö, vita knutar; Björnidet har dessutom ett torn med speakerbås
   function drawHouse(o){ const pc=P3(o.x,gy(o.x,o.z)+2,o.z); if(!pc||pc[3]<o.w*.8+4) return; const cx=DM?DCUR.C.x:cam.x, cz=DM?DCUR.C.z:cam.z, {x,z,w,dp,h,col}=o, x0=x-w/2, x1=x+w/2, z0=z-dp/2, z1=z+dp/2, y0=Math.min(gy(x0,z0),gy(x1,z0),gy(x0,z1),gy(x1,z1));
     const Q=(a,b,c,d,f)=>{ const p=[a,b,c,d].map(v=>P3(v[0],v[1],v[2])); if(p.some(v=>!v||v[3]<3)) return;   /* aldrig ytor alldeles intill kameran – de blir jättelika och flimrar */ ctx.fillStyle=f; quad(p[0],p[1],p[2],p[3]); };
     const box=(X0,X1,Z0,Z1,Y0,Y1,c1,c2,roof)=>{ const zf=cz<(Z0+Z1)/2?Z0:Z1, xf=cx<(X0+X1)/2?X0:X1;
@@ -660,7 +676,7 @@ const SLALOM = (()=>{
      käppen fälls framför åkaren, glider under och fjädrar sedan upp, svänger förbi lodrätt och dämpas. I storslalom sitter två
      käppar ihop med en duk och rör sig tillsammans. Räknas ur åkarnas lägen, så det blir likadant i repriser och mot andra. */
   function polesOf(g){ if(g.po) return g.po; const m=(x,z,pr)=>({x,z,pr:pr==null?-1:pr,qx:0,qz:0,wx:0,wz:0,c:null});
-    return g.po = g.type==='gs' ? [m(g.a.x-.75,g.a.z,1),m(g.a.x,g.a.z,0),m(g.b.x,g.a.z,3),m(g.b.x+.75,g.a.z,2)] : g.type==='single' ? [m(g.turn.x,g.turn.z)] : [m(g.a.x,g.a.z),m(g.b.x,g.b.z)]; }
+    return g.po = g.type==='gs' ? [m(g.a.x-.75*g.cs,g.a.z+.75*g.sn,1),m(g.a.x,g.a.z,0),m(g.b.x,g.b.z,3),m(g.b.x+.75*g.cs,g.b.z-.75*g.sn,2)] : g.type==='single' ? [m(g.turn.x,g.turn.z)] : [m(g.a.x,g.a.z),m(g.b.x,g.b.z)]; }
   const POLEL=1.72;
   function polesStep(dt){
     const gs3=R.C.d.panel, K=gs3?95:150, D=gs3?3.0:3.4;
@@ -696,11 +712,11 @@ const SLALOM = (()=>{
       ctx.fillStyle='rgba(80,110,160,.18)'; ctx.beginPath(); ctx.ellipse(p[0]+p[2]*.4,p[1]+1,p[2]*.35,p[2]*.08,0,0,7); ctx.fill(); };
     if(g.type==='gs'){ // ett stångpar med flagga på var sida om porten
       const wv=Math.sin(t*3+i)*a[2]*.05;
-      [[g.a.x-.75,g.a.x],[g.b.x,g.b.x+.75]].forEach(([xa,xb])=>{ const pa0=P(xa,g.a.z), pb0=P(xb,g.a.z); if(!pa0||!pb0) return;
-        pole(pa0,0,xa,g.a.z); pole(pb0,0,xb,g.a.z);
-        const qa=poleOf(xa,g.a.z), qb=poleOf(xb,g.a.z); if(qa&&qb&&Math.hypot(qa.qx,qa.qz)+Math.hypot(qb.qx,qb.qz)>.05){ const c4=[polePt(qa,.95),polePt(qb,.95),polePt(qb,.5),polePt(qa,.5)].map(w=>P3(w[0],w[1],w[2])); if(c4.every(Boolean)){ ctx.fillStyle=col; ctx.beginPath(); c4.forEach((q,k)=>k?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])); ctx.closePath(); ctx.fill(); } return; }
+      [[PO[0],PO[1]],[PO[2],PO[3]].sort((q,r)=>q.x-r.x)].forEach(([qa,qb])=>{ const pa0=P(qa.x,qa.z), pb0=P(qb.x,qb.z); if(!pa0||!pb0) return;
+        pole(pa0,0,qa.x,qa.z); pole(pb0,0,qb.x,qb.z);
+        if(Math.hypot(qa.qx,qa.qz)+Math.hypot(qb.qx,qb.qz)>.05){ const c4=[polePt(qa,.95),polePt(qb,.95),polePt(qb,.5),polePt(qa,.5)].map(w=>P3(w[0],w[1],w[2])); if(c4.every(Boolean)){ ctx.fillStyle=col; ctx.beginPath(); c4.forEach((q,k)=>k?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])); ctx.closePath(); ctx.fill(); } return; }
         // flaggan mellan käpparna: i drönarvyn följer den käpparnas riktning, annars som förut
-        const va=up(pa0,xa,g.a.z), vb=up(pb0,xb,g.a.z), h=Math.hypot(va[0],va[1]), k=-va[1]/(h||1);
+        const va=up(pa0,qa.x,qa.z), vb=up(pb0,qb.x,qb.z), h=Math.hypot(va[0],va[1]), k=-va[1]/(h||1);
         const pa=[pa0[0]+va[0]-0,pa0[1]+va[1]+h,pa0[2]], pb=[pb0[0]+vb[0],pb0[1]+vb[1]+Math.hypot(vb[0],vb[1]),pb0[2]];
         if(DM && h<pa0[2]*.6) return;      // rakt ovanifrån syns flaggan inte
         ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(pa[0],pa[1]-h*.95); ctx.quadraticCurveTo((pa[0]+pb[0])/2,pa[1]-h*.95+wv,pb[0],pb[1]-h*.95); ctx.lineTo(pb[0],pb[1]-h*.5); ctx.quadraticCurveTo((pa[0]+pb[0])/2,pa[1]-h*.5+wv,pa[0],pa[1]-h*.5); ctx.closePath(); ctx.fill();
@@ -843,18 +859,21 @@ const SLALOM = (()=>{
   function glModels(){ const M=SLGL.MODELS; for(let v=0;v<3;v++) for(let l=0;l<3;l++) SLGL.model('sp'+v+l,B=>M.spruce(B,l,true,v)); for(let v=0;v<2;v++) for(let l=0;l<3;l++){ SLGL.model('pi'+v+l,B=>M.pine(B,l,true,v)); SLGL.model('bi'+v+l,B=>M.birch(B,l,8,v)); }
     for(let p=0;p<3;p++) for(let l=0;l<2;l++) SLGL.model('fan'+p+l,B=>M.fan(B,p,l)); }
   function glBuild(){ const tb=performance.now();
-    SLGL.clear(); GLW=R.C; GLWX=R.wx.kind; GC.init=0; GLDYN=[]; GLAMPS=[]; GSMOKE=[]; const M=T.M, z0=T.z0, H0=T.H0, dusk=R.wx.kind==='dusk', Bd=SLGL.Builder; glModels(); const A=glAtlas(); SLGL.atlas(A.c); GP=GFXKIT.parts(420); GTR={};
+    SLGL.clear(); GLW=R.C; GLWX=R.wx.kind; GC.init=0; GLDYN=[]; GLAMPS=[]; GSMOKE=[]; GLIFT=[]; const M=T.M, z0=T.z0, H0=T.H0, dusk=R.wx.kind==='dusk', Bd=SLGL.Builder; glModels(); const A=glAtlas(); SLGL.atlas(A.c); GP=GFXKIT.parts(420); GTR={};
     // pisten och terrängen närmast: tätt rutnät som följer backens mittlinje, med upplogad kant
     const OUT=[.7,1.6,3,5,8,12,17,24,33,45,60,80,110,145,185,235,300], IN=[-1,-.86,-.7,-.5,-.25,0,.25,.5,.7,.86,1], NO=OUT.length, NX=NO*2+IN.length, ZA=-120, DZ=2.5, NZ=Math.floor((T.N-1-ZA)/DZ)+1;
     const offs=(i,hw)=> i<NO ? -hw-OUT[NO-1-i] : i<NO+IN.length ? IN[i-NO]*hw : hw+OUT[i-NO-IN.length], nz2=(x,z)=>Math.sin(x*.31+z*.17)*Math.sin(z*.23-x*.11);
-    const tint=(o,x,zw,k)=>{ if(M.isLake(x,zw)){ o.r=.86; o.g=.90; o.b=.95; } else { const f=M.forest(x,zw); o.r=.95-k*.70*f; o.g=.96-k*.62*f; o.b=.985-k*.68*f; } o.m=2; };
+    const tint=(o,x,zw,k)=>{  if(M.isLake(x,zw)){ o.r=.86; o.g=.90; o.b=.95; } else { const f=M.forest(x,zw); o.r=.95-k*.70*f; o.g=.96-k*.62*f; o.b=.985-k*.68*f; } o.m=2; };
     SLGL.addGrid(NX,NZ,(i,j,o)=>{ const z=ZA+j*DZ, m=mid(z), hw=halfAt(z), dx=offs(i,hw), x=m+dx, e=Math.abs(dx)-hw; o.x=x; o.z=z; o.y=gy(x,z)+(e>.2&&e<40?(e<2.2?.30+nz2(x,z)*.12:.16+nz2(x,z)*.22):0);
       if(e<=.01){ o.r=.965; o.g=.972; o.b=.985; o.m=1; } else tint(o,x,z+z0,.25*clamp((e-30)/80,0,1)); },null,{band:20});
-    // fjället runt omkring: glest rutnät över hela berget
-    const FS=80, X0=mid(T.Lr/2)-4200, ZW=-2600, FNX=Math.ceil(8400/FS)+1, FNZ=Math.ceil((T.N+7800)/FS)+1;
+    // fjället runt omkring: glest rutnät över hela berget, och ett ännu glesare ända bort till horisonten
+    const FS=60, X0=Math.round(mid(T.Lr/2)/FS)*FS-3000, ZW=-1800, FNX=101, FNZ=Math.ceil((T.N+5400)/FS)+1, X1=X0+(FNX-1)*FS, Z1=ZW+(FNZ-1)*FS;
     const inNear=(x,z)=> z>ZA+FS && z<T.N-1-FS && Math.abs(x-mid(z))<halfAt(z)+300-FS*1.2;
     SLGL.addGrid(FNX,FNZ,(i,j,o)=>{ const x=X0+i*FS, z=ZW+j*FS; o.x=x; o.z=z; o.y=M.H(x,z+z0)-H0-(inNear(x,z)?7:0); tint(o,x,z+z0,1); },
       (i,j)=>{ const x=X0+i*FS, z=ZW+j*FS; return inNear(x,z)&&inNear(x+FS,z)&&inNear(x,z+FS)&&inNear(x+FS,z+FS); },{band:16});
+    const VS=360, VX=-50*VS, VZ=-16*VS, VNX=101, VNZ=82, inFar=(x,z)=>x>X0+VS*.2&&x<X1-VS*.2&&z>ZW+VS*.2&&z<Z1-VS*.2;
+    SLGL.addGrid(VNX,VNZ,(i,j,o)=>{ const x=VX+i*VS, z=VZ+j*VS; o.x=x; o.z=z; o.y=M.H(x,z+z0)-H0-(inFar(x,z)?45:0); tint(o,x,z+z0,1); },
+      (i,j)=>{ const x=VX+i*VS, z=VZ+j*VS; return inFar(x,z)&&inFar(x+VS,z)&&inFar(x,z+VS)&&inFar(x+VS,z+VS); },{band:12});
     // allt som står i och kring backen
     const B=new Bd(90000), B2=new Bd(6000), rr=rng(991), I={}, put=(k,x,y,z,s,ry,c)=>{ (I[k]||(I[k]=[])).push(x,y,z,s,ry==null?rr()*6.283:ry,c?c[0]:1,c?c[1]:1,c?c[2]:1); };
     const sDM=DM, sA=DZA, sB=DZB; let objs=[]; DM=true; DZA=-6; DZB=T.N-2; try{ objs=collect(R.C,meSk()); } finally { DM=sDM; DZA=sA; DZB=sB; }
@@ -866,14 +885,16 @@ const SLALOM = (()=>{
       else if(o.t==='fan') fan(o.x,gy(o.x,o.z),o.z,o.v,(o.x<mid(o.z)?1.3:-1.3)+(rr()-.5)*.7+Math.PI*(rr()<.0?1:0));
       else if(o.t==='fence'){ const z2=o.z+5, x2=mid(z2)+o.sd*(halfAt(z2)+1.2), y1=gy(o.x,o.z), y2=gy(x2,z2); for(let k=0;k<2;k++){ const f0=k/2, f1=(k+1)/2, X=f=>o.x+(x2-o.x)*f, Z=f=>o.z+5*f, Y=f=>gy(X(f),Z(f)), n=[-o.sd,0,0]; B.wall([X(f0),Y(f0)+.05,Z(f0)],[X(f1),Y(f1)+.05,Z(f1)],[X(f1),Y(f1)+1.75,Z(f1)],[X(f0),Y(f0)+1.75,Z(f0)],n,[.86,.12,.10],24); B.wall([X(f0),Y(f0)+1.72,Z(f0)],[X(f1),Y(f1)+1.72,Z(f1)],[X(f1),Y(f1)+1.80,Z(f1)],[X(f0),Y(f0)+1.80,Z(f0)],n,[.75,.08,.08],4); } B.cone([o.x,y1-.3,o.z],[o.x+o.sd*.12,y1+1.95,o.z],.028,.022,[.95,.72,.10],19,6); void y2; }
       else if(o.t==='banner'){ GLDYN.push({...o,uv:A.ban[Math.abs(Math.round(o.z/45)+(o.sd>0?1:0))%A.ban.length]}); }
-      else if(o.t==='lift'){ (GLIFT=GLIFT&&GLIFT.C===R.C&&GLIFT.k===R.wx.kind?GLIFT:{C:R.C,k:R.wx.kind,P:[]}).P.push([o.x,o.z]); const y=gy(o.x,o.z), zn=o.z+40, yn=gy(o.x,zn); B.cone([o.x,y-.5,o.z],[o.x,y+9.6,o.z],.26,.17,[.42,.47,.54],0,10); B.box(o.x-.7,o.x+.7,y-.4,y+.35,o.z-.7,o.z+.7,[.6,.6,.62],0); B.box(o.x-1.6,o.x+1.6,y+9.4,y+9.7,o.z-.14,o.z+.14,[.42,.47,.54],0); B.box(o.x-1.7,o.x+1.7,y+9.7,y+9.85,o.z-.18,o.z+.18,[.95,.97,1],2);
-        for(const dx of [-1.3,1.3]){ for(let q=-2;q<=2;q++) B.cone([o.x+dx-.05,y+9.25,o.z+q*.22],[o.x+dx+.05,y+9.25,o.z+q*.22],.10,.10,[.1,.1,.12],0,8); const n=6; let p=null; for(let q=0;q<=n;q++){ const f=q/n, c=[o.x+dx,y+9.35+(yn-y)*f-Math.sin(f*Math.PI)*.75,o.z+40*f]; if(p) B.cone(p,c,.022,.022,[.10,.11,.13],0,4); p=c; } } }
+      else if(o.t==='lift'){ GLIFT.push(o); const y=gy(o.x,o.z), yn=gy(o.x2,o.z2), L=Math.hypot(o.x2-o.x,o.z2-o.z), ux=(o.x2-o.x)/L, uz=(o.z2-o.z)/L, S=(u,v,h)=>[o.x+ux*u-uz*v,y+h,o.z+uz*u+ux*v], w=o.stol?2.1:1.3;   // u längs linan, v tvärs
+        if(!o.fri){ B.cone([o.x,y-.5,o.z],[o.x,y+9.6,o.z],o.stol?.34:.26,o.stol?.24:.17,[.42,.47,.54],0,10); B.box(o.x-.7,o.x+.7,y-.4,y+.35,o.z-.7,o.z+.7,[.6,.6,.62],0); B.capsule(S(0,-w-.3,9.55),S(0,w+.3,9.55),.15,.15,[.42,.47,.54],0,6); B.capsule(S(0,-w-.4,9.78),S(0,w+.4,9.78),.13,.13,[.95,.97,1],2,6); }
+        for(const v of [-w,w]){ if(!o.fri) for(let q=-2;q<=2;q++) B.cone(S(q*.22,v-.05,9.25),S(q*.22,v+.05,9.25),.10,.10,[.1,.1,.12],0,8); const n=6; let p=null; for(let q=0;q<=n;q++){ const f=q/n, c=[o.x+(o.x2-o.x)*f-uz*v,y+9.35+(yn-y)*f-Math.sin(f*Math.PI)*.75,o.z+(o.z2-o.z)*f+ux*v]; if(p) B.cone(p,c,.022,.022,[.10,.11,.13],0,4); p=c; } }
+        if(o.bas){ const h=[o.x-ux*7,o.z-uz*7]; GFXKIT.house(B,{x:h[0],y:gy(h[0],h[1])+.1,z:h[1],w:o.stol?9:5,d:o.stol?12:6,h:o.stol?5.2:3.4,ry:Math.atan2(-ux,-uz),col:'#475569',snow:1,night:dusk}); } }
       else if(o.t==='finish'){ GLDYN.push({t:'flags', z:o.z+6}); const m=mid(o.z), hw=Math.min(halfAt(o.z),17), x1=m-hw, x2=m+hw, y1=gy(x1,o.z), y2=gy(x2,o.z), yt=Math.max(y1,y2)+4.6; for(const [x,y] of [[x1,y1],[x2,y2]]){ B.capsule([x,y-.4,o.z],[x,yt+.6,o.z],.62,.55,[.80,.09,.10],4,14); B.cone([x,y+.8,o.z],[x,y+1.5,o.z],.63,.62,[.95,.95,.96],4,14); }   // uppblåst målbåge
         B.capsule([x1,yt+.6,o.z],[x2,yt+.6,o.z],.55,.55,[.80,.09,.10],4,14); const f=A.fin; for(const s of [-1,1]) B.card([x1+1.4,yt+1.0,o.z+s*.62],[x2-1.4,yt+1.0,o.z+s*.62],[x2-1.4,yt-.55,o.z+s*.62],[x1+1.4,yt-.55,o.z+s*.62],[0,0,s],s<0?f[0]:f[2],f[1],s<0?f[2]:f[0],f[3],0,22);
         for(let k=0;k<26;k++){ const X=m-hw+.7+k*(2*hw-1.4)/26, X2=X+(2*hw-1.4)/26; B2.quad([X,gy(X,o.z-.25)+.02,o.z-.25],[X2,gy(X2,o.z-.25)+.02,o.z-.25],[X2,gy(X2,o.z+.25)+.02,o.z+.25],[X,gy(X,o.z+.25)+.02,o.z+.25],[.86,.05,.08],3); }
         // publik i båge runt målområdet
         for(let r=0;r<5;r++) for(let k=0;k<70;k++){ const a=(k/69-.5)*2.5, rad=halfAt(o.z)*.92+16+r*1.15, x=m+Math.sin(a)*rad, z=o.z+22+Math.cos(a)*rad*.55; if(z>T.N-3||rr()<.12) continue; fan(x+rr()*.4,gy(x,z)+r*.32,z+rr()*.4,Math.floor(rr()*60),Math.PI+a*.8); } }
-      else if(o.t==='house'){ const {x,z,w,dp,h}=o, y0=Math.min(gy(x-w/2,z-dp/2),gy(x+w/2,z-dp/2),gy(x-w/2,z+dp/2),gy(x+w/2,z+dp/2)); GFXKIT.house(B,{x,y:y0+.1,z,w,d:dp,h:h+.6,col:o.col||'#8f2a1e',snow:1,night:dusk,mat:15}); GSMOKE.push([x+w*.175,y0+h*1.6+2.2,z]);
+      else if(o.t==='house'){ const {x,z,w,dp,h}=o, y0=Math.min(gy(x-w/2,z-dp/2),gy(x+w/2,z-dp/2),gy(x-w/2,z+dp/2),gy(x+w/2,z+dp/2)); GFXKIT.house(B,{x,y:y0+.1,z,w,d:dp,h:h+.6,ry:o.ry||0,col:o.col||'#8f2a1e',snow:1,night:dusk,mat:15}); GSMOKE.push([x+w*.175,y0+h*1.6+2.2,z]);
         if(o.tower){ GFXKIT.house(B,{x:x-w/2-2.4,y:y0+.1,z,w:4,d:4,h:h+6.4,roof:2.4,col:'#8f2a1e',snow:1,night:dusk,chim:0,door:0}); const f=A.sign; B.card([x-3.4,y0+h+1.9,z-dp/2-.75],[x+3.4,y0+h+1.9,z-dp/2-.75],[x+3.4,y0+h+.65,z-dp/2-.75],[x-3.4,y0+h+.65,z-dp/2-.75],[0,0,-1],f[0],f[1],f[2],f[3],dusk?.5:0,22); } }
     }
     // djup skog bortom backen, på berget runt omkring
@@ -894,13 +915,12 @@ const SLALOM = (()=>{
     for(const o of GLDYN) if(o.t==='flags'){ const m=mid(o.z), hw=Math.min(halfAt(o.z),17); o.poles=[]; for(const k of [-2.5,-1.5,1.5,2.5]){ const x=m+Math.sign(k)*(hw+4)+k*1.6, y=gy(x,o.z); B.cone([x,y-.3,o.z],[x,y+7.4,o.z],.055,.035,[.85,.87,.9],7,8); B.sphere([x,y+7.45,o.z],.075,[.95,.75,.2],7,8,5); o.poles.push([x,y+7.3,o.z]); } }
     // kvällsåkning: strålkastare längs backen
     if(R.wx.lamps) for(let z=8,n=0;z<T.N-4;z+=34,n++){ const sd=n%2?1:-1, hw=halfAt(z), lx=mid(z)+sd*(hw+3.5), ly=gy(lx,z); B.cone([lx,ly-.3,z],[lx,ly+11,z],.13,.09,[.32,.35,.4],0,8); B.cone([lx,ly+10.9,z],[lx-sd*1.1,ly+11.1,z],.05,.05,[.32,.35,.4],0,5); for(const q of [-.32,.32]) B.box(lx-sd*1.1-.3,lx-sd*1.1+.3,ly+10.75,ly+11.05,z+q-.24,z+q+.24,[1.5,1.38,1.12],8); GLAMPS.push([lx-sd*3,ly+10.8,z,2.6]); }
-    // Björnrike: åsar med skog bortom dalen och Sonfjället vid horisonten i söder (avstånd och form förenklade)
-    if(T.M.vid==='bj'){ const lo=(z0,z1,x0,x1,nz,nx,h,cl)=>{ const PP=[]; for(let j=0;j<=nz;j++){ const z=z0+(z1-z0)*j/nz, row=[]; for(let i=0;i<=nx;i++){ const x=x0+(x1-x0)*i/nx; row.push([x,h(x,z)-H0,z]); } PP.push(row); }
-        const Q=new Bd(9000); Q.loft(PP,(j,i)=>cl(PP[j][i][1]+H0,PP[j][i][0],PP[j][i][2]),()=>9); SLGL.addMesh(Q,false,{split:0}); };
-      const wob=(x,z)=>Math.sin(x/900+z/1300)*28+Math.sin(x/430-z/700)*14+Math.sin(x/2100+1.3)*40;
-      lo(9600,14200,-16000,8000,24,80,(x,z)=>{ const dx=(x+2600)/7600, dz=(z-11800)/1900, e=Math.sqrt(dx*dx+dz*dz), sh=1-Math.min(1,Math.max(0,(e-.42)/.6)); const s2=sh*sh*(3-2*sh);
-          return 560+1000*s2+(Math.sin(x/700)*16+Math.sin(x/260+z/310)*14+Math.sin(x/410-z/170)*18)*s2+wob(x,z)*.4*(1-s2); },
-        (h)=>h>1150?[.96,.97,1]:h>980?[.78,.83,.9]:h>820?[.46,.53,.58]:[.26,.33,.36]); }
+    // resten av byn: enkla hus där de står på riktigt, och kyrkan i Åre
+    { const Q=new Bd(9000), hut=(x,z,w,d,h,rf,ry,c)=>{ const y=M.H(x,z+z0)-H0-1.2, cr=Math.cos(ry), sr=Math.sin(ry), P=(a,b,e)=>[x+a*cr+e*sr,y+b,z-a*sr+e*cr], n=(a,b,e)=>[a*cr+e*sr,b,-a*sr+e*cr], sn=[.95,.97,1]; w/=2; d/=2;
+        for(const e of [-1,1]){ Q.wall(P(-w,0,e*d),P(w,0,e*d),P(w,h,e*d),P(-w,h,e*d),n(0,0,e),c,15); Q.wall(P(e*w,0,-d),P(e*w,0,d),P(e*w,h,d),P(e*w,h,-d),n(e,0,0),c,15); const g=n(e,0,0); Q.need(3); for(const q of [P(e*w,h,-d),P(e*w,h,d),P(e*w,h+rf,0)]) Q.v(q[0],q[1],q[2],g[0],g[1],g[2],c,15); const l=Math.hypot(d,rf); Q.wall(P(-w-.8,h-.4,e*(d+.8)),P(w+.8,h-.4,e*(d+.8)),P(w+.8,h+rf+.3,0),P(-w-.8,h+rf+.3,0),n(0,d/l,e*rf/l),sn,2); } };
+      const near=new Set(T.houses.map(h=>Math.round(h.x)+','+Math.round(h.z))); for(const [x,zw,s,ry] of M.D.houses){ const z=zw-z0; if(near.has(Math.round(x)+','+Math.round(z))||M.isLake(x,zw)||z<ZW||Math.abs(x)>3600) continue; const k=Math.max(0,Math.min(T.N-1,Math.round(z))); if(z>-20&&z<T.N&&Math.abs(x-T.mid[k])<T.half[k]+s*2) continue; hut(x,z,clamp(s*3.6,7,34),clamp(s*2.4,6,18),s>4?7.5:4,s>4?4:2.6,-ry,[[.30,.035,.025],[.33,.04,.03],[.12,.075,.045],[.55,.42,.22]][Math.floor(Math.abs(x*7+zw))%4]); }
+      const ch=M.D.church; if(ch){ const x=ch[0], z=ch[1]-z0; hut(x,z,26,12,8,7,.4,[.80,.78,.72]); hut(x-14,z,7,7,20,10,.4,[.80,.78,.72]); }
+      SLGL.addMesh(Q,false,{split:0}); }
     const far=k=>({cast:true,castLod:1,split:44,splitX:56,far:k}); for(const k in I){ const a=I[k], q=k.slice(0,3); if(k[0]==='F') SLGL.addInst([k.slice(1)+'02'],[],a,{split:130,splitX:260}); else if(q==='fan') SLGL.addInst([k+'0',k+'1'],[26],a,{cast:true,castLod:1,split:26,splitX:30,far:240,crowd:true}); else SLGL.addInst([k+'0',k+'1',k+'2'],[22,70],a,far(1400)); }
     SLGL.addMesh(B,true,{split:40}); SLGL.addMesh(B2,false,{split:80}); GLT.build=Math.round(performance.now()-tb); GLT.n=(GLT.n||0)+1; GLT.db=null;
   }
@@ -916,7 +936,10 @@ const SLALOM = (()=>{
       else if(o.t==='flags' && o.poles && o.z>zA-30 && o.z<zB+30){ o.poles.forEach((p,pi)=>{ const dir=wd>=0?1:-1, Kx=10, Ky=5, Lf=1.9, Hf=1.18, k2=Math.min(1,.25+aw), P=[];
           for(let j=0;j<=Ky;j++){ const row=[]; for(let i=0;i<=Kx;i++){ const u=i/Kx, v=j/Ky; row.push([p[0]+dir*u*Lf*(.72+.28*k2),p[1]-v*Hf-u*u*(.55-.5*k2),p[2]+Math.sin(t*(5+aw*3)+u*6+pi)*u*.20*(.5+aw*.5)]); } P.push(row); }
           const sw=pi%2===0; B.loft(P,(j,i)=>sw?((j===2||i===3)?[.98,.76,.03]:[.02,.26,.58]):(j===2?[.95,.95,.95]:[.80,.09,.18]),()=>4); }); } }
-    if(GLIFT) for(const [x,z] of GLIFT.P){ if(z<zA||z>zB) continue; const y=gy(x,z), yn=gy(x,z+40); for(const [dx,dr] of [[-1.3,1],[1.3,-1]]) for(let q=0;q<3;q++){ const f=(((q/3+dr*t*.055)%1)+1)%1, X=x+dx, Z=z+40*f, Yc=y+9.3+(yn-y)*f-Math.sin(f*Math.PI)*.75, G0=gy(X,Z), L=dr<0?2.6:Math.max(3,Yc-G0-.95); B.cone([X,Yc,Z],[X,Yc-L,Z],.02,.02,[.16,.17,.2],0,4); B.cone([X-.42,Yc-L-.05,Z],[X+.42,Yc-L-.05,Z],.03,.03,[.85,.12,.1],19,6); } }
+    for(const o of GLIFT){ if(o.z<zA||o.z>zB) continue; const y=gy(o.x,o.z), yn=gy(o.x2,o.z2), L=Math.hypot(o.x2-o.x,o.z2-o.z), ux=(o.x2-o.x)/L, uz=(o.z2-o.z)/L, w=o.stol?2.1:1.3;
+      for(const dr of [1,-1]) for(let q=0;q<(o.stol?2:3);q++){ const f=(((q/(o.stol?2:3)+dr*t*(o.stol?.075:.055))%1)+1)%1, X=o.x+(o.x2-o.x)*f+uz*w*dr, Z=o.z+(o.z2-o.z)*f-ux*w*dr, Yc=y+9.3+(yn-y)*f-Math.sin(f*Math.PI)*.75;
+        if(o.stol){ B.cone([X,Yc,Z],[X,Yc-2.5,Z],.035,.035,[.2,.21,.24],0,5); const A=(v,h,u)=>[X-uz*v+ux*u,Yc-h,Z+ux*v+uz*u]; B.capsule(A(-1.1,2.75,0),A(1.1,2.75,0),.10,.10,[.12,.13,.16],19,6); B.capsule(A(-1.1,2.2,dr*-.25),A(1.1,2.2,dr*-.25),.07,.07,[.70,.09,.08],19,6); B.cone(A(-1.1,2.75,0),A(-1.1,2.2,dr*-.25),.05,.05,[.12,.13,.16],19,5); B.cone(A(1.1,2.75,0),A(1.1,2.2,dr*-.25),.05,.05,[.12,.13,.16],19,5); }
+        else { const G0=gy(X,Z), Lk=dr<0?2.6:Math.max(3,Yc-G0-.95); B.cone([X,Yc,Z],[X,Yc-Lk,Z],.02,.02,[.16,.17,.2],0,4); B.cone([X+uz*.42,Yc-Lk-.05,Z-ux*.42],[X-uz*.42,Yc-Lk-.05,Z+ux*.42],.03,.03,[.85,.12,.1],19,6); } } }
     for(const q of GSMOKE) if(Math.random()<dt*5&&Math.abs(q[2]-s.z)<330) GP.add(q[0],q[1],q[2],wd*.4,.9+Math.random()*.4,0,.35,.42,4.5,[.86,.87,.9],.16,0,.3,0);
     // snödrev: slöjor som sveper längs marken
     if(aw>.35&&Math.random()<dt*(4+aw*14)){ const z=s.z+5+Math.random()*60, x=mid(z)+(Math.random()*2-1)*(halfAt(z)+6); GP.add(x,gy(x,z)+.08,z,wd*(3+Math.random()*3),.05,(Math.random()-.5)*1.5,.35+Math.random()*.5,.7,1.5+Math.random(),[1,1,1],.10+aw*.05,0,.1,0); }
@@ -945,7 +968,7 @@ const SLALOM = (()=>{
     if(s.land&&s.land!==GOLDY){ GOLDY=s.land; const k=Math.min(1,s.land*.4); for(let i=0;i<22*k;i++) GP.add(s.x+(Math.random()-.5)*.8,gy(s.x,s.z)+.05,s.z,(Math.random()-.5)*4,Math.random()*1.6*k,s.v*.5,.12,1.2,.8,[1,1,1],.35,0,2,2); }
     const cv3=[Math.sin(s.vd||0)*s.v,-pitchAt(s.z)*s.v,Math.cos(s.vd||0)*s.v]; cv3.pos=[C.x,C.y,C.z]; GP.step(dt,gy,[(R.wx.wind||0)*.8,0],DD?Object.assign([0,0,0],{pos:cv3.pos}):cv3);
     const sn0=T.M.D.sun, lowS=R.wx.kind==='cold'?.5:R.wx.kind==='dusk'?.16:.86, sn=[sn0[0],sn0[1]*lowS,sn0[2]], sl=Math.hypot(sn[0],sn[1],sn[2])||1;   // låg sol en kall dag och i skymningen
-    const vfog=R.wx.vfog?[T.M.D.lake+95-T.H0,120,.95]:null, wx=R.wx, vel=DD?[0,0,0]:cv3;
+    const vfog=R.wx.vfog?[T.M.D.dis-T.H0,120,.95]:null, wx=R.wx, vel=DD?[0,0,0]:cv3;
     if(wx.snow>0){ GSNOW=GSNOW||{kind:0,box:[30,18,30]}; Object.assign(GSNOW,{n:Math.round(2600*wx.snow),size:.021,fall:1.15,wind:wx.wind,vel}); } if(wx.dust){ GDUST=GDUST||{kind:4,box:[16,10,16]}; Object.assign(GDUST,{n:700,size:.012,fall:.08,wind:wx.wind*.2,vel}); }
     const pl=GLAMPS.length?{p:GLAMPS.slice().sort((a,b)=>Math.abs(a[2]-s.z-12)-Math.abs(b[2]-s.z-12)).slice(0,6),c:[1,.93,.80]}:null;
     GSTAT.n&&(dec.va=undefined);
@@ -1006,7 +1029,7 @@ const SLALOM = (()=>{
     else if(R.started && s.t<.8){ ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.font='900 72px system-ui'; ctx.fillStyle='#22c55e'; ctx.fillText('KÖR!',W/2,H*.42); }
   }
   const fmt=t=>{ const m=Math.floor(t/60), s=t-m*60; return (m?m+':':'')+(m?String(s.toFixed(2)).padStart(5,'0'):s.toFixed(2)); };
-  const bestKey=k=>`sl_best4_${venueOf(G)}_${G.disc}${G.par?'p':''}_r${k}`;
+  const bestKey=k=>`sl_best5_${venueOf(G)}_${G.disc}${G.par?'p':''}_r${k}`;
   function bestOf(k){ if(!G.std) return {}; try{ return JSON.parse(lsGet(bestKey(k==null?(G.run||1):k)))||{}; }catch(e){ return {}; } }
 
   /* ---------- slingan ---------- */
@@ -1017,7 +1040,7 @@ const SLALOM = (()=>{
   function introStart(){ const id=G.id, M=T.M, g0=R.C.gates[meSk().lane||0]||[], hs=M.elev(T.z0), hf=M.elev(M.zFin); INTRO={id};
     FKARTA.intro({venue:M.vid, wx:R.wx.kind, kick:`${DISC[G.disc].name}${G.par?' · parallellt':''} · åk 1`, title:M.V.name, sub:`${M.V.title} · ${R.wx.name.toLowerCase()}`, drop:T.drop, z0:T.z0, top:hs, bottom:hf,
       facts:[['Start',Math.round(hs)+' m'],['Mål',Math.round(hf)+' m'],['Fallhöjd',T.drop+' m'],['Portar',String(g0.filter(g=>g.aim).length)]],
-      gates:g0.filter(g=>g.aim).map(g=>[clamp(g.aim.z/T.Lr,0,1), g.aim.x-mid(g.aim.z), g.col==='r'?0:1]),
+      gates:g0.filter(g=>g.aim).map(g=>[clamp(zAt(g.o.aim.z)/T.Lr,0,1), g.o.aim.x, g.col==='r'?0:1]),
       prep:()=>{ if(R&&G&&G.id===id) draw(0); }, alive:()=>!!G&&G.id===id&&view==='game'&&!document.hidden, onEnd:()=>{ INTRO=null; if(R) R.cd=Math.max(R.cd,3.2); lastT=0; } }); }
   function loop(nowMs){
     raf=0; if(!G||G.kind!=='slalom'||view!=='game'||!cv||!cv.isConnected){ sndOff(); if(!G||G.kind!=='slalom'||view!=='game') glFree(); return; }
@@ -1147,7 +1170,7 @@ const SLALOM = (()=>{
   let mStd=lsGet('sl_std')!=='0', mVen=MOUNTAIN.VENUES[lsGet('sl_ven')]?lsGet('sl_ven'):'bj', mtRaf=0;
   const segV=()=>Object.entries(MOUNTAIN.VENUES).map(([k,v])=>`<button data-sl="ven" data-v="${k}" class="${mVen===k?'sel':''}">${v.icon} ${v.name}<small>${v.title}</small></button>`).join('');
   function venInfo(){ const m=MOUNTAIN.get(mVen), dr=m.p.race[mDisc], z0=m.zOfDrop(dr); return `${m.D.fjall} · start ${Math.round(m.elev(z0))} m ö.h. · mål ${Math.round(m.elev(m.zFin))} m ö.h. · fallhöjd ${dr} m · ${m.zFin-z0} m lång`; }
-  function mtLoop(){ cancelAnimationFrame(mtRaf); const tick=t=>{ const c=document.getElementById('slMt'); if(!c) return; let k3=false; try{ k3=typeof FKARTA!=='undefined'&&lsGet('sl_gl')!=='0'&&FKARTA.card(c,mVen,t/1000); }catch(e){} if(!k3) try{ MOUNTAIN.preview(c,mVen,t/1000); }catch(e){} mtRaf=requestAnimationFrame(tick); }; mtRaf=requestAnimationFrame(tick); }
+  function mtLoop(){ cancelAnimationFrame(mtRaf); hamta(mVen); const tick=t=>{ const c=document.getElementById('slMt'); if(!c) return; let k3=false; try{ k3=typeof FKARTA!=='undefined'&&lsGet('sl_gl')!=='0'&&FKARTA.card(c,mVen,t/1000); }catch(e){} if(!k3) try{ MOUNTAIN.preview(c,mVen,t/1000); }catch(e){} mtRaf=requestAnimationFrame(tick); }; mtRaf=requestAnimationFrame(tick); }
   const segI=()=>`<button data-sl="intro" data-v="1" class="${introOn()?'sel':''}">🚁 På</button><button data-sl="intro" data-v="0" class="${!introOn()?'sel':''}">Av</button>`;
   // flygturen från menyn: samma tur som före tävlingen, men utan portar
   function flyMenu(){ const m=MOUNTAIN.get(mVen), dr=m.p.race[mDisc], z0=m.zOfDrop(dr), hs=m.elev(z0), hf=m.elev(m.zFin); FKARTA.intro({venue:mVen, wx:'sun', kick:DISC[mDisc].name, title:m.V.name, sub:m.V.title, drop:dr, z0, top:hs, bottom:hf, facts:[['Start',Math.round(hs)+' m'],['Mål',Math.round(hf)+' m'],['Fallhöjd',dr+' m'],['Längd',(m.zFin-z0)+' m']], alive:()=>!!document.getElementById('slMt')}); }
@@ -1175,7 +1198,7 @@ const SLALOM = (()=>{
   let mLvl=lsGet('sl_lvl')||'medium';
   const segL=()=>Object.entries(lvlName).map(([k,l])=>`<button data-sl="lvl" data-v="${k}" class="${mLvl===k?'sel':''}">${l}</button>`).join('');
   const segU=()=>[['swe','🇸🇪 Team Sweden'],['own','🖤 Svart · turkos hjälm'],['red','❤️ Röd']].map(([k,l])=>`<button data-sl="suit" data-v="${k}" class="${(lsGet('sl_suit')||'swe')===k?'sel':''}">${l}</button>`).join('');
-  function bestLine(){ const f=k=>{ try{ const b=JSON.parse(lsGet(k)); return b&&b.total?fmt(b.total/1000):'–'; }catch(e){ return '–'; } }; return `Rekord här med standardsättning (två åk): storslalom ${f(`sl_best4_${mVen}_gs_r0`)} · slalom ${f(`sl_best4_${mVen}_sl_r0`)}`; }
+  function bestLine(){ const f=k=>{ try{ const b=JSON.parse(lsGet(k)); return b&&b.total?fmt(b.total/1000):'–'; }catch(e){ return '–'; } }; return `Rekord här med standardsättning (två åk): storslalom ${f(`sl_best5_${mVen}_gs_r0`)} · slalom ${f(`sl_best5_${mVen}_sl_r0`)}`; }
   GINFO.slalom.menu=function(){
     openModal(`<h3>⛷️ Slalom – Björnrike och Åre</h3><p>Två åk med olika bansättning – lägst sammanlagd tid vinner. Dra fingret åt sidan för att svänga; släpp och åk rakt så går du ned i fartställning.</p>
       <label>Backe</label><div class="seg sl-ven" id="slV">${segV()}</div><div class="sl-mtw"><canvas id="slMt" class="sl-mt" width="720" height="${window.innerWidth<560?500:400}"></canvas>${typeof FKARTA!=='undefined'&&FKARTA.can()?'<button data-sl="fly" class="sl-fly">🚁 Flyg över backen</button>':''}</div><div class="setnote" id="slVi">${venInfo()}</div>${typeof FKARTA!=='undefined'?'<div class="setnote sl-src">Höjddata i kartan: Markhöjdmodell Nedladdning ©Lantmäteriet, bearbetad. CC BY 4.0. Pister och hus: © OpenStreetMap-bidragsgivare, ODbL.</div>':''}
@@ -1232,5 +1255,5 @@ const SLALOM = (()=>{
 .sl-mtw{position:relative}.sl-src{font-size:11px;opacity:.75;margin-top:2px}.sl-fly{position:absolute;left:10px;bottom:10px;min-height:44px;padding:9px 15px;border-radius:22px;border:0;background:rgba(10,20,52,.74);color:#fff;font-weight:600;font-size:15px}
 .sl-cam{position:absolute;right:12px;bottom:48px;padding:7px 11px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:rgba(15,23,42,.6);color:#fff;font-size:12.5px;font-weight:700;z-index:2}`; document.head.appendChild(st);
 
-  return { net:onNet, __test:(typeof DEV!=='undefined'&&DEV)?{glt:()=>GLT,apexes,linePts,dyeArcs,crossed,setCourse,checkCourse,physics,aiInput,DISC,RULES,run:()=>R,newRun,mid,AILV,terrain:()=>T,gy,polesOf}:undefined };
+  return { net:onNet, __test:(typeof DEV!=='undefined'&&DEV)?{glt:()=>GLT,apexes,linePts,lineS,dyeArcs,crossed,loc,pt,zAt,lenAt,dirAt,setCourse,checkCourse,physics,aiInput,DISC,RULES,run:()=>R,newRun,mid,AILV,terrain:()=>T,gy,polesOf}:undefined };
 })();

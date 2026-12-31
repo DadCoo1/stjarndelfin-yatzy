@@ -1,133 +1,80 @@
 /* =====================================================================
-   mountain.js – 3D-modeller av fjällen som slalomspelet åker på
-   • Björnrike (Blästerfjället, Vemdalen): Storslalombacken – brant och
-     svart överst, röd längre ned, längs Björnliften
-   • Åre (Åreskutan 1 420 m ö.h., Åresjön 372 m ö.h.): Störtloppet och
-     Gästrappet från VM-platån ned till målarenan
-   Modellerna är höjdfält byggda efter kända höjder, fallhöjder och
-   backarnas läge och karaktär (inte lantmäteridata) – toppar, trädgräns,
-   sjö, by och nedfarter ligger där de ligger i verkligheten, sett från
-   backen. Samma höjdfält ger backprofilen i tävlingen, terrängen runt
-   pisten, panoramat och drönarbilden.
+   mountain.js – fjällen och backarna som slalomspelet åker på
+   • Björnrike (Vemdalen): Storslalombacken bredvid Björnliften
+   • Åre (Åreskutan, Åresjön): Störtloppet och Gästrappet ned till målarenan
+   Backarna är de riktiga: snöytans höjd, svängarna och bredden kommer ur
+   backdata.js (uppmätt med 1 m mellan punkterna), fjället runt omkring ur
+   terrang.js. Samma höjder ger åket, terrängen runt pisten, panoramat och
+   pistkartan. Är höjdfilen för fjället inte hämtad än finns ändå marken
+   närmast backen, så åket är alltid likadant.
+   Källor: Markhöjdmodell Nedladdning ©Lantmäteriet, bearbetad, CC BY 4.0;
+   © OpenStreetMap-bidragsgivare, ODbL.
    Koordinater: z = meter nedför från backens topp (vågrätt), x = meter
    åt höger när man tittar nedför, y = meter över havet.
    ===================================================================== */
 'use strict';
 const MOUNTAIN = (() => {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, sm = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-  // mjuk kurva genom punkter utan översläng (monoton kubisk) – ger backprofiler med tydliga krön och flacker
-  function curve(P) {
-    const n = P.length, xs = P.map(p => p[0]), ys = P.map(p => p[1]), d = [], m = new Array(n);
-    for (let i = 0; i < n - 1; i++) d[i] = (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]);
-    m[0] = d[0]; m[n - 1] = d[n - 2];
-    for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]);
-    return x => {
-      if (x <= xs[0]) return ys[0]; if (x >= xs[n - 1]) return ys[n - 1];
-      let lo = 0, hi = n - 1; while (hi - lo > 1) { const md = (lo + hi) >> 1; if (xs[md] <= x) lo = md; else hi = md; }
-      const h = xs[hi] - xs[lo], t = (x - xs[lo]) / h, t2 = t * t, t3 = t2 * t;
-      return ys[lo] * (2 * t3 - 3 * t2 + 1) + h * m[lo] * (t3 - 2 * t2 + t) + ys[hi] * (-2 * t3 + 3 * t2) + h * m[hi] * (t3 - t2);
-    };
-  }
   const hash = (i, j) => { let h = (i * 374761393 + j * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-  function noise(x, z) { const i = Math.floor(x), j = Math.floor(z), u = sm(x - i), v = sm(z - j); return lerp(lerp(hash(i, j), hash(i + 1, j), u), lerp(hash(i, j + 1), hash(i + 1, j + 1), u), v) - .5; }
 
-  // kupering: backen går i långa vågor (nedför) och har små rullar och sidolut (på tvären) – samma formler används av spelet på pisten
-  const undul = z => 1.0 * Math.sin(z * .03 + .8) + .4 * Math.sin(z * .075 + 2.1);
-  const roll = (x, z) => 1.0 * Math.sin(z * .052 + x * .031) * Math.sin(x * .07 + 1.3) + .6 * Math.sin(z * .021 - x * .05 + 2);
-  /* ---------- fjällen ---------- */
-  /* Källor för backarna (ingen höjddatabas eller satellitbild har kunnat läsas in här – profilerna bygger på publicerade fakta):
-     Åre, Störtloppsbacken: storslalomstart 812 m, slalomstart 586 m, mål 396 m, lutning högst 55 %, lägst 9 %, i snitt 32 % (≈ 1 300 m lång);
-       partierna uppifrån: Stövelbranten, Brinks Brant, Russisprung, Galbacken, Jipen, Målbranten.
-     Björnrike, Storslalombacken: löper längs Björnliften (ankarlift från Björnidet), svart överst och röd längre ned, slutar i dalen vid Idet och sjön;
-       Björnidet är värmestugan med speakertorn; Gråhogna ligger mittemot. Höjder och längder i Björnrike är uppskattade. */
-  const DEF = {
-    bjornrike: {
-      fjall: 'Blästerfjället', ort: 'Björnrike', omr: 'Vemdalen', top: 946, lake: 563, tree: [800, 860], sun: [-.45, .5, .74], spread: 2300, far: 5200,
-      base: [[-2600, 690], [-1400, 850], [-700, 946], [-250, 905], [0, 851.4], [60, 842.4], [330, 739.8], [430, 717.8], [600, 670.2], [720, 646.2], [960, 588.6], [1080, 573], [1150, 568.3], [1190, 565], [1230, 560.5], [1420, 560.5], [1470, 566], [1600, 576], [2000, 640], [2600, 800], [3100, 884], [3800, 820], [5200, 700], [7000, 760]],
-      peaks: [[1900, -350, 110, 700], [-2500, -900, 190, 900], [-3200, 2600, 150, 1200], [2600, 4200, 150, 1300], [-900, 6200, 120, 1500]],
-      valley: [1215, 1440, 240],
-      xlim: [-3900, 3900], zlim: [-3000, 7800],
-      pistes: {
-        storslalom: { name: 'Storslalombacken', zFin: 1080, mid: [[-100, 0], [330, 12], [600, -14], [940, 6], [1300, 0]], half: [[0, 24], [330, 30], [600, 27], [940, 32], [1080, 40], [1200, 46]],
-          tilt: [[0, .02], [330, -.05], [470, .01], [640, .05], [820, -.03], [1000, 0]], lift: -1, liftKind: 'tbar', idet: 1,
-          race: { gs: 205, sl: 106, gsp: 128, slp: 70 }, fin: 'MÅL · BJÖRNIDET', banner: ['BJÖRNRIKE', 'VEMDALEN', 'HEJA! 🐬', 'STORSLALOM'] }
-      },
-      decor: [[[[0, 180], [400, 240], [800, 205], [1190, 95]], 20], [[[-250, -46], [1195, -42]], 5], [[[1480, -250], [2200, -380], [3000, -420]], 22], [[[1480, 150], [2300, 260], [3050, 300]], 20], [[[1470, -70], [2950, -90]], 5], [[[1500, 520], [2300, 640], [2900, 700]], 16], [[[-300, -380], [300, -420], [900, -330], [1180, -200]], 18]],
-      houses: [[-190, 1480, 3], [130, 1505, 3], [270, 1560, 2], [-330, 1545, 2], [430, 1620, 3], [-470, 1650, 2], [70, 1640, 2], [630, 1700, 2], [-610, 1760, 2], [310, 1780, 3], [-160, 1820, 2], [810, 1850, 2], [-830, 1600, 2], [530, 1900, 2], [-420, 1180, 2], [470, 1150, 2], [-560, 1090, 2]]
-    },
-    are: {
-      fjall: 'Åreskutan', ort: 'Åre', omr: 'Åre', top: 1420, lake: 372, tree: [800, 900], sun: [.35, .52, .78], spread: 2700, far: 6800,
-      base: [[-6000, 620], [-4300, 880], [-3300, 1210], [-2550, 1420], [-1900, 1274], [-1000, 1040], [-250, 862], [0, 812], [80, 796], [260, 709.6], [360, 694.6], [560, 598], [600, 594.4], [640, 578], [900, 498.8], [1040, 486.2], [1260, 401.5], [1300, 396], [1380, 391], [1650, 380], [1760, 364], [3000, 364], [3170, 384], [4350, 520], [5850, 800], [7250, 986], [9000, 780]],
-      peaks: [[1500, -2350, 170, 620], [-2300, -900, 250, 680], [-1500, 400, 215, 460], [1950, -350, 150, 620], [-100, -2550, 50, 240], [3000, 6300, 120, 1500], [-3200, 7000, 100, 1600]],
-      xlim: [-4200, 4200], zlim: [-3900, 8700],
-      pistes: {
-        stortloppet: { name: 'Störtloppet', zFin: 1300, mid: [[-100, 0], [260, 30], [560, -5], [640, -22], [900, -52], [1040, -38], [1300, -20], [1700, -20]], half: [[0, 26], [360, 30], [640, 27], [900, 25], [1040, 30], [1300, 40]],
-          tilt: [[0, 0], [260, .05], [560, -.03], [640, -.06], [900, .06], [1040, .03], [1260, 0]], lift: 1,
-          race: { gs: 208, sl: 108, gsp: 130, slp: 72 }, fin: 'MÅL · ÅRE', banner: ['ÅRE', 'STÖRTLOPPET', 'HEJA! 🐬', 'VM-ARENAN'],
-          parts: [[80, 'Stövelbranten'], [360, 'Brinks Brant'], [585, 'Russisprung'], [650, 'Galbacken'], [905, 'Jipen'], [1045, 'Målbranten']] },
-        gastrappet: { name: 'Gästrappet', zFin: 1300, mid: [[-100, 160], [260, 185], [560, 190], [900, 150], [1150, 100], [1300, 82], [1700, 72]], half: [[0, 22], [500, 25], [900, 24], [1150, 28], [1300, 36]],
-          tilt: [[0, .02], [560, -.04], [900, .03], [1260, 0]], lift: -1,
-          delta: [[-100, 0], [80, 4], [260, 18], [360, 1], [560, 29], [640, 21], [900, 6], [1040, -24], [1260, 2], [1300, 0], [1400, 0]],
-          race: { gs: 206, sl: 106, gsp: 128, slp: 70 }, fin: 'MÅL · ÅRE', banner: ['ÅRE', 'GÄSTRAPPET', 'HEJA! 🐬', 'VM-ARENAN'] }
-      },
-      decor: [[[[-100, -190], [400, -215], [900, -180], [1270, -110]], 22], [[[-100, 96], [1285, 44]], 5], [[[-900, 900], [-300, 700], [400, 560], [900, 470], [1310, 320]], 18], [[[-200, -520], [500, -470], [1000, -420], [1350, -330]], 20], [[[-1900, -250], [-1000, -80], [-250, 0]], 30], [[[-1850, 500], [-1000, 1050], [-250, 900]], 22]],
-      houses: [[-420, 1440, 4], [-250, 1500, 5], [-80, 1460, 3], [120, 1520, 4], [330, 1480, 3], [520, 1550, 4], [-600, 1560, 3], [-760, 1480, 3], [700, 1500, 3], [-120, 1600, 5], [240, 1630, 4], [-380, 1650, 3], [880, 1590, 3], [-950, 1600, 3], [460, 1680, 3], [1100, 1540, 2], [-1200, 1530, 2], [40, 1700, 4], [-560, 1720, 3], [1350, 1600, 2], [-1500, 1650, 2], [640, 1730, 2]],
-      cable: [[-330, 1530], [-250, -1900]], church: [-520, 1590]
-    }
+  /* ---------- fjällen och backarna ---------- */
+  const OMR = {   // dis: hit upp når dimman i dalen
+    bj: { fjall: 'Blästerfjället', ort: 'Björnrike', omr: 'Vemdalen', topp: [3204, -1996, 1010], dis: 640 },
+    are: { fjall: 'Åreskutan', ort: 'Åre', omr: 'Åre', topp: [879, -3222, 1420], sub: '1 420 m', dis: 467, sjo: 373.9, church: [243, 565] }
+  };
+  const PIST = {
+    bj: { race: { gs: 204, sl: 106, gsp: 128, slp: 70 }, fin: 'MÅL · BJÖRNIDET', banner: ['BJÖRNRIKE', 'VEMDALEN', 'HEJA! 🐬', 'STORSLALOM'], idet: 1 },
+    st: { race: { gs: 208, sl: 108, gsp: 130, slp: 72 }, fin: 'MÅL · ÅRE', banner: ['ÅRE', 'STÖRTLOPPET', 'HEJA! 🐬', 'VM-ARENAN'] },
+    ga: { race: { gs: 206, sl: 106, gsp: 128, slp: 70 }, fin: 'MÅL · ÅRE', banner: ['ÅRE', 'GÄSTRAPPET', 'HEJA! 🐬', 'VM-ARENAN'] }
   };
   // tävlingsbackar som går att välja i spelet
   const VENUES = {
-    bj: { fjall: 'bjornrike', pist: 'storslalom', name: 'Björnrike', title: 'Storslalombacken', icon: '🐻' },
-    st: { fjall: 'are', pist: 'stortloppet', name: 'Åre', title: 'Störtloppet', icon: '🏔️' },
-    ga: { fjall: 'are', pist: 'gastrappet', name: 'Åre', title: 'Gästrappet', icon: '🌙' }
+    bj: { pist: 'storslalom', name: 'Björnrike', title: 'Storslalombacken', icon: '🐻' },
+    st: { pist: 'stortloppet', name: 'Åre', title: 'Störtloppet', icon: '🏔️' },
+    ga: { pist: 'gastrappet', name: 'Åre', title: 'Gästrappet', icon: '🌙' }
   };
 
   const cache = {}; let LOW = false;   // LOW: glesare nät på svaga enheter
-  function fjall(id) {
-    if (cache[id]) return cache[id];
-    const D = DEF[id], base = curve(D.base), ps = {};
-    for (const k in D.pistes) { const p = D.pistes[k]; ps[k] = { ...p, midF: curve(p.mid), halfF: curve(p.half), deltaF: p.delta ? curve(p.delta) : null, tiltF: p.tilt ? curve(p.tilt) : () => 0 }; }
-    const decor = D.decor.map(([pts, w]) => ({ f: curve(pts.map(p => [p[0], p[1]])), z0: pts[0][0], z1: pts[pts.length - 1][0], w }));
-    // höjd över havet i punkten (x, z)
-    function raw(x, z) {
-      const g = Math.exp(-(x * x) / (D.spread * D.spread));
-      let h = D.lake + (base(z) - D.lake) * (z < 1300 ? g : lerp(g, Math.exp(-(x * x) / (D.far * D.far)), sm((z - 1300) / 900)));
-      for (const [px, pz, a, s] of D.peaks) { const dx = x - px, dz = z - pz, q = (dx * dx + dz * dz) / (s * s); if (q < 9) h += a * Math.exp(-q); }
-      if (D.valley && z > D.valley[0] - 300 && z < D.valley[1] + 300) h += Math.pow((x - 60) / D.valley[2], 2) * 4 * sm((z - D.valley[0] + 300) / 300) * sm((D.valley[1] + 300 - z) / 300);
-      // varje tävlingsbacke har sin egen profil nära sin mittlinje, och terrängen är slät där
-      let near = 1e9;
-      for (const k in ps) { const p = ps[k], dxp = Math.abs(x - p.midF(z)); if (dxp < near) near = dxp; if (dxp < 150 && z > -80 && z < p.zFin + 60) h += ((p.deltaF ? p.deltaF(z) : 0) + undul(z) * sm((p.zFin - 40 - z) / 120)) * sm(1 - dxp / 150); }
-      const k = sm((near - 40) / 160);
-      if (k > 0) h += (noise(x / 420, z / 420) * 26 + noise(x / 95 + 7, z / 95 + 3) * 6) * k;
-      return h;
-    }
-    const H = (x, z) => Math.max(D.lake, raw(x, z));
-    const isLake = (x, z) => raw(x, z) < D.lake - .3;
-    // skog: tät nedanför trädgränsen, glesnar uppåt, borta i nedfarter, på sjön och glesare i byn
-    function forest(x, z, h) {
-      if (h == null) h = H(x, z);
-      if (h <= D.lake + .4) return 0;
-      let f = 1 - sm((h - D.tree[0]) / (D.tree[1] - D.tree[0]));
-      if (!f) return 0;
-      for (const k in ps) { const p = ps[k]; if (z > -60 && z < p.zFin + 220) { const d = Math.abs(x - p.midF(z)) - p.halfF(z) - 3; if (d < 0) return 0; f = Math.min(f, d / 14); } }
-      for (const dc of decor) if (z > dc.z0 && z < dc.z1) { const d = Math.abs(x - dc.f(z)) - dc.w; if (d < 0) return 0; f = Math.min(f, d / 12); }
-      if (h < D.lake + 34) f *= .35;
-      return clamp(f, 0, 1);
-    }
-    const F = { id, D, H, isLake, forest, ps, mesh: null };
-    return cache[id] = F;
+  // snöytan i och kring backen: packas upp till ett rutnät med 2 m mellan punkterna
+  function snow(B) {
+    const b = atob(B.yta), nx = B.nx, nz = B.nz, n = nx * nz, q = new Int32Array(n); let h = new Float32Array(n);
+    for (let j = 0, i = 0; j < nz; j++) for (let c = 0; c < nx; c++, i++) { q[i] = (c && j ? q[i - 1] + q[i - nx] - q[i - nx - 1] : c ? q[i - 1] : j ? q[i - nx] : B.q0) + b.charCodeAt(i) - 128; h[i] = q[i] * .05; }
+    for (const [st, m, len] of [[1, nz, nx], [nx, nx, nz]]) { const o = new Float32Array(h); for (let r = 0; r < m; r++) for (let k = 1; k < len - 1; k++) { const i = r * (st === 1 ? nx : 1) + k * st; o[i] = (h[i - st] + 2 * h[i] + h[i + st]) / 4; } h = o; }   // stegen på 5 cm jämnas ut
+    const MX = nx * 2 - 1, MZ = nz * 2 - 1, H = new Float32Array(MX * MZ), cu = (a, b, c, d) => (-a + 9 * b + 9 * c - d) / 16, at = (c, j) => h[clamp(j, 0, nz - 1) * nx + clamp(c, 0, nx - 1)];
+    for (let j = 0; j < nz; j++) for (let c = 0; c < MX; c++) { const k = c >> 1; H[j * 2 * MX + c] = c & 1 ? cu(at(k - 1, j), at(k, j), at(k + 1, j), at(k + 2, j)) : at(k, j); }
+    for (let j = 1; j < MZ; j += 2) for (let c = 0; c < MX; c++) { const g = k => H[clamp(k, 0, MZ - 1) * MX + c]; H[j * MX + c] = j < 2 || j > MZ - 4 ? (g(j - 1) + g(j + 1)) / 2 : cu(g(j - 3), g(j - 1), g(j + 1), g(j + 3)); }
+    const s = B.steg / 2, x1 = B.x0 + (MX - 1) * s, z1 = B.z0 + (MZ - 1) * s;
+    return { ins: (x, z) => Math.min(x - B.x0, z - B.z0, x1 - x, z1 - z), at(x, z) { const u = clamp((x - B.x0) / s, 0, MX - 1.001), v = clamp((z - B.z0) / s, 0, MZ - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * MX + i; return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + MX] * (1 - a) + H[k + MX + 1] * a) * b; } };
   }
+  // mjuk kurva (kubisk b-spline) genom värden med jämna mellanrum
+  const bspl = (A, z0, st) => z => { const t = clamp((z - z0) / st, 0, A.length - 1), i = Math.min(A.length - 1, t | 0), f = t - i, g = k => A[clamp(i + k, 0, A.length - 1)], f2 = f * f, f3 = f2 * f; return (g(-1) * (1 - 3 * f + 3 * f2 - f3) + g(0) * (4 - 6 * f2 + 3 * f3) + g(1) * (1 + 3 * f + 3 * f2 - 3 * f3) + g(2) * f3) / 6; };
   function get(vid) {
-    const V = VENUES[vid] || VENUES.bj, F = fjall(V.fjall), p = F.ps[V.pist];
-    const elev = z => F.H(p.midF(z), z);
-    return { vid: VENUES[vid] ? vid : 'bj', V, F, D: F.D, p, H: F.H, tilt: p.tiltF, roll, forest: F.forest, isLake: F.isLake, mid: p.midF, half: p.halfF, elev, zFin: p.zFin,
+    if (!VENUES[vid]) vid = 'bj'; if (cache[vid]) return cache[vid];
+    const B = BACKDATA[vid], a = B.omr, O = OMR[a], p = PIST[vid], [fx, fz] = B.mal, [dx, dz] = B.d, rx = -dz, rz = dx, zFin = B.zFin, S = snow(B), mid = bspl(B.mitt, B.z[0], B.z[1]), half = bspl(B.halv, B.z[0], B.z[1]);
+    // mellan backens koordinater och kartans (meter öster och söder om dalstationen)
+    const mapX = (x, z) => fx + rx * x + dx * (z - zFin), mapZ = (x, z) => fz + rz * x + dz * (z - zFin), game = (X, Z) => [(X - fx) * rx + (Z - fz) * rz, (X - fx) * dx + (Z - fz) * dz + zFin];
+    function H(x, z) { const d = S.ins(x, z); if (d >= 24) return S.at(x, z); if (!TERR.ready(a)) return S.at(x, z); const f = TERR.H(a, mapX(x, z), mapZ(x, z)); return d <= 0 ? f : f + (S.at(x, z) - f) * sm(d / 24); }
+    const isLake = (x, z) => O.sjo && Math.abs(x) < 9000 && z < 9000 ? H(x, z) < O.sjo : TERR.ready(a) && TERR.water(a, mapX(x, z), mapZ(x, z));
+    const gap = TERR.gap(a);
+    // skog: enligt höjden, borta i nedfarter, liftgator, på sjön och kring husen
+    function forest(x, z, h) {
+      if (z > -120 && z < zFin + 330) { const d = Math.abs(x - mid(z)) - half(z) - 3; if (d <= 0) return 0; }
+      const X = mapX(x, z), Z = mapZ(x, z), g = gap(X, Z); if (g < 3) return 0; if (h == null) h = H(x, z); if (isLake(x, z)) return 0;
+      let f = TERR.wood(a, X, Z, h, a === 'bj' ? Math.hypot(H(x + 12, z) - h, H(x, z + 12) - h) / 12 : .2) * Math.min(1, (g - 2) / 10); if (z > -120 && z < zFin + 330) f = Math.min(f, (Math.abs(x - mid(z)) - half(z) - 3) / 10); return clamp(f, 0, 1);
+    }
+    const K = TERR.karta(a), su = TERR.OMR[a].sun, tp = game(O.topp[0], O.topp[1]), D = { ...O, top: O.topp[2], tp, tree: TERR.OMR[a].tree, sun: [su[0] * rx + su[2] * rz, su[1], su[0] * dx + su[2] * dz], xlim: [-3900, 3900], zlim: [-3000, 8700], church: O.church ? game(...O.church) : null,
+      houses: K.houses.map(([X, Z, s, q]) => { const [x, z] = game(X, Z), v = q * .349, ax = Math.cos(v), az = Math.sin(v); return [x, z, s, Math.atan2(ax * dx + az * dz, ax * rx + az * rz)]; }),   // x, z, storlek, vridning
+      lifts: K.lifts.map(l => ({ n: l.namn, t: l.t, a: game(...l.a), b: game(...l.b) })) };
+    const elev = z => H(mid(z), z), M = { vid, V: VENUES[vid], area: a, D, p, H, forest, isLake, mid, half, elev, zFin, toMap: (x, z) => [mapX(x, z), mapZ(x, z)], toGame: game, ready: () => TERR.ready(a), load: () => TERR.load(a),
       // var starten ligger för en given fallhöjd ned till mållinjen
-      zOfDrop(drop) { const e = elev(p.zFin) + drop; let z = p.zFin; while (z > -60 && elev(z) < e) z -= 1; return z; } };
+      zOfDrop(drop) { const e = elev(zFin) + drop; let z = zFin; while (z > -60 && elev(z) < e) z -= 1; return z; } };
+    M.F = { id: a, D, H, isLake, forest, mesh: null, ready: M.ready };
+    return cache[vid] = M;
   }
 
   /* ---------- nät av ytor (grovt över hela fjället, finare runt backarna) ---------- */
   function buildMesh(F) {
-    if (F.mesh) return F.mesh;
+    if (F.mesh && F.mesh.full === F.ready()) return F.mesh;
     const D = F.D, sun = D.sun, grids = [];
     const mk = (x0, x1, z0, z1, step, skip) => {
       const nx = Math.round((x1 - x0) / step) + 1, nz = Math.round((z1 - z0) / step) + 1, X = new Float32Array(nx * nz), Y = new Float32Array(nx * nz), Z = new Float32Array(nx * nz);
@@ -157,11 +104,11 @@ const MOUNTAIN = (() => {
     grids.push(mk(fine.x0 - 100, fine.x1 + 100, fine.z0 - 100, fine.z1 + 100, LOW ? 200 : 100, null));
     // hus, kyrka och kabinbana
     const spots = [];
-    for (const [x, z, s] of D.houses) spots.push({ t: 'house', x, z, y: F.H(x, z), s: s * 2.2, c: hash(x | 0, z | 0) });
+    for (const [x, z, s] of D.houses) if (z > -200) spots.push({ t: 'house', x, z, y: F.H(x, z), s: s * 2.2, c: hash(x | 0, z | 0) });
     if (D.church) spots.push({ t: 'church', x: D.church[0], z: D.church[1], y: F.H(D.church[0], D.church[1]), s: 9 });
     let cable = null;
-    if (D.cable) { const [a, b] = D.cable; cable = []; for (let i = 0; i <= 8; i++) { const x = lerp(a[0], b[0], i / 8), z = lerp(a[1], b[1], i / 8); cable.push([x, F.H(x, z) + 14 + Math.sin(i / 8 * Math.PI) * 30, z, F.H(x, z)]); } }
-    return F.mesh = { grids, spots, cable, order: [] };
+    const kb = D.lifts.find(l => l.t === 'kabin'); if (kb) { const { a, b } = kb; cable = []; for (let i = 0; i <= 8; i++) { const x = lerp(a[0], b[0], i / 8), z = lerp(a[1], b[1], i / 8); cable.push([x, F.H(x, z) + 14 + Math.sin(i / 8 * Math.PI) * 30, z, F.H(x, z)]); } }
+    return F.mesh = { grids, spots, cable, full: F.ready() };
   }
   // ritar fjället. proj(x, y, z, out) skriver skärmläget i out[0..1] och returnerar djupet (≤ 0 = bakom kameran); y0 dras av från alla höjder.
   // Ytor närmare än "near" hoppas över – annars blir de jättelika spetsiga fält som flimrar över bilden (spelet ritar själv marken nära kameran).
@@ -211,17 +158,16 @@ const MOUNTAIN = (() => {
   function preview(cv, vid, t) {
     const m = get(vid), F = m.F, D = F.D, W = cv.width, Hh = cv.height, g = cv.getContext('2d');
     const sky = g.createLinearGradient(0, 0, 0, Hh); sky.addColorStop(0, '#4f86d4'); sky.addColorStop(.6, '#b9d2f0'); sky.addColorStop(1, '#fde7d3'); g.fillStyle = sky; g.fillRect(0, 0, W, Hh);
-    const a = Math.sin(t * .22) * .7, R = F.id === 'are' ? 8200 : 5600, cz = F.id === 'are' ? -300 : 500, ty = lerp(D.lake, D.top, .3);
+    const a = Math.sin(t * .22) * .7, R = F.id === 'are' ? 7200 : 5200, cz = F.id === 'are' ? -300 : 200, y1 = m.elev(m.zFin), ty = lerp(y1, D.top, .3);
     const pr = camera(Math.sin(a) * R, ty + R * .3, cz + Math.cos(a) * R, 0, ty, cz, W * 1.7, W, Hh), po = [0, 0], proj = (x, y, z) => pr(x, y, z, po) > 0 ? [po[0], po[1]] : null;
     draw(g, F, pr, W, Hh, 0, false, Math.sin(a) * R, cz + Math.cos(a) * R, 40);
     // tävlingsbacken
     const z0 = m.zOfDrop(m.p.race.gs), line = (x, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); let on = false; for (let z = z0; z <= m.zFin; z += 20) { const p = proj(m.mid(z) + x(z), m.H(m.mid(z), z) + 4, z); if (!p) { on = false; continue; } on ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); on = true; } g.stroke(); };
     line(() => 0, 'rgba(15,23,42,.55)', Math.max(3, W * .012)); line(() => 0, '#facc15', Math.max(1.6, W * .006));
     const lab = (x, y, z, txt, col) => { const p = proj(x, y, z); if (!p) return; g.font = `700 ${Math.max(10, W * .032)}px system-ui`; g.textAlign = 'center'; const w = g.measureText(txt).width + 10; g.fillStyle = 'rgba(15,23,42,.72)'; g.beginPath(); g.roundRect(p[0] - w / 2, p[1] - W * .07, w, W * .048, 6); g.fill(); g.fillStyle = col || '#fff'; g.textBaseline = 'middle'; g.fillText(txt, p[0], p[1] - W * .045); g.fillStyle = col || '#fff'; g.beginPath(); g.arc(p[0], p[1], 2.5, 0, 7); g.fill(); };
-    const pk = D.base.reduce((b, p) => p[1] > b[1] ? p : b, [0, 0]);
-    lab(0, D.top, pk[0], `${D.fjall} ${D.top} m`);
+    lab(D.tp[0], D.top, D.tp[1], D.fjall + (D.sub ? ' ' + D.sub : ''));
     lab(m.mid(z0), m.elev(z0), z0, `Start ${Math.round(m.elev(z0))} m`, '#fde047');
     lab(m.mid(m.zFin), m.elev(m.zFin), m.zFin, `Mål ${Math.round(m.elev(m.zFin))} m`, '#fca5a5');
   }
-  return { VENUES, get, draw, camera, preview, curve, setLow: v => { LOW = !!v; }, buildMesh: vid => buildMesh(get(vid).F) };
+  return { VENUES, get, draw, camera, preview, setLow: v => { LOW = !!v; }, buildMesh: vid => buildMesh(get(vid).F), reset() { for (const k in cache) delete cache[k]; } };
 })();

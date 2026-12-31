@@ -4,8 +4,8 @@ const {chromium}=require('playwright'); const sleep=ms=>new Promise(r=>setTimeou
   const p=await c.newPage(); p.on('pageerror',e=>errs.push(e.message)); await p.goto('http://127.0.0.1:8811/dev/'); await sleep(1300);
   for(const disc of ['sl','gs']) for(const par of [false,true]){ const r=await p.evaluate(([disc,par])=>{ const T=SLALOM.__test, o={lines:0,miss:0,near:9,kink:0,closed:0,wrong:0,arcs:0};
       for(const venue of Object.keys(MOUNTAIN.VENUES)) for(let sd=1;sd<=12;sd++){ const C=T.setCourse({id:'t',disc,par,venue,run:1,std:false,seeds:[sd*7919,sd*104729]});
-        C.gates.forEach((gs,k)=>{ for(const u of [()=>0,()=>1,Math.random]){ const Q=T.apexes(C,k,u), P=T.linePts(Q,0,C.L+5,.2); o.lines++; let gi=0; for(let i=1;i<P.length&&gi<gs.length;i++){ const g=gs[gi], v=T.crossed(g,P[i-1][0],P[i-1][1],P[i][0],P[i][1]); if(v===null||v<0&&g.type==="closed") continue; if(v<0||P[i][1]>g.zmax+1){ o.miss++; gi++; continue; }
-              if(g.type==='closed'){ o.closed++; if(Math.sign(P[i][0]-P[i-1][0])!==-(g.from||1)) o.wrong++; } gi++; } o.miss+=gs.length-gi;
+        C.gates.forEach((gs,k)=>{ for(const u of [()=>0,()=>1,Math.random]){ const Q=T.apexes(C,k,u), P=T.linePts(Q,0,C.L+5,.2); o.lines++; let gi=0; for(let i=1;i<P.length&&gi<gs.length;i++){ const g=gs[gi], v=T.crossed(g,P[i-1][0],P[i-1][1],P[i][0],P[i][1]); if(v===null||v<0&&g.type==="closed") continue; if(v<0||T.loc(g,P[i][0],P[i][1])[1]>g.len+1){ o.miss++; gi++; continue; }
+              if(g.type==='closed'){ o.closed++; if(Math.sign(T.loc(g,P[i][0],P[i][1])[0]-T.loc(g,P[i-1][0],P[i-1][1])[0])!==-(g.from||1)) o.wrong++; } gi++; } o.miss+=gs.length-gi;
             for(const g of gs) for(const q of [g.a,g.b]) for(const s of P) if(Math.abs(s[1]-q.z)<2) o.near=Math.min(o.near,Math.hypot(s[0]-q.x,s[1]-q.z));
             for(let i=1;i<P.length;i++) o.kink=Math.max(o.kink,Math.abs(Math.atan(P[i][2])-Math.atan(P[i-1][2]))); }
           o.arcs+=T.dyeArcs(C,k).length; }); } return o; },[disc,par]);

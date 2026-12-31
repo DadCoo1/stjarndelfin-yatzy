@@ -1,12 +1,10 @@
 /* =====================================================================
    fjallkarta.js – pistkartan i 3D: drönarflygningen före slalomtävlingen
    och den levande kartan i menyn
-   • uppmätta höjder från Lantmäteriet: Björnrike (hojd-bj.bin, 12 m mellan
-     punkterna närmast) och Åre (hojd-are.bin, ur 141 m-punkter), med
-     fjällen runt omkring ända ut till horisonten.
-     Källa: Markhöjdmodell Nedladdning ©Lantmäteriet, bearbetad. CC BY 4.0.
-   • pister, liftar och hus ligger där de ligger på riktigt (pistdata.js).
-     Källa: © OpenStreetMap-bidragsgivare, ODbL
+   • uppmätta höjder och verkliga pister, liftar och hus ur terrang.js,
+     samma som tävlingen åks på, ända ut till horisonten
+     Källor: Markhöjdmodell Nedladdning ©Lantmäteriet, bearbetad, CC BY 4.0;
+     © OpenStreetMap-bidragsgivare, ODbL
    • allt ritas från grunden med egna färger och skyltar: snö, skog, pister i
      svårighetsgradens färg, liftar som går, tävlingsbanan med sina portar
    Koordinater: x = meter öster, z = meter söder, y = meter över havet × E.
@@ -15,54 +13,17 @@
 const FKARTA = (() => {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, sm = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, ss = (a, b, v) => sm((v - a) / (b - a));
   const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-  const hash = (i, j) => { let h = (i * 374761393 + j * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-  const noise = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = sm(x - i), v = sm(z - j); return lerp(lerp(hash(i, j), hash(i + 1, j), u), lerp(hash(i, j + 1), hash(i + 1, j + 1), u), v); };
-
-  /* ---------- uppmätta höjder ---------- */
-  let LAY = null; const DATA = {}, loading = {};
-  function parse(buf) {
-    const D = new DataView(buf); if (D.getUint32(0) !== 0x464B310A) throw new Error('fel filformat'); let o = 5; const L = [];
-    for (let k = 0; k < D.getUint8(4); k++) {
-      const nx = D.getUint16(o, true), nz = D.getUint16(o + 2, true), q0 = D.getUint16(o + 4, true), F = i => D.getFloat32(o + 8 + i * 4, true), x0 = F(0), z0 = F(1), s = F(2), lo = F(3), hs = F(4), wl = D.getUint32(o + 28, true); o += 32;
-      const n = nx * nz, q = new Int32Array(n), h = new Float32Array(n), w = new Uint8Array(n), b = new Uint8Array(buf, o, n); o += n;
-      for (let j = 0, i = 0; j < nz; j++) for (let c = 0; c < nx; c++, i++) { const p = c && j ? q[i - 1] + q[i - nx] - q[i - nx - 1] : c ? q[i - 1] : j ? q[i - nx] : q0; q[i] = p + b[i] - 128; h[i] = lo + q[i] * hs; }
-      let at = 0, on = 0; for (let i = 0; i < wl; i += 2) { const r = D.getUint16(o + i, true); if (on) w.fill(1, at, at + r); at += r; on ^= 1; } o += wl;
-      L.push({ nx, nz, x0, z0, s, h, w });
-    }
-    return L;
-  }
-  const load = a => loading[a] || (loading[a] = fetch(`hojd-${a}.bin`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(b => { DATA[a] = parse(b); }).catch(e => { loading[a] = null; throw e; }));
-  const samp = (L, x, z) => { const u = clamp((x - L.x0) / L.s, 0, L.nx - 1.001), v = clamp((z - L.z0) / L.s, 0, L.nz - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * L.nx + i, h = L.h; return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + L.nx] * (1 - a) + h[k + L.nx + 1] * a) * b; };
-  const inset = (L, x, z) => Math.min(x - L.x0, z - L.z0, L.x0 + (L.nx - 1) * L.s - x, L.z0 + (L.nz - 1) * L.s - z);
-  function hM(x, z) { const d = inset(LAY[0], x, z); if (d >= 500) return samp(LAY[0], x, z); const f = samp(LAY[1], x, z); return d <= 0 ? f : lerp(f, samp(LAY[0], x, z), sm(d / 500)); }
-  function wM(x, z) { const L = inset(LAY[0], x, z) > 0 ? LAY[0] : LAY[1], i = Math.round((x - L.x0) / L.s), j = Math.round((z - L.z0) / L.s); return i >= 0 && j >= 0 && i < L.nx && j < L.nz && !!L.w[j * L.nx + i]; }
 
   /* ---------- skidområdena ----------
-     c: svårighetsgrad (g grön, b blå, r röd, s svart, '' bara pistad yta utan linje), w: bredd i meter */
-  const COL = { g: [.13, .68, .36], b: [.12, .45, .93], r: [.90, .16, .20], s: [.10, .12, .17] }, GOLD = [1, .80, .12];
-  const TYP = { chair_lift: 'stol', cable_car: 'kabin', gondola: 'gondol' };
-  function read(id, races) { // kartans rader blir pister, liftar, ytor och hus
-    const D = PISTDATA[id], pts = s => s.split(' ').map(q => q.split(',').map(Number)), runs = [], lifts = [], areas = [], lab = {}, len = p => p.reduce((n, q, i) => i ? n + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0);
-    for (const row of D.karta.split('\n')) { const [k, n, d, s] = row.split('|'), p = pts(s);
-      if (k === 'L') { const nm = n.replace(/ \d$/, '').replace('VM 8:an', 'VM8:an'); lifts.push({ n: lab['L' + nm] ? '' : nm, t: TYP[d] || 'ankar', a: p[0], b: p[p.length - 1] }); lab['L' + nm] = 1; }
-      else if (k === 'A') areas.push(p);
-      else { const l = len(p), r = { n, c: d, p, l, w: !n ? 16 : /vägen|leden|stigen/i.test(n) ? 20 : d === 'g' ? 28 : 42 }, key = n.toLowerCase(); runs.push(r); if (n && (!lab[key] || lab[key].l < l)) lab[key] = r; } }
-    for (const r of runs) r.lab = !!r.n && lab[r.n.toLowerCase()] === r;   // en skylt per namn, på den längsta delen
-    for (const k in races) { const [p, names] = races[k]; runs.push({ n: '', c: '', w: 44, p, l: len(p), race: k }); for (const r of runs) if (r.n && names.includes(r.n)) r.rk = k; }
-    return { runs, lifts, areas, houses: D.hus.split(' ').map(h => h.split(',').map(Number)) }; }
-  function away(runs) { // 0 på och intill pisterna, 1 långt ifrån: där får terrängen ha påhittade småformer
-    const c = 40, x0 = -3400, z0 = -4200, nx = 150, nz = 125, d = new Float32Array(nx * nz).fill(999); for (const r of runs) for (const p of dense(r.p, 30)) { const i0 = Math.round((p[0] - x0) / c), j0 = Math.round((p[1] - z0) / c); for (let j = Math.max(0, j0 - 5); j <= Math.min(nz - 1, j0 + 5); j++) for (let i = Math.max(0, i0 - 5); i <= Math.min(nx - 1, i0 + 5); i++) { const k = j * nx + i, q = Math.hypot(x0 + i * c - p[0], z0 + j * c - p[1]); if (q < d[k]) d[k] = q; } }
-    for (let k = 0; k < d.length; k++) d[k] = ss(75, 190, d[k]); return (x, z) => { const u = (x - x0) / c, v = (z - z0) / c; if (u < 0 || v < 0 || u >= nx - 1 || v >= nz - 1) return 1; const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * nx + i; return (d[k] * (1 - a) + d[k + 1] * a) * (1 - b) + (d[k + nx] * (1 - a) + d[k + nx + 1] * a) * b; }; }
-  const SRC = 'Höjddata: Markhöjdmodell Nedladdning ©Lantmäteriet, bearbetad. CC BY 4.0. Pister och hus: © OpenStreetMap-bidragsgivare, ODbL.';
+     pisternas färg: g grön, b blå, r röd, s svart, '' bara pistad yta utan linje */
+  const COL = { g: [.13, .68, .36], b: [.12, .45, .93], r: [.90, .16, .20], s: [.10, .12, .17] }, GOLD = [1, .80, .12], load = TERR.load, SRC = TERR.KALLA, NAMN = { bj: ['Storslalom'], st: ['Störtloppet Lågzon'], ga: ['Gästrappet'] };
+  function read(id, races) { // områdets pister och liftar, och tävlingsbanorna som de ligger i spelet
+    const K = TERR.karta(id), runs = K.runs.map(r => ({ ...r })), len = p => p.reduce((n, q, i) => i ? n + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0);
+    for (const v of races) { const m = MOUNTAIN.get(v), z0 = m.zOfDrop(m.p.race.gs), k = m.V.pist, p = []; for (let z = z0; z < m.zFin; z += 20) p.push(m.toMap(m.mid(z), z)); p.push(m.toMap(m.mid(m.zFin), m.zFin)); runs.push({ n: '', c: '', w: 44, p, l: len(p), race: k }); for (const r of runs) if (r.n && NAMN[v].includes(r.n)) r.rk = k; }
+    return { runs, lifts: K.lifts.map(l => ({ ...l })), areas: K.areas, houses: K.houses, tree: TERR.OMR[id].tree, sun: TERR.OMR[id].sun, H: (x, z) => TERR.H(id, x, z), src: SRC }; }
   const SC = {
-    bj: () => ({ id: 'bj', ort: 'Björnrike', E: 1.5, H: hM, water: wM, tree: [800, 925], sun: [-.30, .50, .81], mire: 1, near: [800, -1050], s1: 12, s2: 30, far: { x0: -28000, z0: -28000, nx: 226, nz: 178, s: 250 }, main: ['Grizzly Express', 'Björnliften', 'Gråhogna'],
-      ...read('bj', { storslalom: [[[1477, -741], [1451, -799], [1402, -873], [1340, -891], [1139, -918], [1006, -958], [824, -1049], [745, -1075], [648, -1096], [473, -1107], [425, -1102], [284, -1061]], ['Storslalom']] }),
-      peaks: [{ n: 'Sonfjället', x: -21400, z: 14100 }], src: SRC }),
-    are: () => { const M = read('are', { stortloppet: [[[-626, -1529], [-647, -1527], [-664, -1498], [-668, -1402], [-684, -1333], [-765, -1201], [-771, -1160], [-733, -1090], [-790, -993], [-816, -887], [-827, -738], [-899, -563], [-938, -322], [-925, -225], [-885, -170], [-846, -95]], ['Störtloppet Lågzon']], gastrappet: [[[-569, -1465], [-530, -1354], [-517, -1276], [-489, -1206], [-432, -1133], [-425, -1103], [-434, -1078], [-528, -960], [-653, -893], [-691, -851], [-760, -712], [-814, -640], [-924, -244], [-921, -209], [-885, -165], [-846, -95]], ['Gästrappet']] }), aw = away(M.runs);
-      const H = (x, z) => { const h = hM(x, z), k = ss(430, 900, h) * aw(x, z); return k > 0 ? h + k * ((noise(x / 240, z / 240) - .5) * 26 + (noise(x / 85 + 5, z / 85) - .5) * 11 - Math.abs(noise(x / 330 + 3, z / 330 + 8) - .5) * 60 * ss(850, 1100, h) + 9) : h; };   // små åsar och raviner som de glesa punkterna inte visar, bara bredvid pisterna
-      return { id: 'are', ort: 'Åre', E: 1.35, H, water: (x, z) => Math.abs(x) < 9000 && Math.abs(z) < 6500 ? 1 - ss(373.6, 376.4, hM(x, z)) : +wM(x, z), tree: [780, 900], sun: [-.78, .42, .46], near: [-570, -1800], s1: 20, s2: 46, minLab: 780, far: { x0: -20500, z0: -16000, nx: 243, nz: 220, s: 200 }, main: ['Kabinbanan', 'Gondolen', 'VM8:an', 'VM6:an'],
-        ...M,
-        peaks: [{ n: 'Åreskutan', sub: '1 420 m', x: 879, z: -3222 }], church: [243, 565], src: SRC }; }
+    bj: () => ({ id: 'bj', ort: 'Björnrike', E: 1.5, water: (x, z) => TERR.water('bj', x, z), near: [800, -1050], s1: 12, s2: 30, far: { x0: -28000, z0: -28000, nx: 226, nz: 178, s: 250 }, main: ['Grizzly Express', 'Björnliften', 'Gråhogna'], ...read('bj', ['bj']), peaks: [{ n: 'Sonfjället', x: -21400, z: 14100 }] }),
+    are: () => ({ id: 'are', ort: 'Åre', E: 1.35, water: (x, z) => Math.abs(x) < 9000 && Math.abs(z) < 6500 ? 1 - ss(373.4, 375, TERR.H('are', x, z)) : +TERR.water('are', x, z), near: [-570, -1800], s1: 16, s2: 46, minLab: 780, far: { x0: -20500, z0: -16000, nx: 243, nz: 220, s: 200 }, main: ['Kabinbanan', 'Gondolen', 'VM8:an', 'VM6:an'], ...read('are', ['st', 'ga']), peaks: [{ n: 'Åreskutan', sub: '1 420 m', x: 879, z: -3222 }], church: [243, 565] })
   };
   const areaOf = v => v === 'bj' ? 'bj' : 'are';
 
@@ -71,8 +32,6 @@ const FKARTA = (() => {
     const o = []; for (let i = 0; i < p.length - 1; i++) { const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)], n = Math.max(1, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / step));
       for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t, f = q => .5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t2 + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t3); o.push([f(0), f(1)]); } }
     o.push(p[p.length - 1].slice()); return o; }
-  function raceLine(S, vid) { // från start till mål, på samma höjder som i tävlingen
-    const V = MOUNTAIN.VENUES[vid], m = MOUNTAIN.get(vid), P = S.runs.find(r => r.race === V.pist).q, h = p => S.H(p[0], p[1]); return { m, P, h }; }
 
   /* ---------- WebGL ---------- */
   const HDR = 'precision highp float;\n', NS = `
@@ -137,7 +96,7 @@ void main(){ vec3 r=normalize(uF+vU.x*uTn.x*uR+vU.y*uTn.y*uU); float h=max(r.y,0
   /* ---------- bygg världen ---------- */
   function build(area) {
     if (WORLD && WORLD.id === area) return WORLD; const t0 = performance.now(); if (WORLD) { for (const b of bufs) if (b !== PR.q) gl.deleteBuffer(b); bufs = [PR.q]; gl.deleteTexture(WORLD.tex); WORLD = null; }
-    LAY = DATA[area]; const S = SC[area](), E = S.E, H0 = S.H, Y = (x, z) => H0(x, z) * E, sl = Math.hypot(...S.sun), L = S.sun.map(v => v / sl), rr = rng(4711);
+    const S = SC[area](), E = S.E, H0 = S.H, Y = (x, z) => H0(x, z) * E, sl = Math.hypot(...S.sun), L = S.sun.map(v => v / sl), rr = rng(4711);
     for (const r of S.runs) r.q = dense(r.p, 10);
     for (const l of S.lifts) { l.L = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]); }
     /* avstånd till närmaste pist- eller liftgata, i ett rutnät på 10 m */
@@ -145,7 +104,7 @@ void main(){ vec3 r=normalize(uF+vU.x*uTn.x*uR+vU.y*uTn.y*uU); float h=max(r.y,0
     const stamp = (x, z, w) => { const i0 = Math.round((x - cx0) / cs), j0 = Math.round((z - cz0) / cs), R = 15; for (let j = Math.max(0, j0 - R); j <= Math.min(cnz - 1, j0 + R); j++) for (let i = Math.max(0, i0 - R); i <= Math.min(cnx - 1, i0 + R); i++) { const d = Math.hypot(cx0 + i * cs - x, cz0 + j * cs - z) - w; const k = j * cnx + i; if (d < cd[k]) cd[k] = d; } };
     for (const r of S.runs) for (const p of r.q) stamp(p[0], p[1], r.w / 2); for (const l of S.lifts) if (l.t !== 'kabin') for (let s = 0; s <= l.L; s += 10) stamp(lerp(l.a[0], l.b[0], s / l.L), lerp(l.a[1], l.b[1], s / l.L), 9);
     const gap = (x, z) => { const i = Math.round((x - cx0) / cs), j = Math.round((z - cz0) / cs); return i < 0 || j < 0 || i >= cnx || j >= cnz ? 400 : cd[j * cnx + i]; };
-    const forest = (x, z, h, g) => { let f = 1 - ss(S.tree[0], S.tree[1], h + (noise(x / 170, z / 170) - .5) * 90); if (f <= 0) return 0; if (S.mire) f *= lerp(.12 + .75 * ss(.42, .62, noise(x / 260 + 9, z / 260 + 4)), 1, ss(.012, .05, g)); return f; };
+    const forest = (x, z, h, g) => TERR.wood(area, x, z, h, g);
     /* terrängen i tre ringar: tätast kring backarna */
     const T = [], k = LOW ? 1.7 : 1, n1 = 251, s1 = S.s1 * k, s2 = S.s2 * k, c1 = S.near, inner = [c1[0] - 125 * s1, c1[1] - 125 * s1, 250 * s1], outer = [c1[0] - 125 * s2, c1[1] - 125 * s2, 250 * s2], F = S.far;
     const ring = (x0, z0, nx, nz, s, hole) => {
@@ -209,9 +168,8 @@ void main(){ vec3 r=normalize(uF+vU.x*uTn.x*uR+vU.y*uTn.y*uU); float h=max(r.y,0
   /* tävlingsbanan: linjen mellan start- och målhöjden, med portarna från den riktiga bansättningen */
   function race(vid, o) {
     const w = WORLD, S = w.S, m = MOUNTAIN.get(vid), V = MOUNTAIN.VENUES[vid], r = S.runs.find(x => x.race === V.pist), zs = o.z0 != null ? o.z0 : m.zOfDrop(o.drop || m.p.race.gs), hs = o.top || m.elev(zs), hf = o.bottom || m.elev(m.zFin), key = vid + '|' + Math.round(hs) + '|' + (o.gates ? o.gates.length + ':' + (o.gates[0] ? o.gates[0][0].toFixed(4) : '') : 0); if (w.races[key]) return w.races[key];
-    // de närmaste punkterna på samma höjder
-    const q = r.q, cross = h => { for (let i = 1; i < q.length; i++) { const a = S.H(q[i - 1][0], q[i - 1][1]), b = S.H(q[i][0], q[i][1]); if (a >= h && b < h) return i - 1 + (a - h) / (a - b); } return h > S.H(q[0][0], q[0][1]) ? 0 : q.length - 1; };
-    const i0 = cross(hs), i1 = Math.max(i0 + 5, cross(hf)), n = 90, P = []; for (let k = 0; k <= n; k++) { const t = lerp(i0, i1, k / n), i = Math.min(q.length - 2, t | 0), f = t - i, x = lerp(q[i][0], q[i + 1][0], f), z = lerp(q[i][1], q[i + 1][1], f); P.push([x, w.Y(x, z), z]); }
+    // mittlinjen från start till mål, precis där den går i tävlingen
+    const n = 90, P = []; for (let k = 0; k <= n; k++) { const zz = lerp(zs, m.zFin, k / n), [x, z] = m.toMap(m.mid(zz), zz); P.push([x, w.Y(x, z), z]); }
     const at = f => { const t = clamp(f, 0, 1) * n, i = Math.min(n - 1, t | 0), u = t - i, a = P[i], b = P[i + 1], dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1; return { x: lerp(a[0], b[0], u), z: lerp(a[2], b[2], u), dx: dx / l, dz: dz / l }; };
     // åkarens höger är x i tävlingen; på kartan är det vinkelrätt mot banans riktning
     const X = 1.5, side = (p, d) => { const x = p.x - p.dz * d * X, z = p.z + p.dx * d * X; return [x, w.Y(x, z), z]; }, R = { run: r, P, pos: at, a: P[0], b: P[n], len: 0, hs, hf, gates: 0 };
@@ -323,7 +281,7 @@ void main(){ vec3 r=normalize(uF+vU.x*uTn.x*uR+vU.y*uTn.y*uU); float h=max(r.y,0
     el.innerHTML = `<div class="fk-c"></div><canvas class="fk-o"></canvas><div class="fk-v"></div><div class="fk-t"><small>${esc(o.kick || '')}</small><b>${esc(o.title)}</b><span>${esc(o.sub || '')}</span></div><div class="fk-f">${(o.facts || []).map(f => `<div><b>${esc(f[1])}</b><small>${esc(f[0])}</small></div>`).join('')}</div><button class="fk-s" type="button">Hoppa över ›</button><div class="fk-k"></div><div class="fk-w"></div>`;
     document.body.appendChild(el); el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { unlockAudio(); } catch (er) {} skip(); }); el.addEventListener('click', e => e.stopPropagation()); u.key = e => { if (['Escape', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); skip(); } }; document.addEventListener('keydown', u.key);
     const wait = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
-    try { const ar = areaOf(o.venue), ld = DATA[ar] ? null : load(ar); await wait(); if (o.prep) o.prep(); await wait(); if (ld) await Promise.race([ld, new Promise((_, n) => setTimeout(() => n(new Error('höjddata dröjer')), 6000))]); if (UI !== u || u.done) return; if (!init()) throw new Error('ingen WebGL'); build(ar); u.R = race(o.venue, o); u.fl = flight(u.R); el.querySelector('.fk-c').appendChild(cv); el.querySelector('.fk-k').textContent = WORLD.S.src; u.ov = el.querySelector('.fk-o'); u.og = u.ov.getContext('2d'); size(u); await wait(); }
+    try { const ar = areaOf(o.venue), ld = TERR.ready(ar) ? null : load(ar); await wait(); if (o.prep) o.prep(); await wait(); if (ld) await Promise.race([ld, new Promise((_, n) => setTimeout(() => n(new Error('höjddata dröjer')), 6000))]); if (UI !== u || u.done) return; if (!init()) throw new Error('ingen WebGL'); build(ar); u.R = race(o.venue, o); u.fl = flight(u.R); el.querySelector('.fk-c').appendChild(cv); el.querySelector('.fk-k').textContent = WORLD.S.src; u.ov = el.querySelector('.fk-o'); u.og = u.ov.getContext('2d'); size(u); await wait(); }
     catch (e) { try { console.warn('fjallkarta:', e && e.message); } catch (_) {} if (UI === u) close(true); return; }
     if (UI !== u || u.done) return; u.state = 'flyger'; el.classList.add('fk-on'); wind(u); u.last = performance.now(); u.raf = requestAnimationFrame(step); }
   function size(u) { const r = u.el.getBoundingClientRect(), w = Math.max(200, r.width), h = Math.max(200, r.height), d = Math.min(window.devicePixelRatio || 1, LOW ? 1.25 : 2, Math.sqrt((LOW ? .8e6 : 1.9e6) / (w * h))) * u.q; W = cv.width = Math.round(w * d); H = cv.height = Math.round(h * d); const o = Math.min(window.devicePixelRatio || 1, 2.5); u.ov.width = Math.round(w * o); u.ov.height = Math.round(h * o); u.os = o; u.w = w; u.h = h; }
@@ -340,7 +298,7 @@ void main(){ vec3 r=normalize(uF+vU.x*uTn.x*uR+vU.y*uTn.y*uU); float h=max(r.y,0
   /* ---------- den levande kartan i menyn ---------- */
   let CARD = null; const cardOn = () => !!(CARD && CARD.c.isConnected);
   function card(c, venue, t) { // ritar på menyns duk; false = inte redo (då ritas den enkla förhandsvisningen)
-    if (!can() || UI) return !!UI; const ar = areaOf(venue); if (!DATA[ar]) { load(ar).catch(() => { if (CARD) CARD.bad = 1; }); return false; } if (!CARD || CARD.c !== c) CARD = { c, A: {}, n: 0, o: document.createElement('canvas') }; if (CARD.bad) return false; if (++CARD.n < 3) return false;
+    if (!can() || UI) return !!UI; const ar = areaOf(venue); if (!TERR.ready(ar)) { load(ar).catch(() => { if (CARD) CARD.bad = 1; }); return false; } if (!CARD || CARD.c !== c) CARD = { c, A: {}, n: 0, o: document.createElement('canvas') }; if (CARD.bad) return false; if (++CARD.n < 3) return false;
     try { if (!init()) { CARD.bad = 1; return false; } if (lost || gl.isContextLost()) { CARD.bad = 1; free(); return false; } build(ar); const r = c.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(Math.max(200, r.width) * d), h = Math.round(w * c.height / c.width), g = c.getContext('2d'); if (CARD.v !== venue) { CARD.v = venue; CARD.A = {}; } if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } W = w; H = h;
       const R = race(venue, {}), still = calm(), a = still ? .25 : Math.sin(t * .20) * .62, S = WORLD.S, mt = [...S.runs.flatMap(q => q.p), ...S.lifts.flatMap(q => [q.a, q.b])], mx = mt.map(p => p[0]), mz = mt.map(p => p[1]), cx = (Math.min(...mx) + Math.max(...mx)) / 2, cz = (Math.min(...mz) + Math.max(...mz)) / 2, hw = Math.hypot(Math.max(...mx) - cx, Math.max(...mz) - cz) * .86, ux = R.b[0] - R.a[0], uz = R.b[2] - R.a[2], b = Math.atan2(uz, ux) + a, D = hw / (Math.tan(.36) * Math.max(1, w / h)), cy = WORLD.Y(cx, cz);
       const st = { eye: [cx + Math.cos(b) * D, cy + D * .46, cz + Math.sin(b) * D], look: [cx, cy - 20, cz], R, lk: LOOK.dag, t, lifts: () => 1, runs: () => 1, race: 1, gates: 0, rr: R.run, still: CARD.n < 6 }, C = render(st), o = CARD.o; if (o.width !== w || o.height !== h) { o.width = w; o.height = h; } labels(o.getContext('2d'), C, st, CARD.A, d); if (c.dataset.fk !== '1') { c.dataset.fk = '1'; c.height = Math.round(c.width = w) * 0 + h; } g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(cv, 0, 0, c.width, c.height); g.drawImage(o, 0, 0, c.width, c.height); return true; }
@@ -365,5 +323,5 @@ void main(){ vec3 r=normalize(uF+vU.x*uTn.x*uR+vU.y*uTn.y*uU); float h=max(r.y,0
 .fk-out{opacity:0;transition:opacity .4s ease-out;pointer-events:none}`; document.head.appendChild(s);
 
   return { can, calm, intro, skip, card, load, close: () => close(true), active: () => !!UI && !UI.done, DUR,
-    __test: (typeof DEV !== 'undefined' && DEV) ? { ui: () => UI, step: t => { cancelAnimationFrame(UI.raf); UI.t = t; frame(UI); }, world: () => WORLD, build, race, flight, init, H: hM, at: t => { UI.t = t; UI.A = {}; cancelAnimationFrame(UI.raf); for (let i = 0; i < 4; i++) { const st = stateAt(UI, t); st.still = 1; if (i < 3) { labels(UI.og, { ...camera(st.eye, st.look, W, H, .72), w: UI.ov.width, h: UI.ov.height }, st, UI.A, UI.os, 1 - ss(DUR - 2.5, DUR - 1.4, t)); } } frame(UI); }, gl: () => gl, stat: () => WORLD && ({ ms: WORLD.ms, tris: WORLD.tris, trees: WORLD.trees }) } : undefined };
+    __test: (typeof DEV !== 'undefined' && DEV) ? { ui: () => UI, step: t => { cancelAnimationFrame(UI.raf); UI.t = t; frame(UI); }, world: () => WORLD, build, race, flight, init, H: (x, z) => WORLD.S.H(x, z), at: t => { UI.t = t; UI.A = {}; cancelAnimationFrame(UI.raf); for (let i = 0; i < 4; i++) { const st = stateAt(UI, t); st.still = 1; if (i < 3) { labels(UI.og, { ...camera(st.eye, st.look, W, H, .72), w: UI.ov.width, h: UI.ov.height }, st, UI.A, UI.os, 1 - ss(DUR - 2.5, DUR - 1.4, t)); } } frame(UI); }, gl: () => gl, stat: () => WORLD && ({ ms: WORLD.ms, tris: WORLD.tris, trees: WORLD.trees }) } : undefined };
 })();
