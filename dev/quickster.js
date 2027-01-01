@@ -41,9 +41,10 @@ const QUICK = (()=>{
   const head=(title,back)=>`<div class="topbar"><button class="iconbtn" ${back?`data-qk="${back}"`:'data-act="lobby"'} aria-label="Tillbaka">‹</button><div class="tb-title">🎶 <b>${title}</b></div><button class="iconbtn" data-act="settings" aria-label="Inställningar">⚙️</button></div>`;
   function homeHTML(){ return head('Quickster')+`<div class="qk">
       <div class="qk-logo">QUICKSTER</div><p class="qk-lead">Skanna ett kort, lyssna på låten och gissa vilket år den kom.</p>
-      <button class="bigbtn" data-qk="scan">📷 Skanna ett kort</button>
+      <button class="bigbtn" data-qk="scan">📷 Skanna ett utskrivet kort</button>
+      <button class="bigbtn" data-qk="digital" style="background:linear-gradient(135deg,#f472b6,#a855f7)">📱 Spela digitalt</button>
       <button class="bigbtn alt" data-qk="admin">🛠️ Skapa och skriv ut kort</button>
-      <p class="setnote">2–8 spelare. Håll baksidan med årtalet dold när du skannar. Låten öppnas i Spotify och du behöver vara inloggad där.</p></div>`; }
+      <p class="setnote">Med utskrivna kort: 2–8 spelare. Håll baksidan med årtalet dold när du skannar. Låten öppnas i Spotify och du behöver vara inloggad där.</p></div>`; }
   function scanHTML(){ return head('Skanna kort','home')+`<div class="qk">${found
       ? `<div class="qk-found"><div class="qk-note">🎵</div><h2>Kortet är skannat</h2><p>Titeln kan synas i Spotify. Låt en person starta låten och hålla skärmen vänd bort från de andra.</p></div>
          <a class="bigbtn qk-play" data-qk="played" href="${link(found)}" target="_blank" rel="noopener noreferrer">▶️ Öppna låten i Spotify</a><button class="bigbtn alt" data-qk="scan">📷 Skanna nästa kort</button>`
@@ -68,12 +69,22 @@ const QUICK = (()=>{
       <button class="qk-btn danger" data-qk="deltheme">Ta bort temat</button></div>`; }
   function printHTML(){ const t=cur(), tok=prt.what==='tokens', seg=(k,v,l)=>`<button data-qk="opt" data-k="${k}" data-v="${v}" class="${String(prt[k])===String(v)?'sel':''}">${l}</button>`;
     return head(tok?'Skriv ut poletter':'Skriv ut kort',tok?'admin':'open')+`<div class="qk">
-      ${tok?`<label>Antal spelare</label><div class="seg">${[2,3,4,5,6,7,8].map(n=>seg('players',n,n)).join('')}</div><p class="setnote">${TOKENS} poletter per spelare, 2,5 cm breda.</p>`
+      ${tok?`<label>Antal spelare</label><div class="seg">${[2,3,4,5,6,7,8].map(n=>seg('players',n,n)).join('')}</div><p class="setnote">${TOKENS} poletter per spelare, 2,5 cm breda. Alla börjar med 3, resten är den gemensamma potten.</p>`
            :`<p>${t?countTxt(t):''}. De blir 5 × 5 cm, ${COLS*ROWS} per A4-ark.</p>`}
       <label>Hur vänder skrivaren pappret?</label><div class="seg">${seg('flip','long','Längs långsidan')}${seg('flip','short','Längs kortsidan')}</div>
       <p class="setnote">Välj <b>dubbelsidigt</b> och samma vändning i skrivarens ruta. Ställ in <b>A4</b> och <b>100 % skala</b>. Skriv gärna ut ett ark först och kontrollera att sidorna hamnar rätt.</p>
       <button class="bigbtn" data-qk="doprint">🖨️ Öppna utskriften</button></div>`; }
-  const html=()=>`<div id="qkRoot">${({home:homeHTML,scan:scanHTML,admin:adminHTML,theme:themeHTML,print:printHTML}[scr]||homeHTML)()}</div>`;
+  // digitalt spel: vilka teman och hur många kort som krävs för vinst
+  function pick(){ let p={}; try{ p=JSON.parse(lsGet('qk_pick'))||{}; }catch(e){} const ids=Array.isArray(p.ids)?p.ids:null, use=all().filter(t=>!ids||ids.includes(t.id)), seen={}, cards=[];
+    use.forEach(t=>t.cards.filter(ready).forEach(c=>{ if(!seen[c.id]){ seen[c.id]=1; cards.push(c); } })); return {ids:use.map(t=>t.id), cards, goal:QUICK.digital.GOALS.includes(p.goal)?p.goal:10}; }
+  function digitalHTML(){ const p=pick(), D=QUICK.digital, n=p.cards.length, enough=n>=D.MINCARDS;
+    return head('Spela digitalt','home')+`<div class="qk"><p>Alla får ett startkort. När det är din tur lyssnar du på låten och låser in kortet på rätt plats i din tidslinje. De andra kan satsa en polett på en annan plats. Har du fel och någon annan rätt, tar hen kortet. Kan du även artist och titel får du en extra polett.</p>
+      <label for="qkNm">Ditt namn</label><input id="qkNm" maxlength="14" value="${esc(lsGet('ry_name')||'')}" placeholder="Ditt namn">
+      <p class="qk-lab">Teman</p>${all().map(t=>`<button class="qk-theme ${p.ids.includes(t.id)?'':'off'}" data-qk="ptheme" data-id="${esc(t.id)}" aria-pressed="${p.ids.includes(t.id)}" style="--a:${COLORS[t.col][0]};--b:${COLORS[t.col][1]}"><b>${p.ids.includes(t.id)?'✓ ':''}${esc(t.name)}</b><span>${t.cards.filter(ready).length} klara kort</span></button>`).join('')}
+      <p class="qk-lab">Först till så här många kort</p><div class="seg">${D.GOALS.map(g=>`<button data-qk="pgoal" data-v="${g}" class="${g===p.goal?'sel':''}">${g}</button>`).join('')}</div>
+      ${enough?`<p class="setnote">${n} kort är med. Alla börjar med ${D.START} poletter.</p>`:`<p class="setnote"><b>Det behövs minst ${D.MINCARDS} klara kort, nu är det ${n}.</b></p><button class="bigbtn alt" data-qk="admin">🛠️ Skapa kort</button>`}
+      <button class="bigbtn" data-qk="dhost" ${enough?'':'disabled'}>🚀 Bjud in kompisar (varsin enhet)</button><button class="bigbtn alt" data-qk="dhot" ${enough?'':'disabled'}>👥 Spela på samma enhet</button></div>`; }
+  const html=()=>`<div id="qkRoot">${({home:homeHTML,scan:scanHTML,admin:adminHTML,theme:themeHTML,print:printHTML,digital:digitalHTML}[scr]||homeHTML)()}</div>`;
   function show(s){ if(s!=='scan') stopCam(); scr=s; const app=document.getElementById('app'); app.innerHTML=html(); app.style.paddingBottom='40px'; window.scrollTo(0,0); }
 
   /* ---------- skanning ---------- */
@@ -136,7 +147,11 @@ const QUICK = (()=>{
   /* ---------- händelser ---------- */
   document.addEventListener('click',e=>{
     const b=e.target.closest('[data-qk]'); if(!b) return; const a=b.dataset.qk, t=cur();
-    if(a==='home'||a==='admin') show(a);
+    if(a==='home'||a==='admin'||a==='digital') show(a);
+    else if(a==='ptheme'||a==='pgoal'){ const nmv=document.getElementById('qkNm').value, p=pick(); let ids=p.ids, goal=p.goal; if(a==='pgoal') goal=+b.dataset.v; else ids=ids.includes(b.dataset.id)?ids.filter(x=>x!==b.dataset.id):ids.concat(b.dataset.id);
+      lsSet('qk_pick',JSON.stringify({ids,goal})); const y=window.scrollY; show('digital'); document.getElementById('qkNm').value=nmv; window.scrollTo(0,y); }
+    else if(a==='dhost'||a==='dhot'){ const n=str(document.getElementById('qkNm').value,14); if(pick().cards.length<QUICK.digital.MINCARDS) return; if(a==='dhost'&&!n){ toast('Skriv ditt namn 🐬'); return; }
+      if(n) lsSet('ry_name',n); unlockAudio(); if(a==='dhost'){ stopCam(); hostGame(n,'free','quick'); } else HOT.names('quick',n); }
     else if(a==='scan') startScan();
     else if(a==='played'){ try{ stopMusic(); }catch(_){} }
     else if(a==='open'){ if(b.dataset.id) tid=b.dataset.id; show('theme'); }
@@ -200,6 +215,7 @@ body>*:not(#qkPrint){display:none!important}
 .qk-btn{padding:10px 14px;border-radius:12px;background:var(--glass2);border:1px solid var(--line);font-size:16px;min-height:44px}
 .qk-btn.pri{background:#0e7490;color:#fff}.qk-btn.danger{display:block;margin:28px auto 0;color:#fda4af}
 .qk-theme{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:16px;margin:8px 0;border-radius:16px;text-align:left;color:#fff;background:linear-gradient(135deg,var(--a),var(--b))}
+.qk-theme.off{opacity:.45}.qk-lab{margin:16px 2px 4px}.qk .bigbtn:disabled{opacity:.5}
 .qk-theme b{font-size:18px;overflow-wrap:anywhere}.qk-theme span{font-size:14px;flex:none}
 .qk-cols{display:flex;gap:10px;margin:12px 0}.qk-cols button{width:44px;height:44px;border-radius:50%;border:3px solid transparent}.qk-cols .sel{border-color:#fff}
 .qk-card{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px;margin:8px 0;border-radius:14px;background:var(--glass);border:1px solid var(--line)}
@@ -211,8 +227,139 @@ body>*:not(#qkPrint){display:none!important}
 .qk-found{text-align:center;padding:24px 8px}.qk-note{font-size:64px}
 `; document.head.appendChild(st);
 
-  const api={ html, open(){ closeModal(); view='quick'; scr='home'; found=null; render(); }, stop(){ stopCam(); endPrint(); found=null; scr='home'; },
+  const api={ html, pick, open(){ closeModal(); view='quick'; scr='home'; found=null; render(); }, stop(){ stopCam(); endPrint(); found=null; scr='home'; },
     stats(){ return {themes:all().length, cards:all().reduce((s,t)=>s+t.cards.length,0)}; } };
   if(DEV) api.__test={parseRows,backOrder,onCode,trackId,year,cardPages,tokenPages};
   return api;
+})();
+
+/* =====================================================================
+   Quickster digitalt: 2–8 spelare på varsin enhet eller samma skärm.
+   Varje spelare bygger en egen tidslinje. Den som har turen låser in kortet
+   i ett mellanrum, de andra får lägga en polett i ett annat, sedan vänds kortet.
+   ===================================================================== */
+(()=>{
+  const K='quick', START=3, MINCARDS=16, GOALS=[5,10,15];
+  GINFO[K]={name:'Quickster', icon:'🎶', max:8, desc:'2–8 spelare · musikspel med tidslinje', grad:'linear-gradient(135deg,#0ea5e9,#7c3aed 60%,#ec4899)', menu:()=>QUICK.open()};
+  const isN=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b;
+  const txt=s=>typeof s==='string'&&s.length>0&&s.length<=120;
+  const okId=c=>!!c&&typeof c==='object'&&/^[A-Za-z0-9]{22}$/.test(c.id);
+  const okCard=c=>okId(c)&&txt(c.t)&&txt(c.a)&&isN(c.y,1000,2200);
+  const fits=(line,gap,y)=>(gap===0||line[gap-1].y<=y)&&(gap===line.length||line[gap].y>=y);
+  const put=(line,c)=>{ let i=0; while(i<line.length&&line[i].y<=c.y) i++; line.splice(i,0,c); };
+  const out=(g,s)=>(g.out||[]).includes(s);
+  const pend=g=>g.phase==='bid'?g.names.map((_,i)=>i).filter(i=>i!==g.cur&&!out(g,i)&&g.tok[i]>0&&!g.resp.includes(i)):[];
+  const free=(g,gap)=>isN(gap,0,g.lines[g.cur].length)&&gap!==g.spot&&!g.bids.some(b=>b.gap===gap);
+  const anyFree=g=>g.lines[g.cur].some((_,i)=>free(g,i))||free(g,g.lines[g.cur].length);
+  function finish(g){ const alive=g.names.map((_,i)=>i).filter(i=>!out(g,i)), mx=Math.max(...alive.map(i=>g.lines[i].length)), top=alive.filter(i=>g.lines[i].length===mx);
+    g.over=true; g.winner=top.length===1?top[0]:-1; g.deck=[]; }
+  function deal(g){ g.turn++; g.spot=null; g.bids=[]; g.resp=[]; g.res=null; g.card=g.deck.pop()||null; g.deckN=g.deck.length; g.phase='place'; if(!g.card) finish(g); }
+  // jämför en gissning med facit: små stavfel, accenter, "The", "feat." och tillägg som "(Remastered)" spelar ingen roll
+  const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ø/g,'o').replace(/æ/g,'a').replace(/&/g,' och ').replace(/\band\b/g,'och').replace(/[^\p{L}\p{N}]+/gu,' ').replace(/^ ?(the|a) (?=.)/,'').trim();
+  function dist(a,b){ let p=Array.from({length:b.length+1},(_,i)=>i); for(let i=1;i<=a.length;i++){ const q=[i]; for(let j=1;j<=b.length;j++) q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)); p=q; } return p[b.length]; }
+  const near=(x,y)=>{ const a=norm(x).replace(/ /g,''), b=norm(y).replace(/ /g,''); return !!a&&!!b&&(a===b||dist(a,b)<=(b.length<4?0:b.length<8?1:b.length<14?2:3)); };
+  const okTitle=(x,t)=>[t,t.replace(/\([^)]*\)|\[[^\]]*\]/g,' '),t.split(/ [-–] /)[0],t.replace(/\([^)]*\)|\[[^\]]*\]/g,' ').split(/ [-–] /)[0]].some(v=>near(x,v));
+  const okArtist=(x,a)=>[a].concat(a.split(/\s*(?:,|;|\/|&|\+|\bfeat\.?|\bft\.?|\bwith\b|\bmed\b)\s*/i)).some(v=>near(x,v));
+  function flip(g,gs){ const c=g.card, line=g.lines[g.cur], same=line.some(x=>x.y===c.y); let to=-1;
+    if(same||fits(line,g.spot,c.y)) to=g.cur; else { const b=g.bids.find(x=>fits(line,x.gap,c.y)); if(b) to=b.seat; }
+    const ok=!!gs&&okTitle(gs.t,c.t)&&okArtist(gs.a,c.a), won=ok&&to===g.cur; if(won) g.tok[g.cur]++;
+    g.res={to, same:same&&!fits(line,g.spot,c.y), line:clone(line), gs:gs?{t:gs.t,a:gs.a,ok,won}:null}; if(to>=0) put(g.lines[to],c); g.phase='show';
+    if(to>=0&&g.lines[to].length>=g.goal){ g.over=true; g.winner=to; g.deck=[]; } }
+  const settle=g=>{ if(g.phase==='bid'&&(!pend(g).length||!anyFree(g))) g.phase='guess'; };   // den som har turen väljer själv när kortet vänds
+  const nextSeat=(g,s)=>{ for(let k=1;k<=g.names.length;k++){ const c=(s+k)%g.names.length; if(!out(g,c)) return c; } return s; };
+
+  KIND[K]={
+    init(){ return {lines:[],tok:[],deck:[],deckN:0,card:null,phase:'place',spot:null,bids:[],resp:[],res:null,turn:0,goal:10,out:[]}; },
+    start(g){ const p=QUICK.pick(), d=KIT.shuffle(p.cards.slice()); g.goal=p.goal; g.out=[]; g.turn=0; g.cur=g.starter%g.names.length;
+      g.lines=g.names.map(()=>d.length?[d.pop()]:[]); g.tok=g.names.map(()=>START); g.deck=d; deal(g); },
+    redact(g){ g.deck=[]; if(g.card&&g.phase!=='show') g.card={id:g.card.id}; },
+    valid(g){ const n=g.names.length; if(!isN(n,1,8)) return false; if(g.started===false) return true;
+      return n>=2 && isN(g.cur,0,n-1) && isN(g.turn,0,9999) && isN(g.goal,1,50) && isN(g.deckN,0,20000) && ['place','bid','guess','show'].includes(g.phase)
+        && Array.isArray(g.lines)&&g.lines.length===n&&g.lines.every(l=>Array.isArray(l)&&l.length<=60&&l.every(okCard))
+        && Array.isArray(g.tok)&&g.tok.length===n&&g.tok.every(x=>isN(x,0,99)) && Array.isArray(g.deck)&&g.deck.every(okCard)
+        && isArrI(g.out,8,0,n-1) && isArrI(g.resp,8,0,n-1) && (g.spot===null||isN(g.spot,0,60))
+        && Array.isArray(g.bids)&&g.bids.length<=8&&g.bids.every(b=>b&&isN(b.seat,0,n-1)&&isN(b.gap,0,60))
+        && (g.card===null?!!g.over:g.phase==='show'?okCard(g.card):okId(g.card))
+        && (g.res===null||(typeof g.res==='object'&&isN(g.res.to,-1,n-1)&&Array.isArray(g.res.line)&&g.res.line.length<=60&&g.res.line.every(okCard)&&(g.res.gs===null||(typeof g.res.gs==='object'&&typeof g.res.gs.t==='string'&&g.res.gs.t.length<=80&&typeof g.res.gs.a==='string'&&g.res.gs.a.length<=80))))
+        && (g.phase!=='show'||g.res!==null) && (g.phase==='place'||g.spot!==null) && (!g.over||g.winner===null||isN(g.winner,-1,n-1)); },
+    waitingFor(g){ if(g.phase!=='bid') return g.cur; const p=pend(g), me=meSeat(); return p.includes(me)?me:p.length?p[0]:g.cur; },
+    scoreOf(g,i){ return g.lines[i]?`${g.lines[i].length} 🎵 ${g.tok[i]} 🪙`:''; },
+    apply(g,a,seat){
+      if(g.over||!isN(seat,0,g.names.length-1)||out(g,seat)) return false;
+      if(a.type==='resign'){ const was=g.cur; if(!KIT.resign(g,seat)) return false; g.bids=g.bids.filter(b=>b.seat!==seat);
+        if(g.over){ g.deck=[]; return true; }
+        if(was===seat){ if(g.phase==='bid'||g.phase==='guess') g.bids.forEach(b=>g.tok[b.seat]++); deal(g); } else settle(g); return true; }
+      if(a.turn!==g.turn) return false;                       // ett sent tryck från förra kortet
+      if(a.type==='lock'){ if(g.phase!=='place'||seat!==g.cur||!isN(a.gap,0,g.lines[seat].length)) return false; g.spot=a.gap; g.phase='bid'; g.bidAt=Date.now(); settle(g); return true; }
+      if(a.type==='bid'){ if(!pend(g).includes(seat)||!free(g,a.gap)) return false; g.tok[seat]--; g.bids.push({seat,gap:a.gap}); g.resp.push(seat); settle(g); return true; }
+      if(a.type==='pass'){ if(!pend(g).includes(seat)) return false; g.resp.push(seat); settle(g); return true; }
+      if(a.type==='flip'){ if(g.phase!=='guess'||seat!==g.cur) return false; flip(g,null); return true; }
+      if(a.type==='guess'){ if(g.phase!=='guess'||seat!==g.cur||typeof a.t!=='string'||typeof a.a!=='string'||a.t.length>80||a.a.length>80||!norm(a.t)||!norm(a.a)) return false; flip(g,{t:a.t.trim(),a:a.a.trim()}); return true; }
+      if(a.type==='skip'){ if(g.phase!=='bid'||seat!==g.cur||Date.now()-(g.bidAt||0)<30000) return false; g.phase='guess'; return true; }   // någon svarar inte: spelet får inte fastna
+      if(a.type==='next'){ if(g.phase!=='show') return false; g.cur=nextSeat(g,g.cur); deal(g); return true; }
+      return false; },
+    effects(prev,d){ if(d.phase==='show'&&prev.phase!=='show'){ if(d.res.to>=0) sfx.pick(); else tone(262,.35,'triangle',.1); }
+      else if(d.phase!==prev.phase&&(d.phase==='bid'||(d.phase==='guess'&&d.cur===meSeat()))) sfx.turn();
+      if(mode==='online'&&(d.turn!==prev.turn)&&d.cur===meSeat()&&prev.cur===d.cur) sfx.turn(); },
+    html(){ return gameHTML(); }
+  };
+
+  /* ---------- spelplanen ---------- */
+  let sel=null, selKey='', bidSeen=0, bidKey='', gT='', gA='';
+  const face=(c,cls='')=>`<div class="qd-c ${cls}"><small>${esc(c.a)}</small><b>${c.y}</b><small>${esc(c.t)}</small></div>`;
+  const nm=i=>esc(bare(pname(i)));
+  function lineHTML(line,gapFn){ let h=''; for(let i=0;i<=line.length;i++){ h+=gapFn(i); if(i<line.length) h+=face(line[i]); } return `<div class="qd-line">${h}</div>`; }
+  const gapName=(line,i)=>!line.length?'':i===0?`före ${line[0].y}`:i===line.length?`efter ${line[i-1].y}`:`mellan ${line[i-1].y} och ${line[i].y}`;
+  function gameHTML(){ const g=G, me=meSeat(), mine=g.cur===me, pd=pend(g), bidder=pd.includes(me)&&canActG(me), key=g.id+':'+g.turn+':'+g.phase+':'+me;
+    if(selKey!==key){ selKey=key; sel=null; gT=gA=''; } const bk=g.id+':'+g.turn; if(g.phase==='bid'&&bidKey!==bk){ bidKey=bk; bidSeen=Date.now(); }
+    const placing=!g.over&&g.phase==='place'&&mine&&canActG(me), show=g.phase==='show'&&g.res, line=show?g.res.line:g.lines[g.cur];
+    const gap=i=>{ const b=g.bids.find(x=>x.gap===i), spot=g.spot===i, right=show&&fits(line,i,g.card.y), can=placing||(bidder&&free(g,i)), lab=gapName(line,i);
+      const inner=spot?'🎵':b?'🪙':sel===i?(placing?'🎵':'🪙'):can?'＋':'', who=spot?nm(g.cur):b?nm(b.seat):'';
+      if(!can&&!spot&&!b&&!right) return '<i class="qd-sp"></i>';
+      return `<button class="qd-g ${spot?'spot':''} ${b?'bid':''} ${sel===i?'sel':''} ${right?'right':''}" data-qk="gap" data-i="${i}" ${can?'':'disabled'} aria-label="${esc(lab)}${who?', '+who:''}"><b>${inner||(right?'✓':'')}</b>${who?`<small>${who}</small>`:''}</button>`; };
+    let sub='';
+    if(!g.over){ if(g.phase==='place') sub=mine?'<b style="color:var(--gold)">Din tur</b> – lyssna och placera kortet':`<b>${nm(g.cur)}</b> lyssnar och placerar kortet`;
+      else if(g.phase==='bid') sub=bidder?`<b style="color:var(--gold)">${g.hot?nm(me)+': t':'T'}ror du att ${nm(g.cur)} har fel?</b> Lägg en polett på en annan plats`:`Väntar på ${pd.map(nm).join(', ')}`;
+      else if(g.phase==='guess') sub=mine?'<b style="color:var(--gold)">Kan du artist och titel?</b>':`<b>${nm(g.cur)}</b> får gissa artist och titel eller vända kortet`; }
+    let h=`<div class="qd">${gHeadHTML(sub)}`;
+    if(show){ const r=g.res, t=r.to; h+=`<div class="qd-res ${t===g.cur?'ok':t>=0?'steal':'no'}">${face(g.card,'big')}<div><b>${t===g.cur?(r.same?`Samma årtal! ${nm(t)} får behålla kortet`:`Rätt! ${nm(t)} får kortet`):t>=0?`Fel plats. ${nm(t)} hade rätt och tar kortet`:`Fel plats. Kortet är borta`}</b>${r.gs?`<small>Gissning: ${esc(r.gs.a)} – ${esc(r.gs.t)}. ${r.gs.won?'Rätt artist och titel, en polett till! 🪙':r.gs.ok?'Rätt artist och titel, men kortet låg fel.':'Inte rätt artist och titel.'}</small>`:''}${g.bids.length?'<small>Satsade poletter går till potten.</small>':''}</div></div>`; }
+    else if(g.card) h+=`<div class="qd-play"><a class="bigbtn qk-play" data-qk="played" href="https://open.spotify.com/track/${esc(g.card.id)}" target="_blank" rel="noopener noreferrer">▶️ Öppna låten i Spotify</a><small>Titel och år kan synas i Spotify. Tryck på play och titta bort.</small></div>`;
+    if(g.over) h+=gOverHTML(g.winner>=0?`${g.lines[g.winner].length} kort i tidslinjen`:'Lika många kort i tidslinjen');
+    h+=`<h3 class="qd-h">${nm(g.cur)}: tidslinje</h3>${lineHTML(line,gap)}`;
+    if(placing) h+=`<button class="bigbtn" data-qk="lock" ${sel===null?'disabled':''}>${sel===null?'Välj en plats i tidslinjen':`🔒 Lås in ${gapName(line,sel)}`}</button>`;
+    if(bidder&&!g.over) h+=`<button class="bigbtn" data-qk="bid" ${sel===null?'disabled':''}>${sel===null?'Välj en annan plats':`🪙 Lägg polett ${gapName(line,sel)}`}</button><button class="bigbtn alt" data-qk="pass">Avstå</button>`;
+    if(g.phase==='bid'&&mine&&!bidder&&!g.over) h+=`<button class="qk-btn" data-qk="skip">Gå vidare utan att vänta</button>`;
+    if(g.phase==='guess'&&mine&&canActG(me)) h+=`<div class="qd-gs"><p>Rätt plats i tidslinjen och rätt artist och titel ger en extra polett. Du förlorar inget på att gissa fel.</p>
+      <label for="qdA">Artist</label><input id="qdA" maxlength="80" autocomplete="off" spellcheck="false" value="${esc(gA)}"><label for="qdT">Titel</label><input id="qdT" maxlength="80" autocomplete="off" spellcheck="false" value="${esc(gT)}">
+      <button class="bigbtn" data-qk="guess">🎤 Gissa och vänd kortet</button><button class="bigbtn alt" data-qk="flip">Vänd kortet utan att gissa</button></div>`;
+    if(show&&!g.over&&(g.hot||me!==null&&!out(g,me))) h+=`<button class="bigbtn" data-qk="next">${nm(nextSeat(g,g.cur))} är näst på tur ›</button>`;
+    h+=g.names.map((_,i)=>i).filter(i=>i!==g.cur||show).sort((a,b)=>(b===me)-(a===me)).map(i=>`<details class="qd-o" ${i===me&&!g.hot?'open':''}><summary>${nm(i)}${i===me&&!g.hot?' (du)':''}: ${g.lines[i].length} kort</summary>${lineHTML(g.lines[i],()=>'')}</details>`).join('');
+    return h+`<p class="setnote">Först till ${g.goal} kort vinner · ${g.deckN} kort kvar i högen</p>${(mode==='online'&&me!==null&&!out(g,me))||g.hot?KIT.resignHTML():''}</div>`; }
+
+  document.addEventListener('click',e=>{ const b=e.target.closest('[data-qk]'); if(!b||view!=='game'||!G||G.kind!==K) return; const a=b.dataset.qk, seat=meSeat(), turn=G.turn;
+    if(a==='gap'){ sel=+b.dataset.i; sfx.bubble(); render(); }
+    else if(a==='lock'&&sel!==null) doAct({type:'lock',gap:sel,turn});
+    else if(a==='bid'&&sel!==null) doAct({type:'bid',gap:sel,turn,seat});
+    else if(a==='pass') doAct({type:'pass',turn,seat});
+    else if(a==='next') doAct({type:'next',turn,seat});
+    else if(a==='flip') doAct({type:'flip',turn,seat});
+    else if(a==='guess'){ if(!norm(gA)||!norm(gT)){ toast('Skriv både artist och titel, eller vänd kortet utan att gissa',3500); return; } doAct({type:'guess',turn,seat,a:gA,t:gT}); }
+    else if(a==='skip'){ if(Date.now()-bidSeen<31000) toast('Ge de andra en halv minut först ⏳'); else doAct({type:'skip',turn,seat}); } });
+  document.addEventListener('input',e=>{ if(e.target.id==='qdA') gA=e.target.value; else if(e.target.id==='qdT') gT=e.target.value; });
+  QUICK.digital={MINCARDS,GOALS,START}; if(DEV) QUICK.digital.__test={okTitle,okArtist};
+  const st=document.createElement('style'); st.textContent=`
+.qd{max-width:760px;margin:0 auto}.qd .bigbtn{width:100%;margin:8px 0}.qd .bigbtn:disabled{opacity:.5}.qd a.bigbtn{display:block;text-align:center;text-decoration:none;color:#fff}
+.qd-play{text-align:center;margin:10px 0}.qd-play small{color:var(--dim);font-size:14px}
+.qd-h{margin:14px 2px 6px;font-size:16px}
+.qd-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.qd-c{width:84px;height:84px;border-radius:12px;padding:6px 5px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;color:#fff;background:linear-gradient(145deg,#0284c7,#1e3a8a)}
+.qd-c b{font-size:24px;line-height:1}.qd-c small{font-size:11px;line-height:1.1;max-width:100%;max-height:25px;overflow:hidden;overflow-wrap:anywhere}
+.qd-c.big{width:130px;height:130px;flex:none}.qd-c.big b{font-size:42px}.qd-c.big small{font-size:13px;max-height:44px}
+.qd-g{width:44px;min-height:84px;border-radius:12px;border:2px dashed var(--aqua);display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.25);overflow:hidden;padding:0 2px}
+.qd-g b{font-size:20px}.qd-g small{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.qd-g.sel,.qd-g.spot{border-style:solid;border-color:var(--gold);background:rgba(255,211,110,.22)}.qd-g.bid{border-style:solid;border-color:var(--pink)}.qd-g.right{border-style:solid;border-color:#4ade80;background:rgba(74,222,128,.25)}
+.qd-gs{margin:12px 0}.qd-gs input{display:block;width:100%;font:inherit;font-size:16px;color:inherit;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:12px;padding:10px;margin:4px 0 10px}
+.qd-sp{width:0}.qd-o{margin:10px 0}.qd-o summary{cursor:pointer;padding:10px 2px;font-size:16px}
+.qd-res{display:flex;gap:14px;align-items:center;margin:12px 0;padding:12px;border-radius:16px;background:var(--glass2);border:2px solid #fb7185;font-size:18px}.qd-res.ok{border-color:#4ade80}.qd-res.steal{border-color:var(--gold)}.qd-res small{display:block;font-size:14px;color:var(--dim);margin-top:4px}
+`; document.head.appendChild(st);
 })();

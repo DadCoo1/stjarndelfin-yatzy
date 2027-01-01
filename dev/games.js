@@ -150,7 +150,7 @@ const HOT=(()=>{
     const c=Number.isInteger(G.cur)&&G.cur>=0&&!isAI(G.cur)?G.cur:G.names.findIndex((_,i)=>!isAI(i)); return Math.max(0,c); }
   function sync(){ hotWant=null; if(!(mode==='local'&&G&&G.hot&&isKind())) return false; if(G.over){ if(hotView<0) hotView=0; return false; }
     const w=who(); if(w===hotView) return false; if(!KIND[G.kind].redact || OPEN[G.kind]){ hotView=w; return false; } hotWant=w; return true; }
-  const OPEN={memory:1};   // dolt bara för att ingen ska fuska online – på samma enhet ser alla samma bräde
+  const OPEN={memory:1, quick:1};   // dolt bara för att ingen ska fuska online – på samma enhet ser alla samma bräde
   const curtainHTML=()=>`<div class="hotc"><div class="hotc-i">📱</div><h2>Lämna över till<br><b>${esc(bare(G.names[hotWant]))}</b></h2>
       <p>${hotView>=0?`Titta bort, ${esc(bare(G.names[hotView]))} 🙈`:'Den andra tittar bort 🙈'}</p><button class="bigbtn" data-hot="go">Jag är ${esc(bare(G.names[hotWant]))} – visa</button>
       <button class="hotc-l" data-act="lobby">🏠 Lobby</button></div>`;

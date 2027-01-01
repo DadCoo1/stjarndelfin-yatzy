@@ -21,7 +21,7 @@
   if(!same || !/[?&]bot=1/.test(location.search)){ document.documentElement.innerHTML=''; throw new Error('Inramning blockerad'); }
 })();
 /* ================= Version & utvecklingsläge ================= */
-const APP_VERSION='2027.01.01.1-dev';
+const APP_VERSION='2027.01.01.2-dev';
 const DEV = /\/dev(\/|$)/.test(location.pathname);      // testversionen ligger i mappen /dev/
 const BOT = /[?&]bot=1/.test(location.search) && window.parent!==window;   // osynlig ekokompis i en ram
 const LSP = DEV ? (BOT ? 'dev:bot:' : 'dev:') : (BOT ? 'bot:' : '');    // egen sparad data i testversionen
@@ -1033,7 +1033,7 @@ function onGuestMsg(m){
     if(m.reason==='started' && G && G.started!==false && Array.isArray(G.names) && G.names.includes(myName)){
       setNet('lost'); retry(connectGuest,5000); return;                 // vi hör hemma i spelet – försök igen i stället för att lämna
     }
-    toast(m.reason==='started' ? 'Det spelet har redan startat 😕' : 'Spelet är fullt – max 4 spelare 😕',4500);
+    toast(m.reason==='started' ? 'Det spelet har redan startat 😕' : 'Spelet är fullt 😕',4500);
     lsSet('ry_net',''); stopNet(); setTimeout(goLobby,1200); return;
   }
   if(m.t==='state'){ if(validState(m.state) && (!G || (m.state.seq||0)>(G.seq||0) || (m.force && JSON.stringify(m.state)!==JSON.stringify(G)))) onGameData(JSON.parse(JSON.stringify(m.state))); return; }
@@ -2604,7 +2604,7 @@ function lobbyTilesHTML(svSol, invS){
     if(k==='sol') return `<button class="tile leo" data-act="opensol"><span class="ti">🃏</span><b>Patiens</b><small>Ensam · offline</small>${svSol && !svSol.won && svSol.started?'<span class="badge">↩︎ fortsätt</span>':''}</button>`;
     if(k==='race'){ const rs=(typeof RACE!=='undefined')?RACE.stats():{best:0}; return `<button class="tile" style="--tg:linear-gradient(135deg,#f97316,#e11d48 45%,#4c1d95)" data-act="openrace"><span class="ti">🏎️</span><b>Sommarvägen</b><small>Ensam · roadtrip genom Sverige</small>${rs.best?`<span class="badge">🏆 ${rs.best.toLocaleString('sv-SE')}</span>`:''}</button>`; }
     if(k==='inv') return `<button class="tile" style="--tg:linear-gradient(135deg,#16a34a,#0f172a 75%)" data-act="openinv"><span class="ti">🚀</span><b>Space Attack</b><small>Ensam · 100+ nivåer</small>${invS.best?`<span class="badge">🏆 ${invS.best}</span>`:''}</button>`;
-    if(k==='quick') return `<button class="tile" style="--tg:linear-gradient(135deg,#0ea5e9,#7c3aed 60%,#ec4899)" data-act="openquick"><span class="ti">🎶</span><b>Quickster</b><small>2–8 spelare · musikspel med egna kort</small></button>`;
+    if(k==='quick') return `<button class="tile" style="--tg:linear-gradient(135deg,#0ea5e9,#7c3aed 60%,#ec4899)" data-act="openquick"><span class="ti">🎶</span><b>Quickster</b><small>2–8 spelare · egna kort eller digitalt</small></button>`;
     const gi=typeof GINFO!=='undefined' && GINFO[k]; if(!gi) return '';
     const badge = gi.badge ? gi.badge() : '';
     return `<button class="tile" style="--tg:${gi.grad}" data-act="gmenu" data-k="${k}"><span class="ti">${gi.icon}</span><b>${gi.name}</b><small>${esc(gi.desc||TILE_DESC[k]||'')}</small>${badge}</button>`;
