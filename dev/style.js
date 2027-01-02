@@ -114,6 +114,7 @@ const STYLE = (() => {
     slalom: I(`<path d="M10 54L54 26" stroke="#e0f2fe" stroke-width="6" stroke-linecap="round"/><path d="M14 18v20M44 10v20" stroke="#fff" stroke-width="2"/><path d="M14 18l10 4-10 4z" fill="#ef4444"/><path d="M44 10l10 4-10 4z" fill="#3b82f6"/><circle cx="30" cy="30" r="5" fill="#fde68a"/><path d="M30 35l-4 10 8 2M30 35l6 6" stroke="#7c3aed" stroke-width="4" stroke-linecap="round"/><path d="M20 50l20-6" stroke="#1e1b4b" stroke-width="3" stroke-linecap="round"/>`),
     skidskytte: I(`<circle cx="32" cy="30" r="20" fill="#fff"/><circle cx="32" cy="30" r="14" fill="#1e1b4b"/><circle cx="32" cy="30" r="8" fill="#fff"/><circle cx="32" cy="30" r="3.5" fill="#ef4444"/><path d="M8 56l48-6" stroke="#60a5fa" stroke-width="4" stroke-linecap="round"/>`),
     pong: I(`<rect x="8" y="10" width="48" height="44" rx="8" fill="#0f172a"/><path d="M32 14v36" stroke="#fff" stroke-opacity=".35" stroke-dasharray="3 4" stroke-width="2"/><rect x="13" y="20" width="5" height="16" rx="2.5" fill="#22d3ee" stroke="none"/><rect x="46" y="30" width="5" height="16" rx="2.5" fill="#f472b6" stroke="none"/><circle cx="36" cy="26" r="3.5" fill="#fff" stroke="none"/>`),
+    quick: I(`<rect x="9" y="9" width="46" height="46" rx="9" fill="#fff"/><path d="M26 43V21l18-4v22" fill="none" stroke="#7c3aed" stroke-width="4"/><circle cx="21.5" cy="43" r="5" fill="#ec4899"/><circle cx="39.5" cy="39" r="5" fill="#0ea5e9"/>`),
     inv: I(`<path d="M32 6c9 7 13 18 12 30H20c-1-12 3-23 12-30z" fill="#e2e8f0"/><circle cx="32" cy="22" r="5" fill="#38bdf8"/><circle cx="30.5" cy="20.5" r="1.8" fill="#fff" stroke="none"/><path d="M20 30l-8 10 9-1M44 30l8 10-9-1" fill="#ef4444"/><path d="M26 40c2 8 4 12 6 16 2-4 4-8 6-16z" fill="#f97316"/><path d="M29 40c1 5 2 8 3 10 1-2 2-5 3-10z" fill="#fde68a" stroke="none"/>${dot(12, 14, 1.4, '#fff')}${dot(54, 18, 1.2, '#fff')}${dot(50, 50, 1.4, '#fff')}`)
   };
   // diskreta mönster per spel (ritas med låg opacitet ovanpå spelets egen färg)
@@ -132,7 +133,7 @@ const STYLE = (() => {
     hearts: P(`<path d='M12 20s-7-5-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 4-7 9-7 9zM36 44s-6-4-6-8a3.5 3.5 0 0 1 6-2 3.5 3.5 0 0 1 6 2c0 4-6 8-6 8z'/>`),
     dots: P(`<circle cx='12' cy='12' r='4'/><circle cx='36' cy='36' r='4'/>`)
   };
-  const GAME_MOTIF = { yatzy: 'dice', fia: 'dots', sol: 'suits', vandtia: 'suits', sista: 'dots', fisk: 'waves', hjarter: 'hearts', kina: 'stars', rack: 'grid', othello: 'dots', c4: 'dots', gomoku: 'grid', ships: 'waves', mm: 'dots', ordfajt: 'letters', wordle: 'letters', hang: 'letters', sudoku: 'grid', matte: 'grid', memory: 'hearts', race: 'road', slalom: 'snow', skidskytte: 'snow', pong: 'pixels', inv: 'pixels' };
+  const GAME_MOTIF = { yatzy: 'dice', fia: 'dots', sol: 'suits', vandtia: 'suits', sista: 'dots', fisk: 'waves', hjarter: 'hearts', kina: 'stars', rack: 'grid', othello: 'dots', c4: 'dots', gomoku: 'grid', ships: 'waves', mm: 'dots', ordfajt: 'letters', wordle: 'letters', hang: 'letters', sudoku: 'grid', matte: 'grid', memory: 'hearts', race: 'road', slalom: 'snow', skidskytte: 'snow', pong: 'pixels', inv: 'pixels', quick: 'stars' };
   const icon = (k, fallback) => get().icons === 'emoji' || !ICONS[k] ? `<span class="ti">${fallback}</span>` : `<span class="ti ti-svg">${ICONS[k]}</span>`;
   const motif = k => MOTIFS[GAME_MOTIF[k]] || MOTIFS.dots;
   // gör om en lobby-ruta: ritad ikon + spelets mönster, utan att röra spelets färg
@@ -146,7 +147,7 @@ const STYLE = (() => {
   }
 
   /* ---------- inne i ett spel: spelets färg och mönster följer med ---------- */
-  const GRAD = { yatzy: 'linear-gradient(135deg,#22d3ee,#6366f1 60%,#a855f7)', sol: 'linear-gradient(135deg,#e3b064,#9a6a2f)', race: 'linear-gradient(135deg,#f97316,#e11d48 45%,#4c1d95)', inv: 'linear-gradient(135deg,#16a34a,#0f172a 75%)' };
+  const GRAD = { yatzy: 'linear-gradient(135deg,#22d3ee,#6366f1 60%,#a855f7)', sol: 'linear-gradient(135deg,#e3b064,#9a6a2f)', race: 'linear-gradient(135deg,#f97316,#e11d48 45%,#4c1d95)', inv: 'linear-gradient(135deg,#16a34a,#0f172a 75%)', quick: 'linear-gradient(135deg,#0ea5e9,#7c3aed 60%,#ec4899)' };
   const gradOf = k => GRAD[k] || (typeof GINFO !== 'undefined' && GINFO[k] && GINFO[k].grad) || 'linear-gradient(135deg,var(--acc),var(--acc2))';
   let ctxK = null;
   // i spelen är bakgrunden alltid mörk (utom med hela världen), så den ljusa världens mörka text gäller bara utanför dem
