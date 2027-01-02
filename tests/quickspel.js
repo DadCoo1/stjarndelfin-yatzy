@@ -28,7 +28,11 @@ const THEMES=JSON.stringify([{id:'t1',name:'Test',col:'hav',cards:Array.from({le
       const T=QUICK.digital.__test; R.match=T.okArtist('Beatles','The Beatles')&&T.okArtist('Queen','Queen & David Bowie')&&T.okArtist('Roxette feat. X','Roxette feat. X')&&T.okTitle('Halo','Halo (feat. Y) [Live]')&&T.okTitle('Det gor ont','Det gör ont'); R.noMatch=!T.okArtist('Kiss','Kent')&&!T.okTitle('Help','Hello')&&!T.okTitle('Yesterday','Yellow Submarine')&&!T.okArtist('a','ABBA');
       return R; });
     Object.keys(r).forEach(k=>ok(r[k],'regel: '+k));
-    await p.click('[data-act=openquick]'); await p.click('[data-qk=digital]'); await p.screenshot({path:'/tmp/qd_meny.png'}); await p.click('[data-v="5"]'); await p.click('[data-qk=dhot]'); await p.fill('[data-hotn="0"]','Ida'); await p.fill('[data-hotn="1"]','Pappa'); await p.click('[data-hot=start]'); await sleep(400);
+    await p.click('[data-act=openquick]'); await p.click('[data-qk=digital]'); await p.screenshot({path:'/tmp/qd_meny.png'}); 
+    const goal=()=>p.evaluate(()=>QUICK.pick().goal); ok(await p.inputValue('#qkGoal')==='10','10 kort är förvalt'); await p.click('[data-qk=pgoal][data-d="1"]'); ok(await goal()===11,'plus ger 11 kort');
+    for(const [v,w] of [['7',7],['999',50],['1',2],['0',2],['',10]]){ await p.fill('#qkGoal',v); await p.locator('#qkGoal').blur(); ok(await goal()===w && await p.inputValue('#qkGoal')===String(w),`"${v}" blir ${w} kort`); }
+    await p.fill('#qkGoal','7'); await p.click('[data-qk=ptheme]'); await p.click('[data-qk=ptheme]'); ok(await goal()===7,'målet finns kvar när teman väljs'); await p.screenshot({path:'/tmp/qd_meny.png',fullPage:true});
+    await p.fill('#qkGoal','5'); await p.click('[data-qk=dhot]'); await p.fill('[data-hotn="0"]','Ida'); await p.fill('[data-hotn="1"]','Pappa'); await p.click('[data-hot=start]'); await sleep(400);
     ok(await p.evaluate(()=>G.goal===5&&G.hot===1&&!document.querySelector('.hotc')),'samma enhet: startar utan ridå, målet är 5 kort');
     ok(!/Hemlig titel/.test(await p.textContent('.qd-play')) && !(await p.evaluate(()=>document.getElementById('app').innerHTML.includes(G.card.t+'<'))),'kortets titel syns inte innan det vänds');
     let shot=0, gs=0, steps=0; for(;steps<120;steps++){ const s=await p.evaluate(()=>({o:G.over,f:G.phase,y:G.card&&G.card.y,l:G.lines[G.cur].map(c=>c.y)})); if(s.o) break;
