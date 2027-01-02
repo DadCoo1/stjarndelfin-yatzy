@@ -105,12 +105,13 @@ const QUICK = (()=>{
   // "Gene Vincent" ska också träffa "Gene Vincent & His Blue Caps", men "Queen" inte "Queensrÿche"
   const lead=s=>plain(String(s||'').split(/\s+(?:&|\+|and|och|feat\.?|ft\.?|with|med)\s+|,\s/i)[0]), sameArtist=(x,y)=>!!plain(x)&&(plain(x)===plain(y)||lead(x)===plain(y)||plain(x)===lead(y));
   const yr=r=>year(String((r&&r['first-release-date'])||'').slice(0,4));
+  const pirate=r=>Array.isArray(r.releases)&&r.releases.length>0&&r.releases.every(x=>x&&x.status==='Bootleg');   // piratutgåvor har ofta fel årtal
   // äldsta utgåvan av låten med samma artist. Svaret rymmer högst 100 träffar, så vi frågar också efter ännu äldre.
   async function firstYear(c,my){
     const q=s=>s.replace(/\([^)]*\)|\[[^\]]*\]/g,' ').split(/ [-–] /)[0].replace(/["\\]/g,' ').trim(), base=`recording:"${q(c.t)}" AND artist:"${c.a.replace(/["\\]/g,' ')}"`; let hi=0;
     for(let k=0;k<4;k++){
       const j=await mb('recording',[['query',base+(hi?` AND firstreleasedate:[1900 TO ${hi-1}]`:'')],['limit','100']],my); if(!j) return -1;
-      const ys=(Array.isArray(j.recordings)?j.recordings:[]).filter(r=>r&&plain(r.title)===plain(c.t)&&Array.isArray(r['artist-credit'])&&r['artist-credit'].some(x=>x&&sameArtist(x.name,c.a))).map(yr).filter(Boolean);
+      const ys=(Array.isArray(j.recordings)?j.recordings:[]).filter(r=>r&&!pirate(r)&&plain(r.title)===plain(c.t)&&Array.isArray(r['artist-credit'])&&r['artist-credit'].some(x=>x&&sameArtist(x.name,c.a))).map(yr).filter(Boolean);
       if(!ys.length) break; hi=Math.min(...ys); if(!(j.count>100)) break; }
     return hi; }
   function fillRow(t,c){ const i=t.cards.indexOf(c), r=document.querySelector(`#qkRoot .qk-card[data-i="${i}"]`); if(!r) return;
