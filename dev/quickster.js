@@ -78,7 +78,7 @@ const QUICK = (()=>{
   // digitalt spel: vilka teman och hur många kort som krävs för vinst
   function pick(){ let p={}; try{ p=JSON.parse(lsGet('qk_pick'))||{}; }catch(e){} const ids=Array.isArray(p.ids)?p.ids:null, use=all().filter(t=>!ids||ids.includes(t.id)), seen={}, cards=[];
     use.forEach(t=>t.cards.filter(ready).forEach(c=>{ if(!seen[c.id]){ seen[c.id]=1; cards.push(c); } })); return {ids:use.map(t=>t.id), cards, goal:goalOf(p.goal)}; }
-  const goalOf=v=>{ const n=Math.round(Number(v)); return n>=QUICK.digital.MINGOAL ? Math.min(n,QUICK.digital.MAXGOAL) : v===undefined||!Number.isFinite(n)||!n ? 10 : QUICK.digital.MINGOAL; };
+  const goalOf=v=>{ const n=Math.round(Number(v)), D=QUICK.digital; return v==null||v===''||!Number.isFinite(n) ? 10 : Math.max(D.MINGOAL,Math.min(D.MAXGOAL,n)); };
   function digitalHTML(){ const p=pick(), D=QUICK.digital, n=p.cards.length, enough=n>=D.MINCARDS;
     return head('Spela digitalt','home')+`<div class="qk"><p>Alla får ett startkort. När det är din tur lyssnar du på låten och låser in kortet på rätt plats i din tidslinje. De andra kan satsa en polett på en annan plats. Har du fel och någon annan rätt, tar hen kortet. Kan du även artist och titel får du en extra polett.</p>
       <label for="qkNm">Ditt namn</label><input id="qkNm" maxlength="14" value="${esc(lsGet('ry_name')||'')}" placeholder="Ditt namn">

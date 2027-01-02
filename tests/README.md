@@ -22,6 +22,6 @@ Starta en webbserver i repots rot (`python3 -m http.server 8811`) och för onlin
 - `node tests/stability.js` – fel fångas och sparas, trasig del tar inte ner startsidan, vänligt felkort, felrapport utan personuppgifter, lugnare utseende på äldre enheter
 - `node tests/quickster.js` – Quickster: teman, import, utskrift med fram- och baksida mitt för varandra, läsbar QR-kod, skanning med kamera och trasig sparad data
 - `node tests/quickspel.js` – Quickster digitalt: reglerna och ett helt parti på samma enhet. `node tests/quickspel.js online 3` spelar online (PeerJS-server på port 9001)
-- `node tests/gammalsida.js` – uppdatering medan startsidan laddas långsamt: gammal startsida med nya skript laddas om en gång (kräver ingen server)
+- `node tests/gammalsida.js` – uppdatering medan startsidan laddas långsamt: gammal startsida med nya skript laddas om en gång, men aldrig när sidan öppnades med en länk (kräver ingen server)
 - `node tests/welcome.js` – guidad start: visas för nya, inte för befintliga eller mitt i en inbjudan; namn, värld och delfinnamn sparas
 - `UA=… TA=… UB=… TB=… node tests/multidev.js` – samma konto på två enheter: en person i kontakterna, meddelanden till båda enheterna, svar i samma konversation, synk av egna meddelanden, samtal till enheten som är online

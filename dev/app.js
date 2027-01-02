@@ -21,7 +21,7 @@
   if(!same || !/[?&]bot=1/.test(location.search)){ document.documentElement.innerHTML=''; throw new Error('Inramning blockerad'); }
 })();
 /* ================= Version & utvecklingsläge ================= */
-const APP_VERSION='2027.01.02.3-dev';
+const APP_VERSION='2027.01.02.4-dev';
 const DEV = /\/dev(\/|$)/.test(location.pathname);      // testversionen ligger i mappen /dev/
 const BOT = /[?&]bot=1/.test(location.search) && window.parent!==window;   // osynlig ekokompis i en ram
 const LSP = DEV ? (BOT ? 'dev:bot:' : 'dev:') : (BOT ? 'bot:' : '');    // egen sparad data i testversionen
@@ -440,10 +440,13 @@ if(!BOT && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
 /* Laddas startsidan långsamt just när en ny version har kommit kan telefonen visa den gamla index.html med de nya skripten.
    Då saknas nya filer och deras knappar blir stumma. Ladda om en gång per version, och annars när någon trycker på en sådan knapp. */
 const pageVersion=()=>{ const s=document.querySelector('script[src^="app.js?v="]'); return s?s.getAttribute('src').slice(9):APP_VERSION; };
-function reloadStale(){ toast('🐬 Hämtar den nya versionen…',3000); setTimeout(()=>location.reload(),600); }
-if(!BOT && pageVersion()!==APP_VERSION) window.addEventListener('load',()=>setTimeout(()=>{
-  try{ if(view!=='lobby' || document.body.classList.contains('mdl') || sessionStorage.getItem('fl_stale')===APP_VERSION) return; sessionStorage.setItem('fl_stale',APP_VERSION); }catch(e){ return; }
-  reloadStale(); },800));
+function reloadStale(auto){ toast('🐬 Hämtar den nya versionen…',3000); setTimeout(()=>{ if(auto){ if(!staleIdle()) return; try{ sessionStorage.setItem(LSP+'fl_stale',APP_VERSION); }catch(e){ return; } } location.reload(); },600); }
+const staleIdle=()=>view==='lobby' && !document.body.classList.contains('mdl');
+// Öppnades sidan med en länk (inbjudan, spelkod, chatt, Spotify-inloggning) laddas den aldrig om av sig själv: då skulle länken tappas bort.
+const openedByLink=!!location.hash || /[?&](code|error)=/.test(location.search);
+if(!BOT && !openedByLink && pageVersion()!==APP_VERSION) window.addEventListener('load',()=>setTimeout(()=>{
+  try{ if(!staleIdle() || sessionStorage.getItem(LSP+'fl_stale')===APP_VERSION) return; }catch(e){ return; }
+  reloadStale(true); },800));
 /* ---------- notiser på låsskärmen ----------
    Användaren väljer själv vilka: m = meddelanden, i = spelinbjudningar, t = din tur, c = samtal. prev = visa meddelandetext. */
 const NTF_DEF={m:1,i:1,t:1,c:1,prev:0};
@@ -2346,7 +2349,7 @@ function restoreWhere(){
 function goLobby(){
   if(typeof INV!=='undefined') INV.stop();
   if(typeof RACE!=='undefined' && view==='race') RACE.stop();
-  if(typeof QUICK!=='undefined') QUICK.stop();
+  try{ QUICK.stop(); }catch(e){}   // även om quickster.js saknas eller har kraschat
   clearTimeout(aiTimer); clearTimeout(solAutoT); stopBlink(); trayOpen=false; closeModal();
   if(mode==='online' && G && !G.over){ view='lobby'; render(); return; }   // Yatzy fortsätter i bakgrunden
   stopNet(); releaseWake(); view='lobby'; mode=null; G=null; gameId=null; render();
@@ -2789,7 +2792,7 @@ document.addEventListener('click', e=>{
     case 'yatzymenu': showYatzyMenu(); break;
     case 'gmenu': showGameMenu(b.dataset.k); break;
     case 'openinv': openInv(); break;
-    case 'openquick': if(typeof QUICK==='undefined') reloadStale(); else QUICK.open(); break;
+    case 'openquick': { let q=null; try{ q=QUICK; }catch(err){} if(q) q.open(); else reloadStale(); break; }   // saknas eller kraschade quickster.js?
     case 'openrace': openRace(); break;
     case 'srvout': srvLogout(); closeModal(); break;
     case 'srvin': closeModal(); srvAskLogin(); break;
