@@ -77,12 +77,14 @@ const QUICK = (()=>{
       <button class="bigbtn" data-qk="doprint">🖨️ Öppna utskriften</button></div>`; }
   // digitalt spel: vilka teman och hur många kort som krävs för vinst
   function pick(){ let p={}; try{ p=JSON.parse(lsGet('qk_pick'))||{}; }catch(e){} const ids=Array.isArray(p.ids)?p.ids:null, use=all().filter(t=>!ids||ids.includes(t.id)), seen={}, cards=[];
-    use.forEach(t=>t.cards.filter(ready).forEach(c=>{ if(!seen[c.id]){ seen[c.id]=1; cards.push(c); } })); return {ids:use.map(t=>t.id), cards, goal:QUICK.digital.GOALS.includes(p.goal)?p.goal:10}; }
+    use.forEach(t=>t.cards.filter(ready).forEach(c=>{ if(!seen[c.id]){ seen[c.id]=1; cards.push(c); } })); return {ids:use.map(t=>t.id), cards, goal:goalOf(p.goal)}; }
+  const goalOf=v=>{ const n=Math.round(Number(v)); return n>=QUICK.digital.MINGOAL ? Math.min(n,QUICK.digital.MAXGOAL) : v===undefined||!Number.isFinite(n)||!n ? 10 : QUICK.digital.MINGOAL; };
   function digitalHTML(){ const p=pick(), D=QUICK.digital, n=p.cards.length, enough=n>=D.MINCARDS;
     return head('Spela digitalt','home')+`<div class="qk"><p>Alla får ett startkort. När det är din tur lyssnar du på låten och låser in kortet på rätt plats i din tidslinje. De andra kan satsa en polett på en annan plats. Har du fel och någon annan rätt, tar hen kortet. Kan du även artist och titel får du en extra polett.</p>
       <label for="qkNm">Ditt namn</label><input id="qkNm" maxlength="14" value="${esc(lsGet('ry_name')||'')}" placeholder="Ditt namn">
       <p class="qk-lab">Teman</p>${all().map(t=>`<button class="qk-theme ${p.ids.includes(t.id)?'':'off'}" data-qk="ptheme" data-id="${esc(t.id)}" aria-pressed="${p.ids.includes(t.id)}" style="--a:${COLORS[t.col][0]};--b:${COLORS[t.col][1]}"><b>${p.ids.includes(t.id)?'✓ ':''}${esc(t.name)}</b><span>${t.cards.filter(ready).length} klara kort</span></button>`).join('')}
-      <p class="qk-lab">Först till så här många kort</p><div class="seg">${D.GOALS.map(g=>`<button data-qk="pgoal" data-v="${g}" class="${g===p.goal?'sel':''}">${g}</button>`).join('')}</div>
+      <label class="qk-lab" for="qkGoal">Så många kort krävs för att vinna</label><div class="qk-goal"><button class="qk-btn" data-qk="pgoal" data-d="-1" aria-label="Ett kort färre">−</button><input id="qkGoal" type="number" inputmode="numeric" min="${D.MINGOAL}" max="${D.MAXGOAL}" value="${p.goal}"><button class="qk-btn" data-qk="pgoal" data-d="1" aria-label="Ett kort till">＋</button></div>
+      <p class="setnote">Välj mellan ${D.MINGOAL} och ${D.MAXGOAL}. Startkortet räknas. Tar korten slut vinner den som har flest.</p>
       ${enough?`<p class="setnote">${n} kort är med. Alla börjar med ${D.START} poletter.</p>`:`<p class="setnote"><b>Det behövs minst ${D.MINCARDS} klara kort, nu är det ${n}.</b></p><button class="bigbtn alt" data-qk="admin">🛠️ Skapa kort</button>`}
       <button class="bigbtn" data-qk="dhost" ${enough?'':'disabled'}>🚀 Bjud in kompisar (varsin enhet)</button><button class="bigbtn alt" data-qk="dhot" ${enough?'':'disabled'}>👥 Spela på samma enhet</button></div>`; }
   const html=()=>`<div id="qkRoot">${({home:homeHTML,scan:scanHTML,admin:adminHTML,theme:themeHTML,print:printHTML,digital:digitalHTML}[scr]||homeHTML)()}</div>`;
@@ -188,12 +190,14 @@ const QUICK = (()=>{
   }
 
   /* ---------- händelser ---------- */
+  function setGoal(v){ let p={}; try{ p=JSON.parse(lsGet('qk_pick'))||{}; }catch(e){} p.goal=goalOf(v); lsSet('qk_pick',JSON.stringify(p)); const e=document.getElementById('qkGoal'); if(e) e.value=p.goal; }
   document.addEventListener('click',e=>{
     const b=e.target.closest('[data-qk]'); if(!b) return; const a=b.dataset.qk, t=cur();
     if(a==='home'||a==='admin'||a==='digital') show(a);
-    else if(a==='ptheme'||a==='pgoal'){ const nmv=document.getElementById('qkNm').value, p=pick(); let ids=p.ids, goal=p.goal; if(a==='pgoal') goal=+b.dataset.v; else ids=ids.includes(b.dataset.id)?ids.filter(x=>x!==b.dataset.id):ids.concat(b.dataset.id);
+    else if(a==='pgoal'){ const e=document.getElementById('qkGoal'); setGoal(goalOf(e.value)+(+b.dataset.d)); }
+    else if(a==='ptheme'){ setGoal(document.getElementById('qkGoal').value); const nmv=document.getElementById('qkNm').value, p=pick(), goal=p.goal, ids=p.ids.includes(b.dataset.id)?p.ids.filter(x=>x!==b.dataset.id):p.ids.concat(b.dataset.id);
       lsSet('qk_pick',JSON.stringify({ids,goal})); const y=window.scrollY; show('digital'); document.getElementById('qkNm').value=nmv; window.scrollTo(0,y); }
-    else if(a==='dhost'||a==='dhot'){ const n=str(document.getElementById('qkNm').value,14); if(pick().cards.length<QUICK.digital.MINCARDS) return; if(a==='dhost'&&!n){ toast('Skriv ditt namn 🐬'); return; }
+    else if(a==='dhost'||a==='dhot'){ setGoal(document.getElementById('qkGoal').value); const n=str(document.getElementById('qkNm').value,14); if(pick().cards.length<QUICK.digital.MINCARDS) return; if(a==='dhost'&&!n){ toast('Skriv ditt namn 🐬'); return; }
       if(n) lsSet('ry_name',n); unlockAudio(); if(a==='dhost'){ stopCam(); hostGame(n,'free','quick'); } else HOT.names('quick',n); }
     else if(a==='scan') startScan();
     else if(a==='played'){ try{ stopMusic(); }catch(_){} }
@@ -218,7 +222,7 @@ const QUICK = (()=>{
       save(); show('theme'); toast(`${n} ${n===1?"låt tillagd":"låtar tillagda"}${dup?`, ${dup} fanns redan`:''}${r.bad?`, ${r.bad} ${r.bad===1?"rad":"rader"} gick inte att läsa`:''}${full?`, ${full} fick inte plats`:''}`,4500); }
   });
   document.addEventListener('change',e=>{
-    const t=cur(), el=e.target; if(!t || !el.closest || !el.closest('#qkRoot')) return;
+    const t=cur(), el=e.target; if(el.id==='qkGoal'){ setGoal(el.value); return; } if(!t || !el.closest || !el.closest('#qkRoot')) return;
     if(el.id==='qkTName'){ t.name=str(el.value,40)||t.name; el.value=t.name; save(); return; }
     const r=el.closest('.qk-card'), f=el.dataset.f; if(!r || !f) return; const c=t.cards[+r.dataset.i]; if(!c) return;
     if(f==='id'){ c.id=trackId(el.value); if(el.value.trim() && !c.id) toast('Det ser inte ut som en länk till en låt i Spotify',3500); }
@@ -260,6 +264,7 @@ body>*:not(#qkPrint){display:none!important}
 .qk-btn{padding:10px 14px;border-radius:12px;background:var(--glass2);border:1px solid var(--line);font-size:16px;min-height:44px}
 .qk-btn.pri{background:#0e7490;color:#fff}.qk-btn.danger{display:block;margin:28px auto 0;color:#fda4af}
 .qk-theme{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:16px;margin:8px 0;border-radius:16px;text-align:left;color:#fff;background:linear-gradient(135deg,var(--a),var(--b))}
+.qk-goal{display:flex;gap:8px;max-width:240px}.qk .qk-goal input{flex:1;text-align:center;font-size:20px;font-weight:700}.qk-goal .qk-btn{min-width:52px;font-size:22px}
 .qk-theme.off{opacity:.45}.qk-lab{margin:16px 2px 4px}.qk .bigbtn:disabled{opacity:.5}
 .qk-theme b{font-size:18px;overflow-wrap:anywhere}.qk-theme span{font-size:14px;flex:none}
 .qk-cols{display:flex;gap:10px;margin:12px 0}.qk-cols button{width:44px;height:44px;border-radius:50%;border:3px solid transparent}.qk-cols .sel{border-color:#fff}
@@ -284,7 +289,7 @@ body>*:not(#qkPrint){display:none!important}
    i ett mellanrum, de andra får lägga en polett i ett annat, sedan vänds kortet.
    ===================================================================== */
 (()=>{
-  const K='quick', START=3, MINCARDS=16, GOALS=[5,10,15];
+  const K='quick', START=3, MINCARDS=16, MINGOAL=2, MAXGOAL=50;
   GINFO[K]={name:'Quickster', icon:'🎶', max:8, desc:'2–8 spelare · musikspel med tidslinje', grad:'linear-gradient(135deg,#0ea5e9,#7c3aed 60%,#ec4899)', menu:()=>QUICK.open()};
   const isN=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b;
   const txt=s=>typeof s==='string'&&s.length>0&&s.length<=120;
@@ -395,7 +400,7 @@ body>*:not(#qkPrint){display:none!important}
     else if(a==='guess'){ if(!norm(gA)||!norm(gT)){ toast('Skriv både artist och titel, eller vänd kortet utan att gissa',3500); return; } doAct({type:'guess',turn,seat,a:gA,t:gT}); }
     else if(a==='skip'){ if(Date.now()-bidSeen<31000) toast('Ge de andra en halv minut först ⏳'); else doAct({type:'skip',turn,seat}); } });
   document.addEventListener('input',e=>{ if(e.target.id==='qdA') gA=e.target.value; else if(e.target.id==='qdT') gT=e.target.value; });
-  QUICK.digital={MINCARDS,GOALS,START}; if(DEV) QUICK.digital.__test={okTitle,okArtist};
+  QUICK.digital={MINCARDS,MINGOAL,MAXGOAL,START}; if(DEV) QUICK.digital.__test={okTitle,okArtist};
   const st=document.createElement('style'); st.textContent=`
 .qd{max-width:760px;margin:0 auto}.qd .bigbtn{width:100%;margin:8px 0}.qd .bigbtn:disabled{opacity:.5}.qd a.bigbtn{display:block;text-align:center;text-decoration:none;color:#fff}
 .qd-play{text-align:center;margin:10px 0}.qd-play small{color:var(--dim);font-size:14px}
