@@ -53,8 +53,11 @@ Rött är:
 
 - release till roten, och `apk/`
 - `server/`
-- chatt, samtal, säkerhetskopia, inloggning och uppkoppling mellan enheter (bland annat `chat.js`, `call.js`, `gcall.js`, `backup.js` och de delarna av `app.js`)
-- Content-Security-Policy i `index.html` och logiken i `sw.js`. Att bara räkna upp versionen eller lägga till en fil i `FILES` räknas inte.
+- chatt, samtal, säkerhetskopia, inloggning, notiser (`pushSync`) och uppkoppling mellan enheter (bland annat `chat.js`, `call.js`, `gcall.js`, `backup.js` och de delarna av `app.js`)
+- signeringsnycklar och utvecklarbehörighet i `fr.js` (Önskelistan)
+- kontrollen av data från andra enheter: `parseMsg`, `validState`, `guestMayUpdate` och `esc` i `app.js`, och befintlig `valid` och kontroll av motspelarens drag i spelen. Ett helt nytt spel med egen `valid` är gult.
+- separationen mellan dev och release (`DEV`, `LSP`, `PREFIX`, `CPREFIX`, `DIRENV`, `ENV` och prefixet i `boot.js`), och namn eller format på data som redan är sparad på enheterna
+- Content-Security-Policy i `index.html`, skyddet mot inramning överst i `app.js` och logiken i `sw.js`. Att bara räkna upp versionen eller lägga till en fil i `FILES` räknas inte.
 - tredjepartskod, byggflöden (`.github/`), `CLAUDE.md` och `RELEASE.md`
 
 Regler:
@@ -74,5 +77,5 @@ Regler:
 
 - Ställ frågor när ett vägval påverkar spelupplevelsen och ge 2–3 alternativ.
 - Gör små steg och committa efter varje steg som fungerar.
-- Arbetsgrenar får pushas för att öppna en PR. Pusha aldrig direkt till `main`. Merge följer riskklasserna ovan.
+- Egna arbetsgrenar (`claude/…`) får pushas för att öppna en PR. Pusha aldrig direkt till `main`, och fråga före push till andra grenar (några startar byggen direkt) eller om ändringen rör `.github/`. Merge följer riskklasserna ovan.
 - Fråga alltid före en release.
