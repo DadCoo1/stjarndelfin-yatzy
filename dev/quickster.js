@@ -30,10 +30,9 @@ const QUICK = (()=>{
     const out=[]; let bad=0;
     String(txt||'').split(/\r?\n/).forEach(row=>{
       if(!row.trim()) return;
-      const f=row.split(/[\t;|]/).map(s=>s.trim()); let id='', y=0; const rest=[];
-      f.forEach(x=>{ if(!x) return; const k=trackId(x); if(k){ id=id||k; return; } if(!y && rest.length>=2 && year(x)){ y=year(x); return; } rest.push(x); });
-      if(!id && rest.length<2){ bad++; return; }
-      out.push(cleanCard({id, t:rest[0], a:rest[1], y}));
+      let id=''; const f=row.split(/[\t;|]/).map(s=>s.trim()).filter(x=>{ const k=trackId(x); if(k) id=id||k; return !k; });   // tomma fält behåller sin plats
+      if(!id && !(f[0]&&f[1])){ bad++; return; }
+      out.push(cleanCard({id, t:f[0], a:f[1], y:f.slice(2).find(x=>year(x))}));
     });
     return {cards:out, bad};
   }
@@ -325,7 +324,7 @@ body>*:not(#qkPrint){display:none!important}
         && Array.isArray(g.tok)&&g.tok.length===n&&g.tok.every(x=>isN(x,0,99)) && Array.isArray(g.deck)&&g.deck.every(okCard)
         && isArrI(g.out,8,0,n-1) && isArrI(g.resp,8,0,n-1) && (g.spot===null||isN(g.spot,0,60))
         && Array.isArray(g.bids)&&g.bids.length<=8&&g.bids.every(b=>b&&isN(b.seat,0,n-1)&&isN(b.gap,0,60))
-        && (g.card===null?!!g.over:g.phase==='show'?okCard(g.card):okId(g.card))
+        && (g.phase==='show'?okCard(g.card):g.card===null?!!g.over:okId(g.card))
         && (g.res===null||(typeof g.res==='object'&&isN(g.res.to,-1,n-1)&&Array.isArray(g.res.line)&&g.res.line.length<=60&&g.res.line.every(okCard)&&(g.res.gs===null||(typeof g.res.gs==='object'&&typeof g.res.gs.t==='string'&&g.res.gs.t.length<=80&&typeof g.res.gs.a==='string'&&g.res.gs.a.length<=80))))
         && (g.phase!=='show'||g.res!==null) && (g.phase==='place'||g.spot!==null) && (!g.over||g.winner===null||isN(g.winner,-1,n-1)); },
     waitingFor(g){ if(g.phase!=='bid') return g.cur; const p=pend(g), me=meSeat(); return p.includes(me)?me:p.length?p[0]:g.cur; },
@@ -347,10 +346,14 @@ body>*:not(#qkPrint){display:none!important}
     effects(prev,d){ if(d.phase==='show'&&prev.phase!=='show'){ if(d.res.to>=0) sfx.pick(); else tone(262,.35,'triangle',.1); }
       else if(d.phase!==prev.phase&&(d.phase==='bid'||(d.phase==='guess'&&d.cur===meSeat()))) sfx.turn();
       if(mode==='online'&&(d.turn!==prev.turn)&&d.cur===meSeat()&&prev.cur===d.cur) sfx.turn(); },
-    html(){ return gameHTML(); }
+    // medan någon skriver sin gissning byts fälten inte ut i onödan (då stängs tangentbordet på mobilen)
+    patch(){ const e=document.activeElement; return !!e&&(e.id==='qdA'||e.id==='qdT')&&shown===sigOf(G); },
+    html(){ const e=document.activeElement; focus=e&&(e.id==='qdA'||e.id==='qdT')?[e.id,e.selectionStart,e.selectionEnd]:null; shown=sigOf(G); return gameHTML(); },
+    mounted(){ const e=focus&&document.getElementById(focus[0]); if(e){ e.focus({preventScroll:true}); try{ e.setSelectionRange(focus[1],focus[2]); }catch(_){} } focus=null; }
   };
 
   /* ---------- spelplanen ---------- */
+  let shown='', focus=null; const sigOf=g=>JSON.stringify([g.id,g.turn,g.phase,g.over,g.cur,g.names,g.out,g.tok,g.bids,g.resp,g.lines,meSeat()]);
   let sel=null, selKey='', bidSeen=0, bidKey='', gT='', gA='';
   const face=(c,cls='')=>`<div class="qd-c ${cls}"><small>${esc(c.a)}</small><b>${c.y}</b><small>${esc(c.t)}</small></div>`;
   const nm=i=>esc(bare(pname(i)));

@@ -20,6 +20,8 @@ const ID=i=>('A'+String(i).padStart(21,'0'));
   ok(await p.textContent('#qkCount')==='18 av 18 kort är klara att skriva ut','kortet blir klart när det fylls i');
   const u=await p.evaluate(()=>{ const T=QUICK.__test, l=[...Array(15).keys()]; return {lg:T.backOrder(l,3,5,'long').slice(0,3).join(), sh:T.backOrder(l,3,5,'short').slice(0,3).join(), y:[T.year('1999'),T.year('19999'),T.year('abc')].join(), list:T.trackId('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M')}; });
   ok(u.lg==='2,1,0' && u.sh==='12,13,14','baksidorna speglas rätt för båda vändningarna'); ok(u.y==='1999,0,0' && u.list==='','fel år och länkar till spellistor godtas inte');
+  const pr=await p.evaluate(l=>QUICK.__test.parseRows(['\tABBA\t1976\t'+l,'Waterloo\t\t1974\t'+l,l+';1999;Prince;1982','Bara titel'].join('\n')),'https://open.spotify.com/track/'+ID(3));
+  ok(JSON.stringify(pr.cards.map(c=>[c.t,c.a,c.y]))==='[["","ABBA",1976],["Waterloo","",1974],["1999","Prince",1982]]'&&pr.bad===1,'tomma fält i ett kalkylblad flyttar inte de andra');
   await p.click('[data-qk=print][data-w=cards]'); await p.click('[data-qk=doprint]'); await p.waitForFunction(()=>window.__printed===1);
   await p.emulateMedia({media:'print'});
   const g=await p.evaluate(()=>{ const pg=[...document.querySelectorAll('.qp-page')], R=e=>e.getBoundingClientRect(), mm=96/25.4;
