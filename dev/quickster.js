@@ -3,6 +3,7 @@
    Spelläge: skanna QR-koden på ett kort och öppna låten i Spotify.
    Admin: teman, låtkort och utskrift av tvåsidiga kort och poletter.
    Använder inte Spotifys utvecklar-API: QR-koden är en vanlig låtlänk.
+   Artist, titel och år kan hämtas från den öppna musikdatabasen MusicBrainz.
    ===================================================================== */
 'use strict';
 const QUICK = (()=>{
@@ -55,13 +56,14 @@ const QUICK = (()=>{
   function rowHTML(c,i){ return `<div class="qk-card ${ready(c)?'':'todo'}" data-i="${i}">
       <input data-f="t" maxlength="120" value="${esc(c.t)}" placeholder="Titel" aria-label="Titel"><input data-f="a" maxlength="120" value="${esc(c.a)}" placeholder="Artist" aria-label="Artist">
       <input data-f="y" maxlength="4" inputmode="numeric" value="${c.y||''}" placeholder="År" aria-label="År"><input data-f="id" value="${c.id?esc(link(c.id)):''}" placeholder="Spotify-länk till låten" aria-label="Spotify-länk">
-      <button class="qk-btn" data-qk="del" data-i="${i}" aria-label="Ta bort låten">✕</button></div>`; }
+      <span class="qk-act"><a class="qk-btn" data-qk="find" href="https://open.spotify.com/search" target="_blank" rel="noopener noreferrer" aria-label="Sök låten i Spotify">🔍</a><button class="qk-btn" data-qk="del" data-i="${i}" aria-label="Ta bort låten">✕</button></span></div>`; }
   const countTxt=t=>{ const n=t.cards.filter(ready).length; return `${n} av ${t.cards.length} kort är klara att skriva ut`; };
   function themeHTML(){ const t=cur(); if(!t){ scr='admin'; return adminHTML(); }
     return head(esc(t.name),'admin')+`<div class="qk"><input id="qkTName" maxlength="40" value="${esc(t.name)}" aria-label="Temats namn">
       <div class="qk-cols">${Object.keys(COLORS).map(k=>`<button data-qk="col" data-v="${k}" class="${k===t.col?'sel':''}" style="background:linear-gradient(135deg,${COLORS[k]})" aria-label="Färg ${k}"></button>`).join('')}</div>
       <p class="setnote"><b id="qkCount">${countTxt(t)}</b></p>
       <button class="bigbtn" data-qk="print" data-w="cards">🖨️ Skriv ut kort</button>
+      <button class="qk-btn" data-qk="fetch">🔎 Hämta titel, artist och år</button><p id="qkMb" class="setnote" role="status">Hämtas från MusicBrainz. Fyll i titel och artist för de låtar som inte känns igen, så hämtas årtalet.</p>
       <div id="qkCards">${t.cards.map(rowHTML).join('')}</div>
       <button class="qk-btn" data-qk="add">＋ Lägg till en låt</button>
       <details class="qk-imp"><summary>Klistra in många låtar</summary><p class="setnote">En låt per rad: <b>titel; artist; år; länk</b>. Det går också att klistra in rader från ett kalkylblad, eller bara låtlänkar. I Spotify på datorn kan du markera flera låtar i en spellista, kopiera dem och klistra in här. Fyll sedan i det som saknas.</p>
@@ -85,7 +87,48 @@ const QUICK = (()=>{
       ${enough?`<p class="setnote">${n} kort är med. Alla börjar med ${D.START} poletter.</p>`:`<p class="setnote"><b>Det behövs minst ${D.MINCARDS} klara kort, nu är det ${n}.</b></p><button class="bigbtn alt" data-qk="admin">🛠️ Skapa kort</button>`}
       <button class="bigbtn" data-qk="dhost" ${enough?'':'disabled'}>🚀 Bjud in kompisar (varsin enhet)</button><button class="bigbtn alt" data-qk="dhot" ${enough?'':'disabled'}>👥 Spela på samma enhet</button></div>`; }
   const html=()=>`<div id="qkRoot">${({home:homeHTML,scan:scanHTML,admin:adminHTML,theme:themeHTML,print:printHTML,digital:digitalHTML}[scr]||homeHTML)()}</div>`;
-  function show(s){ if(s!=='scan') stopCam(); scr=s; const app=document.getElementById('app'); app.innerHTML=html(); app.style.paddingBottom='40px'; window.scrollTo(0,0); }
+  function show(s){ job++; if(s!=='scan') stopCam(); scr=s; const app=document.getElementById('app'); app.innerHTML=html(); app.style.paddingBottom='40px'; window.scrollTo(0,0); }
+
+  /* ---------- uppgifter från MusicBrainz ----------
+     Högst ett anrop i sekunden (deras regel). Servern svarar ofta 503 "upptagen": då väntar vi och försöker igen. */
+  let job=0, mbNext=0; const nap=ms=>new Promise(r=>setTimeout(r,ms));
+  async function mb(path, q, my){
+    const u='https://musicbrainz.org/ws/2/'+path+'?fmt=json'+q.map(([k,v])=>'&'+k+'='+encodeURIComponent(v)).join('');
+    for(let k=0;k<8;k++){
+      const w=mbNext-Date.now(); if(w>0) await nap(w); if(my!==job) return null; mbNext=Date.now()+1100;
+      try{ const r=await fetch(u,{credentials:'omit'}); if(r.ok) return await r.json(); if(r.status===404) return {}; if(r.status!==503 && r.status!==429) return null; }catch(e){ if(navigator.onLine===false) return null; }
+      mbNext=Date.now()+Math.min(6,1+k)*1000;
+    }
+    return null; }
+  // jämför titel och artist utan accenter, tecken, parenteser och tillägg som "- Remastered 2011"
+  const plain=s=>String(s||'').replace(/\([^)]*\)|\[[^\]]*\]/g,' ').split(/ [-–] /)[0].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,'');
+  // "Gene Vincent" ska också träffa "Gene Vincent & His Blue Caps", men "Queen" inte "Queensrÿche"
+  const lead=s=>plain(String(s||'').split(/\s+(?:&|\+|and|och|feat\.?|ft\.?|with|med)\s+|,\s/i)[0]), sameArtist=(x,y)=>!!plain(x)&&(plain(x)===plain(y)||lead(x)===plain(y)||plain(x)===lead(y));
+  const yr=r=>year(String((r&&r['first-release-date'])||'').slice(0,4));
+  // äldsta utgåvan av låten med samma artist. Svaret rymmer högst 100 träffar, så vi frågar också efter ännu äldre.
+  async function firstYear(c,my){
+    const q=s=>s.replace(/\([^)]*\)|\[[^\]]*\]/g,' ').split(/ [-–] /)[0].replace(/["\\]/g,' ').trim(), base=`recording:"${q(c.t)}" AND artist:"${c.a.replace(/["\\]/g,' ')}"`; let hi=0;
+    for(let k=0;k<4;k++){
+      const j=await mb('recording',[['query',base+(hi?` AND firstreleasedate:[1900 TO ${hi-1}]`:'')],['limit','100']],my); if(!j) return -1;
+      const ys=(Array.isArray(j.recordings)?j.recordings:[]).filter(r=>r&&plain(r.title)===plain(c.t)&&Array.isArray(r['artist-credit'])&&r['artist-credit'].some(x=>x&&sameArtist(x.name,c.a))).map(yr).filter(Boolean);
+      if(!ys.length) break; hi=Math.min(...ys); if(!(j.count>100)) break; }
+    return hi; }
+  function fillRow(t,c){ const i=t.cards.indexOf(c), r=document.querySelector(`#qkRoot .qk-card[data-i="${i}"]`); if(!r) return;
+    ['t','a','y'].forEach(f=>{ const e=r.querySelector(`[data-f="${f}"]`); if(e!==document.activeElement) e.value=c[f]||''; }); r.classList.toggle('todo',!ready(c)); document.getElementById('qkCount').textContent=countTxt(t); }
+  async function lookup(){
+    const t=cur(), my=++job, tell=(s,run)=>{ const e=document.getElementById('qkMb'), b=document.querySelector('[data-qk="fetch"]'); if(e) e.textContent=s; if(b) b.textContent=run?'Avbryt':'🔎 Hämta titel, artist och år'; };
+    const noName=t.cards.filter(c=>c.id&&(!c.t||!c.a)); let named=0, dated=0, busy=false;
+    if(!noName.length && !t.cards.some(c=>c.t&&c.a&&!c.y)){ job++; tell('Inget att hämta. Korten behöver en länk, eller titel och artist.'); return; }
+    for(let i=0;i<noName.length;i+=50){ tell('Letar upp låtarna från länkarna…',true);
+      const part=noName.slice(i,i+50), j=await mb('url',part.map(c=>['resource',link(c.id)]).concat([['inc','recording-rels']]),my); if(my!==job) return; if(!j){ busy=true; break; }
+      const urls=Array.isArray(j.urls)?j.urls:j.resource?[j]:[];
+      for(const u of urls){ const c=part.find(x=>link(x.id)===u.resource), rel=c&&(Array.isArray(u.relations)?u.relations:[]).find(x=>x&&x.recording&&/^[0-9a-f-]{36}$/.test(x.recording.id)); if(!rel) continue;
+        const r=await mb('recording/'+rel.recording.id,[['inc','artist-credits']],my); if(my!==job) return; if(!r){ busy=true; continue; }
+        if(!c.t) c.t=str(r.title,120); if(!c.a) c.a=str((Array.isArray(r['artist-credit'])?r['artist-credit']:[]).map(x=>String((x&&x.name)||'')+String((x&&x.joinphrase)||'')).join(''),120); if(c.t&&c.a) named++; save(); fillRow(t,c); } }
+    const todo=t.cards.filter(c=>c.t&&c.a&&!c.y); let n=0;
+    for(const c of todo){ tell(`Hämtar årtal ${++n} av ${todo.length}…`,true); const y=await firstYear(c,my); if(my!==job) return; if(y<0){ busy=true; continue; } if(y&&!c.y&&t.cards.includes(c)){ c.y=y; dated++; save(); fillRow(t,c); } }
+    job++; const left=t.cards.filter(c=>!ready(c)).length;
+    tell(`Klart: ${named} ${named===1?'låt':'låtar'} fick titel och artist, ${dated} fick årtal.${left?` ${left} kort behöver fyllas i för hand.`:''}${busy?' MusicBrainz var upptaget, så prova gärna igen.':''} Kontrollera gärna årtalen innan du skriver ut.`); }
 
   /* ---------- skanning ---------- */
   function loadQR(){ if(window.qrcode && window.jsQR) return Promise.resolve();
@@ -161,6 +204,8 @@ const QUICK = (()=>{
     else if(a==='opt'){ const k=b.dataset.k; prt[k]=k==='players'?+b.dataset.v:b.dataset.v; show('print'); }
     else if(a==='doprint') doPrint();
     else if(!t) return;
+    else if(a==='fetch'){ if(b.textContent==='Avbryt'){ job++; b.textContent='🔎 Hämta titel, artist och år'; document.getElementById('qkMb').textContent='Avbrutet. Det som hann hämtas är sparat.'; } else lookup(); }
+    else if(a==='find'){ const c=t.cards[+b.closest('.qk-card').dataset.i]; b.href='https://open.spotify.com/search/'+encodeURIComponent((c.t+' '+c.a).trim()); }
     else if(a==='col'){ t.col=COLORS[b.dataset.v]?b.dataset.v:'hav'; save(); show('theme'); }
     else if(a==='add'){ if(t.cards.length>=MAXC){ toast('Ett tema kan ha högst '+MAXC+' kort'); return; } t.cards.push(cleanCard({})); save(); document.getElementById('qkCards').insertAdjacentHTML('beforeend',rowHTML(t.cards[t.cards.length-1],t.cards.length-1)); document.getElementById('qkCount').textContent=countTxt(t); }
     else if(a==='del'||a==='deltheme'){
@@ -219,15 +264,15 @@ body>*:not(#qkPrint){display:none!important}
 .qk-theme b{font-size:18px;overflow-wrap:anywhere}.qk-theme span{font-size:14px;flex:none}
 .qk-cols{display:flex;gap:10px;margin:12px 0}.qk-cols button{width:44px;height:44px;border-radius:50%;border:3px solid transparent}.qk-cols .sel{border-color:#fff}
 .qk-card{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px;margin:8px 0;border-radius:14px;background:var(--glass);border:1px solid var(--line)}
-.qk-card.todo{border-color:var(--gold)}.qk-card [data-f=id]{grid-column:1/3}.qk-card .qk-btn{justify-self:end}
-.qk-card [data-f=y]{grid-row:2}.qk-card .qk-btn{grid-row:2;grid-column:2}
+.qk-card.todo{border-color:var(--gold)}.qk-card [data-f=id]{grid-column:1/3}
+.qk-card [data-f=y]{grid-row:2}.qk-act{grid-row:2;grid-column:2;display:flex;gap:6px;justify-content:flex-end}.qk-act a{text-decoration:none;display:flex;align-items:center}
 .qk-imp{margin:16px 0}.qk-imp summary{cursor:pointer;padding:10px 0;font-size:16px}
 .qk-scan{position:relative;border-radius:20px;overflow:hidden;background:#000;height:min(100vw,60vh)}.qk-scan video{width:100%;height:100%;object-fit:cover}
 .qk-scan i{position:absolute;top:50%;left:50%;width:200px;height:200px;margin:-100px;border:3px solid var(--aqua);border-radius:22px}
 .qk-found{text-align:center;padding:24px 8px}.qk-note{font-size:64px}
 `; document.head.appendChild(st);
 
-  const api={ html, pick, open(){ closeModal(); view='quick'; scr='home'; found=null; render(); }, stop(){ stopCam(); endPrint(); found=null; scr='home'; },
+  const api={ html, pick, open(){ closeModal(); view='quick'; scr='home'; found=null; render(); }, stop(){ job++; stopCam(); endPrint(); found=null; scr='home'; },
     stats(){ return {themes:all().length, cards:all().reduce((s,t)=>s+t.cards.length,0)}; } };
   if(DEV) api.__test={parseRows,backOrder,onCode,trackId,year,cardPages,tokenPages};
   return api;

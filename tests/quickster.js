@@ -35,6 +35,17 @@ const ID=i=>('A'+String(i).padStart(21,'0'));
   ok(read==='https://open.spotify.com/track/'+ID(0),'QR-koden på det utskrivna kortet går att läsa');
   await p.click('[data-qk=open]'); await p.click('[data-qk=admin]'); await p.click('[data-qk=print]'); await p.click('[data-k=players][data-v="8"]'); await p.click('[data-qk=doprint]'); await p.waitForFunction(()=>window.__printed===2);
   ok((await p.$$('.qp-page:first-child .qp-t.on')).length===40,'8 spelare får 5 poletter var'); await p.emulateMedia({media:'print'}); await p.pdf({path:'/tmp/qk_poletter.pdf',preferCSSPageSize:true,printBackground:true}); await p.emulateMedia({media:'screen'});
+  // MusicBrainz med påhittade svar: länk -> titel och artist, äldsta året även när svaret är fullt, upptagen server
+  let calls=[], busy=1; await c.route('https://musicbrainz.org/**',r=>{ const u=new URL(r.request().url()), q=u.searchParams.get('query')||''; calls.push(Date.now()); const J=o=>r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},contentType:'application/json',body:JSON.stringify(o)}), R=(t,a,d)=>({title:t,'first-release-date':d,'artist-credit':[{name:a}]});
+    if(busy-->0) return r.fulfill({status:503,headers:{'access-control-allow-origin':'*'},body:'{}'});
+    if(u.pathname.endsWith('/url')) return J({urls:[{resource:'https://open.spotify.com/track/'+ID(70),relations:[{recording:{id:'0123abcd-0123-0123-0123-0123456789ab'}}]}]});
+    if(u.pathname.includes('/recording/')) return J({title:'Känd <i>låt</i>','artist-credit':[{name:'A',joinphrase:' & '},{name:'B'}]});
+    if(/Gammal/.test(q)) return /firstreleasedate/.test(q)?J({count:1,recordings:[R('Gammal dänga','Bandet & His Blue Caps','1958-08'),R('Gammal dänga','Bandettan','1940')]}):J({count:148,recordings:[R('Gammal dänga (live)','Bandet','1970'),R('Gammal dänga','Bandet','1963-01-02'),R('Gammal dänga','Coverbandet','1950'),R('En annan','Bandet','1951')]});
+    return J({count:0,recordings:[]}); });
+  await p.click('[data-qk=admin]'); await p.fill('#qkName','Hämta'); await p.click('[data-qk=newtheme]'); await p.click('.qk-imp summary'); await p.fill('#qkTxt',`https://open.spotify.com/track/${ID(70)}\nhttps://open.spotify.com/track/${ID(71)}\nGammal dänga - Remastered 2011;Bandet;;https://open.spotify.com/track/${ID(72)}`); await p.click('[data-qk=import]');
+  await p.click('[data-qk=fetch]'); await p.waitForFunction(()=>/^Klart/.test(document.getElementById('qkMb').textContent),null,{timeout:30000});
+  const mb=await p.evaluate(()=>JSON.parse(lsGet('qk_themes')).pop().cards); ok(mb[0].t==='Känd <i>låt</i>'&&mb[0].a==='A & B'&&!mb[1].t,'titel och artist hämtas från länken, okända lämnas tomma'); ok(mb[2].y===1958,'äldsta utgåvan hittas även när svaret är fullt, covers räknas inte ('+mb[2].y+')');
+  ok(calls.every((x,i)=>!i||x-calls[i-1]>900),'högst ett anrop i sekunden'); ok(await p.inputValue('.qk-card:nth-child(3) [data-f=y]')==='1958','årtalet syns direkt i kortet'); await p.screenshot({path:'/tmp/qk_hamta.png'});
   // skanning: en riktig QR-bild som kamerabild
   await p.evaluate(s=>{ const im=new Image(); im.src='data:image/png;base64,'+s; const cv=document.createElement('canvas'); cv.width=640; cv.height=480; const x=cv.getContext('2d'); window.__tracks=[]; setInterval(()=>{ x.fillStyle='#888'; x.fillRect(0,0,640,480); x.drawImage(im,120,40,400,400); },60);
     navigator.mediaDevices.getUserMedia=async()=>{ const s=cv.captureStream(15); window.__tracks.push(...s.getTracks()); return s; }; },q.toString('base64'));
@@ -42,6 +53,6 @@ const ID=i=>('A'+String(i).padStart(21,'0'));
   ok(await p.getAttribute('.qk-play','href')==='https://open.spotify.com/track/'+ID(0),'kameran läser kortet och länken går till låten'); ok(await p.evaluate(()=>window.__tracks.every(t=>t.readyState==='ended')),'kameran stängs av efter skanningen');
   ok(!/Låt 1|Artist 1|1955/.test(await p.textContent('#qkRoot')),'facit syns inte i appen'); await p.screenshot({path:'/tmp/qk_skannat.png'});
   ok(await p.evaluate(()=>!QUICK.__test.onCode('https://example.com/track/x')),'andra QR-koder avvisas');
-  await p.click('[data-qk=home]'); await p.click('[data-act=lobby]'); await p.reload(); await sleep(1200); ok(await p.evaluate(()=>QUICK.stats().cards)===18,'korten finns kvar efter omstart');
+  await p.click('[data-qk=home]'); await p.click('[data-act=lobby]'); await p.reload(); await sleep(1200); ok(await p.evaluate(()=>QUICK.stats().cards)===21,'korten finns kvar efter omstart');
   await p.evaluate(()=>{ localStorage.setItem('dev:qk_themes','[null,{"name":5,"cards":[null,{"id":"\\"><img>","y":"x"}]}]'); }); await p.reload(); await sleep(1200); await p.click('[data-act=openquick]'); await p.click('[data-qk=admin]'); ok((await p.$$('.qk-theme')).length===2,'trasig sparad data kraschar inte');
   console.log('errs',errs); if(errs.length) fails++; console.log(fails?fails+' FEL':'alla Quickster-tester ok'); await b.close(); process.exit(fails?1:0); })();
