@@ -38,6 +38,32 @@ Playwright-tester ligger i `tests/`. Se tests/README.md.
 - Kör tester för det du har ändrat. Kör alltid `node tests/rules.js` vid ändrade spelregler och `node tests/compat.js dev` före en release.
 - Nya spel och funktioner får egna tester i samma stil.
 
+## Merge efter riskklass
+
+En merge till `main` publiceras direkt via GitHub Pages, både roten och `/dev/`. Inga tester körs automatiskt, så kör dem före merge.
+Servern ser nya versioner i `main` men installerar först när en admin har godkänt dem.
+
+| Klass | Vad | Vem säger ja |
+|---|---|---|
+| Grön | `tests/`, `tools/`, `shots/`, README-filer och omskrivningar i `dev/` som inte märks | ingen, när granskningen är godkänd |
+| Gul | allt som märks i `dev/`: spel, utseende, ljud och texter | användaren före varje merge, efter bilder före och efter |
+| Röd | se listan nedan | alltid användaren |
+
+Rött är:
+
+- release till roten, och `apk/`
+- `server/`
+- chatt, samtal, säkerhetskopia, inloggning och uppkoppling mellan enheter (bland annat `chat.js`, `call.js`, `gcall.js`, `backup.js` och de delarna av `app.js`)
+- Content-Security-Policy i `index.html` och logiken i `sw.js`. Att bara räkna upp versionen eller lägga till en fil i `FILES` räknas inte.
+- tredjepartskod, byggflöden (`.github/`), `CLAUDE.md` och `RELEASE.md`
+
+Regler:
+
+- Är du osäker, välj den högre klassen. En PR med flera klasser får den högsta.
+- Gul får sänkas till grön när granskaren har kontrollerat att inget märks. Röd sänks aldrig.
+- Varje PR granskas av en annan tråd än den som skrev den. Ett ja gäller bara den version som visades.
+- Bilder för förhandsvisning har alltid påhittade data.
+
 ## Övrigt
 
 - `server/` innehåller den egna spelservern (PeerJS, coturn, TOTP-inloggning, brevlåda). Den driftsätts separat. Se server/README.md.
@@ -48,4 +74,5 @@ Playwright-tester ligger i `tests/`. Se tests/README.md.
 
 - Ställ frågor när ett vägval påverkar spelupplevelsen och ge 2–3 alternativ.
 - Gör små steg och committa efter varje steg som fungerar.
-- Fråga innan du pushar eller gör en release.
+- Arbetsgrenar får pushas för att öppna en PR. Pusha aldrig direkt till `main`. Merge följer riskklasserna ovan.
+- Fråga alltid före en release.
